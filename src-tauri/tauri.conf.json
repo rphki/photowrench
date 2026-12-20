@@ -33,6 +33,8 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "copyright": "Copyright 2026 Raphael Kirchner. Code: Apache-2.0; icon: all rights reserved",
+    "licenseFile": "../LICENSE",
     "macOS": {
       "signingIdentity": "-"
     }

@@ -13,6 +13,8 @@ when the table says so, instead of scanning the code:
 ## Commands
 
 - Frontend type check: `npm run check`
+- Everything (type check, rustfmt, clippy, tests): `npm run check:all`; also runs in the git
+  `pre-push` hook and in CI. Fix formatting with `cd src-tauri && cargo fmt`.
 - All Rust tests: `cd src-tauri && cargo test`
 - One module or test: `cd src-tauri && cargo test edge_stretch::` or `cargo test <test_name>`
   (tests sit in `#[cfg(test)] mod tests` inside each module)
@@ -35,7 +37,9 @@ when the table says so, instead of scanning the code:
 - The correction math lives in `src-tauri/src/edge_stretch.rs` and is mirrored in
   `src/lib/edgeStretchShader.ts`; `EdgeStretchSettings` must match in `edge_stretch.rs` and `src/lib/edgeStretch.ts`.
   Change them together (details in `.claude/rules/edge-stretch-math.md`).
-- Before committing: `npm run check` and `cd src-tauri && cargo test`.
+- Before committing: `npm run check:all` (the git hooks and the Stop hook enforce it).
+- Import from `src/lib` as `#lib/<file with extension>`, e.g. `#lib/state.svelte.ts` (SvelteKit 3
+  has no `$lib`).
 
 ## Gotchas
 

@@ -1,15 +1,15 @@
+mod edge_stretch;
+mod i18n;
 mod imaging;
 mod library;
 mod save;
-mod edge_stretch;
-mod i18n;
 
 use std::path::PathBuf;
 
+use edge_stretch::{EdgeStretchSettings, Mapping};
+use i18n::{Msg, tr, tr_with};
 use library::{ImageEntry, ImageInfo, OpenFolder};
 use tauri::State;
-use edge_stretch::{Mapping, EdgeStretchSettings};
-use i18n::{tr, tr_with, Msg};
 
 /// Opens a folder: remembers it as the allowed source and lists its images.
 #[tauri::command]
@@ -113,12 +113,19 @@ async fn save_corrected(
     if !imaging::is_allowed(&app, &path) {
         return Err(tr(Msg::ImageNotInFolder).into());
     }
-    let dir = folder.0.lock().map_err(|e| e.to_string())?.clone().ok_or(tr(Msg::NoFolderOpen))?;
+    let dir = folder
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone()
+        .ok_or(tr(Msg::NoFolderOpen))?;
     tauri::async_runtime::spawn_blocking(move || -> Result<SaveResult, String> {
-        let dest = save::save(&path, &settings, mode)
-            .map_err(|e| tr_with(Msg::SaveFailed, e))?;
+        let dest = save::save(&path, &settings, mode).map_err(|e| tr_with(Msg::SaveFailed, e))?;
         let images = library::scan_folder(&dir).map_err(|e| e.to_string())?;
-        Ok(SaveResult { path: dest.to_string_lossy().to_string(), images })
+        Ok(SaveResult {
+            path: dest.to_string_lossy().to_string(),
+            images,
+        })
     })
     .await
     .map_err(|e| e.to_string())?

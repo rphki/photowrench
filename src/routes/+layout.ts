@@ -4,7 +4,7 @@
 // See: https://v2.tauri.app/start/frontend/sveltekit/ for more info
 export const ssr = false;
 
-import { initI18n } from "$lib/i18n";
+import { initI18n } from "#lib/i18n/index.ts";
 
 // Pick the UI language before anything renders.
 export async function load() {

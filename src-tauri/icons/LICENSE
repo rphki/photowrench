@@ -1,7 +1,7 @@
 Copyright 2026 Raphael Kirchner. All rights reserved.
 
-The application icon of PhotoWrench is not covered by the MIT License that
-applies to the rest of this repository. This covers all files in this
+The application icon of PhotoWrench is not covered by the Apache License 2.0
+that applies to the rest of this repository. This covers all files in this
 directory:
 
 - icon.svg (source artwork)

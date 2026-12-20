@@ -7,7 +7,9 @@
 
 use std::sync::OnceLock;
 
-use tauri::menu::{AboutMetadata, Menu, PredefinedMenuItem, Submenu, HELP_SUBMENU_ID, WINDOW_SUBMENU_ID};
+use tauri::menu::{
+    AboutMetadata, HELP_SUBMENU_ID, Menu, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID,
+};
 use tauri::{AppHandle, Runtime};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,7 +47,10 @@ impl Lang {
 
     /// First supported language in the user's preference order, English if none.
     pub fn pick<'a>(preferred: impl IntoIterator<Item = &'a str>) -> Lang {
-        preferred.into_iter().find_map(Lang::from_tag).unwrap_or(Lang::En)
+        preferred
+            .into_iter()
+            .find_map(Lang::from_tag)
+            .unwrap_or(Lang::En)
     }
 }
 
@@ -109,7 +114,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "View",
             MenuWindow => "Window",
             MenuHelp => "Help",
-            AboutLicense => "Code: MIT, icon: all rights reserved",
+            AboutLicense => "Code: Apache-2.0, icon: all rights reserved",
         },
         Lang::De => match msg {
             FolderNotFound => "Ordner nicht gefunden: {e}",
@@ -128,7 +133,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Darstellung",
             MenuWindow => "Fenster",
             MenuHelp => "Hilfe",
-            AboutLicense => "Code: MIT, Icon: alle Rechte vorbehalten",
+            AboutLicense => "Code: Apache-2.0, Icon: alle Rechte vorbehalten",
         },
         Lang::Es => match msg {
             FolderNotFound => "No se encontró la carpeta: {e}",
@@ -147,7 +152,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Visualización",
             MenuWindow => "Ventana",
             MenuHelp => "Ayuda",
-            AboutLicense => "Código: MIT, icono: todos los derechos reservados",
+            AboutLicense => "Código: Apache-2.0, icono: todos los derechos reservados",
         },
         Lang::It => match msg {
             FolderNotFound => "Cartella non trovata: {e}",
@@ -166,7 +171,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Vista",
             MenuWindow => "Finestra",
             MenuHelp => "Aiuto",
-            AboutLicense => "Codice: MIT, icona: tutti i diritti riservati",
+            AboutLicense => "Codice: Apache-2.0, icona: tutti i diritti riservati",
         },
         Lang::Fr => match msg {
             FolderNotFound => "Dossier introuvable : {e}",
@@ -177,15 +182,19 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             SaveFailed => "Échec de l'enregistrement : {e}",
             TargetFolderMissing => "Le dossier de destination est introuvable.",
             HeicConvertFailed => "sips n'a pas pu convertir l'image HEIC.",
-            HeicOpenUnsupported => "Le format HEIC n'est pas encore pris en charge sur cette plateforme.",
+            HeicOpenUnsupported => {
+                "Le format HEIC n'est pas encore pris en charge sur cette plateforme."
+            }
             HeicSaveFailed => "sips n'a pas pu enregistrer l'image au format HEIC.",
-            HeicSaveUnsupported => "Le format HEIC ne peut pas encore être enregistré sur cette plateforme.",
+            HeicSaveUnsupported => {
+                "Le format HEIC ne peut pas encore être enregistré sur cette plateforme."
+            }
             MenuFile => "Fichier",
             MenuEdit => "Édition",
             MenuView => "Présentation",
             MenuWindow => "Fenêtre",
             MenuHelp => "Aide",
-            AboutLicense => "Code : MIT, icône : tous droits réservés",
+            AboutLicense => "Code : Apache-2.0, icône : tous droits réservés",
         },
     }
 }

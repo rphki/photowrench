@@ -59,11 +59,14 @@ On Windows and Linux, JPEG, PNG, TIFF, WebP, GIF and BMP are supported.
 Requirements: Rust (stable), Node.js 20+.
 
 ```bash
-npm install
+npm install            # also enables the git hooks in .githooks/
 npm run tauri dev      # run the app in development mode
 npm run check          # type-check the frontend
-cd src-tauri && cargo test
+npm run check:all      # type check, rustfmt, clippy and Rust tests
 ```
+
+`git commit` runs the quick checks for the staged files, `git push` runs all of them
+(skip once with `--no-verify`). CI runs them on every pull request.
 
 ### Publishing a new version
 
@@ -83,7 +86,7 @@ All shortcuts and features are described in [SPEC.md](SPEC.md).
 
 ## License
 
-The source code is licensed under the [MIT License](LICENSE).
+The source code is licensed under [Apache-2.0](LICENSE).
 
 The application icon in [`src-tauri/icons/`](src-tauri/icons/) (and its copy `static/favicon.png`) is excluded: Copyright 2026 Raphael Kirchner, all rights reserved (see [its license](src-tauri/icons/LICENSE) and [NOTICE](NOTICE)). Forks and redistributed builds must use their own icon, for example via `npx tauri icon path/to/your-icon.svg -o src-tauri/icons`.
 
