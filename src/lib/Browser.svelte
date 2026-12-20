@@ -18,7 +18,7 @@
   $effect(() => localStorage.setItem(THUMB_KEY, String(thumbSize)));
   $effect(() => localStorage.setItem(PREVIEW_KEY, String(Math.round(previewWidth))));
 
-  // Ausgewähltes Thumbnail sichtbar halten.
+  // Keep the selected thumbnail visible.
   $effect(() => {
     const index = app.selected;
     tick().then(() => {
@@ -46,11 +46,11 @@
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", up);
-    // Ohne pointercancel bliebe der Ziehmodus hängen, z. B. bei einem Systemdialog mitten im Ziehen.
+    // Without pointercancel, drag mode would get stuck, e.g. when a system dialog appears mid-drag.
     handle.addEventListener("pointercancel", up);
   }
 
-  /** Anzahl Spalten im Raster, für Pfeil hoch/runter. */
+  /** Number of columns in the grid, for arrow up/down. */
   function columns(): number {
     const cells = grid?.querySelectorAll<HTMLElement>(".cell");
     if (!cells || cells.length === 0) return 1;

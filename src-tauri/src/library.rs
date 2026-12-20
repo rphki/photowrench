@@ -1,4 +1,4 @@
-//! Ordner einlesen und Bildinformationen (EXIF) lesen.
+//! Scans folders and reads image information (EXIF).
 
 use std::fs::File;
 use std::io::BufReader;
@@ -8,12 +8,12 @@ use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
-/// Dateiendungen, die die App als Bild erkennt (klein geschrieben).
+/// File extensions the app recognises as images (lower case).
 pub const IMAGE_EXTENSIONS: &[&str] = &[
     "jpg", "jpeg", "png", "heic", "heif", "tif", "tiff", "webp", "gif", "bmp",
 ];
 
-/// Der aktuell geöffnete Ordner. Bilder werden nur aus diesem Ordner ausgeliefert.
+/// The currently opened folder. Images are only served from this folder.
 #[derive(Default)]
 pub struct OpenFolder(pub Mutex<Option<PathBuf>>);
 
@@ -23,7 +23,7 @@ pub struct ImageEntry {
     pub path: String,
     pub name: String,
     pub size: u64,
-    /// Änderungszeit in Millisekunden seit 1970.
+    /// Modification time in milliseconds since 1970.
     pub modified: u64,
 }
 
@@ -49,7 +49,7 @@ pub fn is_image(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Liest alle Bilder eines Ordners (nicht rekursiv), sortiert nach Dateiname.
+/// Lists all images of a folder (not recursive), sorted by file name.
 pub fn scan_folder(dir: &Path) -> std::io::Result<Vec<ImageEntry>> {
     let mut entries = Vec::new();
     for entry in std::fs::read_dir(dir)? {
@@ -80,7 +80,7 @@ pub fn scan_folder(dir: &Path) -> std::io::Result<Vec<ImageEntry>> {
     Ok(entries)
 }
 
-/// Sortierschlüssel, der Zahlen numerisch vergleicht (IMG_2.jpg vor IMG_10.jpg).
+/// Sort key that compares numbers numerically (IMG_2.jpg before IMG_10.jpg).
 fn natural_key(name: &str) -> Vec<(u8, u64, String)> {
     let mut key = Vec::new();
     let mut chars = name.chars().peekable();
@@ -110,7 +110,7 @@ fn natural_key(name: &str) -> Vec<(u8, u64, String)> {
     key
 }
 
-/// Liest Bildgröße und die wichtigsten EXIF-Daten. Fehlende Werte bleiben leer.
+/// Reads the image size and the most important EXIF data. Missing values stay empty.
 pub fn read_info(path: &Path) -> ImageInfo {
     let mut info = ImageInfo::default();
 

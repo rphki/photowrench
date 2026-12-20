@@ -13,7 +13,7 @@
     type VolumeMode,
   } from "./volume";
 
-  // Nachbarbilder vorladen, damit das Blättern flüssig ist.
+  // Preload neighbouring images so paging is smooth.
   $effect(() => {
     for (const d of [1, -1]) {
       const neighbour = app.images[app.selected + d];
@@ -21,10 +21,10 @@
     }
   });
 
-  /** Pixelgröße des geladenen Vorschaubildes; das Seitenverhältnis bestimmt die Abbildung. */
+  /** Pixel size of the loaded preview image; its aspect ratio determines the mapping. */
   let size = $state<{ width: number; height: number } | null>(null);
 
-  // Brennweite aus den EXIF-Daten des geöffneten Bildes.
+  // Focal length from the EXIF data of the opened image.
   let focalFromExif = $state<boolean | null>(null);
   $effect(() => {
     const entry = app.current;
@@ -46,7 +46,7 @@
     };
   });
 
-  // Konstanten für den Shader vom Backend holen, sobald sich eine Einstellung ändert.
+  // Fetch the shader constants from the backend whenever a setting changes.
   let mapping = $state<VolumeMapping | null>(null);
   $effect(() => {
     const settings = sanitized($state.snapshot(app.volume));
@@ -64,7 +64,7 @@
     };
   });
 
-  // Ohne WebGL2 rechnet Rust die Vorschau auf der CPU.
+  // Without WebGL2, Rust computes the preview on the CPU.
   let gpu = $state(true);
   let cpuPreview = $state<string | null>(null);
   let cpuBusy = $state(false);
@@ -77,7 +77,7 @@
       return;
     }
     let cancelled = false;
-    // Kurz warten, damit nicht jeder Zwischenwert des Reglers gerechnet wird.
+    // Wait briefly so not every intermediate slider value gets rendered.
     const timer = setTimeout(async () => {
       cpuBusy = true;
       try {
@@ -130,7 +130,7 @@
       app.showOriginal = !app.showOriginal;
       return;
     }
-    // In Eingabefeldern (auch Reglern) gehören die Pfeiltasten dem Feld.
+    // In input fields (sliders included) the arrow keys belong to the field.
     if (target?.tagName === "INPUT") return;
     if (e.key === "ArrowLeft") {
       e.preventDefault();
@@ -183,7 +183,7 @@
     <div class="stage">
       {#if app.current}
         {#if gpu}
-          <!-- Nach dem Überschreiben ändert sich `modified`: Bild neu laden. -->
+          <!-- After overwriting, `modified` changes: reload the image. -->
           {#key `${app.current.path}|${app.current.modified}`}
             <VolumeCanvas
               src={imageUrl(app.current, PREVIEW)}

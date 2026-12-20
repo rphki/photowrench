@@ -1,5 +1,5 @@
-//! Korrigierte Bilder in voller Auflösung speichern: als Kopie mit Endung `_corr` oder über
-//! das Original. Format, Farbprofil und EXIF-Daten bleiben erhalten.
+//! Saves corrected images at full resolution: as a copy with the suffix `_corr` or over
+//! the original. Format, color profile and EXIF data are kept.
 
 use std::fs::File;
 use std::io::BufWriter;
@@ -13,31 +13,31 @@ use serde::{Deserialize, Serialize};
 use crate::imaging::{self, BoxError, Loaded};
 use crate::volume::{self, VolumeSettings};
 
-/// Endung, die an den Dateinamen der Kopie gehängt wird.
+/// Suffix appended to the file name of the copy.
 pub const COPY_SUFFIX: &str = "_corr";
-/// JPEG-Qualität beim Speichern. Hoch, damit das erneute Komprimieren kaum auffällt.
+/// JPEG quality when saving. High, so the re-compression is barely noticeable.
 const JPEG_QUALITY: u8 = 95;
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum SaveMode {
-    /// Original ersetzen.
+    /// Replace the original.
     Overwrite,
-    /// Kopie `<name>_corr.<endung>` daneben ablegen.
+    /// Put a copy `<name>_corr.<ext>` next to it.
     Copy,
 }
 
-/// Was der Speichern-Dialog anzeigen muss.
+/// What the save dialog needs to show.
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveTarget {
     pub copy_path: String,
     pub copy_name: String,
-    /// Die Kopie gibt es schon und würde ersetzt.
+    /// The copy already exists and would be replaced.
     pub copy_exists: bool,
 }
 
-/// Pfad der Kopie: `IMG_1234.HEIC` → `IMG_1234_corr.HEIC`.
+/// Path of the copy: `IMG_1234.HEIC` → `IMG_1234_corr.HEIC`.
 pub fn copy_path(path: &Path) -> PathBuf {
     let stem = path.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default();
     let name = match path.extension() {
@@ -56,7 +56,7 @@ pub fn target(path: &Path) -> SaveTarget {
     }
 }
 
-/// Rechnet die Korrektur in voller Auflösung und schreibt das Ergebnis. Liefert den Zielpfad.
+/// Computes the correction at full resolution and writes the result. Returns the target path.
 pub fn save(path: &Path, settings: &VolumeSettings, mode: SaveMode) -> Result<PathBuf, BoxError> {
     let dest = match mode {
         SaveMode::Overwrite => path.to_path_buf(),
@@ -64,8 +64,8 @@ pub fn save(path: &Path, settings: &VolumeSettings, mode: SaveMode) -> Result<Pa
     };
     let Loaded { image, exif, icc } = imaging::load_for_save(path)?;
     let corrected = volume::apply(&image, settings);
-    // Die Pixel sind bereits gedreht: Orientierung zurücksetzen, Maße anpassen,
-    // das eingebettete (unkorrigierte) Vorschaubild entfernen.
+    // The pixels are already rotated: reset the orientation, update the dimensions,
+    // drop the embedded (uncorrected) thumbnail.
     let exif = exif.map(|mut e| {
         fix_exif(&mut e, corrected.width(), corrected.height());
         e
@@ -74,8 +74,8 @@ pub fn save(path: &Path, settings: &VolumeSettings, mode: SaveMode) -> Result<Pa
     Ok(dest)
 }
 
-/// Schreibt zuerst in eine versteckte Datei im selben Ordner und benennt sie dann um. So bleibt
-/// das Original heil, falls etwas schiefgeht.
+/// Writes to a hidden file in the same folder first and then renames it, so the original
+/// stays intact if something goes wrong.
 fn write_atomic(
     dest: &Path,
     write: impl FnOnce(&Path) -> Result<(), BoxError>,
@@ -106,7 +106,7 @@ fn encode(
         ImageFormat::Jpeg => {
             let mut enc = JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY);
             set_metadata(&mut enc, exif, icc);
-            // JPEG kennt keinen Alphakanal und nur 8 Bit.
+            // JPEG has no alpha channel and only 8 bits.
             DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(enc)?;
         }
         ImageFormat::Png => {
@@ -114,7 +114,7 @@ fn encode(
             set_metadata(&mut enc, exif, icc);
             img.write_with_encoder(enc)?;
         }
-        // Übrige Formate ohne Metadaten; sie kommen vom Handy praktisch nicht vor.
+        // Other formats without metadata; phones practically never produce them.
         other => img.write_to(&mut out, other)?,
     }
     use std::io::Write;
@@ -131,7 +131,7 @@ fn set_metadata(enc: &mut impl ImageEncoder, exif: Option<Vec<u8>>, icc: Option<
     }
 }
 
-/// HEIC: erst als JPEG mit allen Metadaten schreiben, dann mit `sips` (macOS) umwandeln.
+/// HEIC: write a JPEG with all metadata first, then convert it with `sips` (macOS).
 #[cfg(target_os = "macos")]
 fn encode_heif(
     img: &DynamicImage,
@@ -177,7 +177,7 @@ fn encode_heif(
 }
 
 // ---------------------------------------------------------------------------------------------
-// EXIF anpassen. `exif` ist der rohe TIFF-Block (ab "II*\0" bzw. "MM\0*").
+// EXIF fix-up. `exif` is the raw TIFF block (starting with "II*\0" or "MM\0*").
 
 const TAG_ORIENTATION: u16 = 0x0112;
 const TAG_EXIF_IFD: u16 = 0x8769;
@@ -212,14 +212,14 @@ impl Tiff<'_> {
             dst.copy_from_slice(&b);
         }
     }
-    /// Offsets der Einträge eines IFD und die Stelle des Zeigers auf das nächste IFD.
+    /// Offsets of an IFD's entries and the position of the pointer to the next IFD.
     fn entries(&self, ifd: usize) -> Option<(Vec<usize>, usize)> {
         let n = self.u16(ifd)? as usize;
         let entries: Vec<usize> = (0..n).map(|i| ifd + 2 + 12 * i).collect();
         let next = ifd + 2 + 12 * n;
         (next + 4 <= self.buf.len()).then_some((entries, next))
     }
-    /// Setzt einen Zahlenwert (SHORT oder LONG, ein Wert) an Ort und Stelle.
+    /// Sets a number (SHORT or LONG, one value) in place.
     fn set_number(&mut self, entry: usize, v: u32) {
         match self.u16(entry + 2) {
             Some(TYPE_SHORT) => self.put_u16(entry + 8, v.min(u16::MAX as u32) as u16),
@@ -229,8 +229,8 @@ impl Tiff<'_> {
     }
 }
 
-/// Orientierung auf „normal“ setzen, Pixelmaße eintragen und das Vorschaubild (IFD1)
-/// abhängen. Unbekannte oder kaputte Daten bleiben unverändert.
+/// Sets the orientation to "normal", writes the pixel dimensions and unlinks the thumbnail
+/// (IFD1). Unknown or broken data is left unchanged.
 pub fn fix_exif(exif: &mut [u8], width: u32, height: u32) {
     let little = match exif.get(0..4) {
         Some([b'I', b'I', 42, 0]) => true,
@@ -248,7 +248,7 @@ pub fn fix_exif(exif: &mut [u8], width: u32, height: u32) {
             _ => {}
         }
     }
-    // Kein IFD1 mehr: das eingebettete Thumbnail zeigt das unkorrigierte Bild.
+    // No IFD1 any more: the embedded thumbnail shows the uncorrected image.
     t.put_u32(next, 0);
 
     if let Some((entries, _)) = exif_ifd.and_then(|o| t.entries(o)) {
@@ -267,13 +267,13 @@ mod tests {
     use super::*;
     use crate::volume::VolumeMode;
 
-    /// Minimaler EXIF-Block (little endian): IFD0 mit Orientation=6 und Zeiger aufs
-    /// Exif-IFD, Exif-IFD mit PixelX/YDimension, dazu ein IFD1.
+    /// Minimal EXIF block (little endian): IFD0 with Orientation=6 and a pointer to the
+    /// Exif IFD, an Exif IFD with PixelX/YDimension, plus an IFD1.
     fn sample_exif() -> Vec<u8> {
         let mut b = Vec::new();
         b.extend_from_slice(b"II*\0");
         b.extend_from_slice(&8u32.to_le_bytes());
-        // IFD0 @8: 2 Einträge
+        // IFD0 @8: 2 entries
         b.extend_from_slice(&2u16.to_le_bytes());
         let entry = |b: &mut Vec<u8>, tag: u16, ty: u16, val: u32| {
             b.extend_from_slice(&tag.to_le_bytes());
@@ -288,13 +288,13 @@ mod tests {
         };
         entry(&mut b, TAG_ORIENTATION, TYPE_SHORT, 6);
         entry(&mut b, TAG_EXIF_IFD, TYPE_LONG, 38);
-        b.extend_from_slice(&68u32.to_le_bytes()); // nächstes IFD (IFD1) @68
-        // Exif-IFD @38
+        b.extend_from_slice(&68u32.to_le_bytes()); // next IFD (IFD1) @68
+        // Exif IFD @38
         b.extend_from_slice(&2u16.to_le_bytes());
         entry(&mut b, TAG_PIXEL_X, TYPE_LONG, 4032);
         entry(&mut b, TAG_PIXEL_Y, TYPE_SHORT, 3024);
         b.extend_from_slice(&0u32.to_le_bytes());
-        // IFD1 @68: leer
+        // IFD1 @68: empty
         b.extend_from_slice(&0u16.to_le_bytes());
         b.extend_from_slice(&0u32.to_le_bytes());
         b
@@ -312,7 +312,7 @@ mod tests {
         fix_exif(&mut e, 3024, 4032);
         let t = Tiff { buf: &mut e, little: true };
         assert_eq!(t.u16(8 + 2 + 8), Some(1)); // Orientation
-        assert_eq!(t.u32(8 + 2 + 24), Some(0)); // kein IFD1
+        assert_eq!(t.u32(8 + 2 + 24), Some(0)); // no IFD1
         assert_eq!(t.u32(38 + 2 + 8), Some(3024)); // PixelX
         assert_eq!(t.u16(38 + 2 + 12 + 8), Some(4032)); // PixelY
         assert_eq!(image::metadata::Orientation::from_exif_chunk(&e), Some(image::metadata::Orientation::NoTransforms));
@@ -335,7 +335,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("pw-save-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let src = dir.join("IMG.jpg");
-        // Hochformat: gespeichert 60x40 mit Orientation=6 → angezeigt 40x60.
+        // Portrait: stored as 60x40 with Orientation=6 → shown as 40x60.
         let icc = b"fake-icc-profile".to_vec();
         {
             let mut out = File::create(&src).unwrap();
@@ -355,10 +355,10 @@ mod tests {
         let exif = exif.unwrap();
         assert_eq!(image::metadata::Orientation::from_exif_chunk(&exif), Some(image::metadata::Orientation::NoTransforms));
         assert_eq!(icc_out.as_deref(), Some(icc.as_slice()));
-        // Keine temporären Dateien übrig.
+        // No temporary files left behind.
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
 
-        // Überschreiben ersetzt das Original.
+        // Overwriting replaces the original.
         let dest = save(&src, &settings(), SaveMode::Overwrite).unwrap();
         assert_eq!(dest, src);
         let img = image::open(&src).unwrap();

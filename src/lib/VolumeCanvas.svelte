@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
-   * GPU-Vorschau der Volume-Deformation: lädt das Bild als WebGL2-Textur und rechnet die
-   * Korrektur im Fragment-Shader. Ohne `mapping` wird das Original gezeigt.
-   * Bis die Textur bereit ist, steht das kleine Bild `low` an ihrer Stelle.
+   * GPU preview of the Volume Deformation: loads the image as a WebGL2 texture and computes the
+   * correction in the fragment shader. Without `mapping`, the original is shown.
+   * Until the texture is ready, the small image `low` stands in for it.
    */
   import type { VolumeMapping } from "./volume";
   import { FRAGMENT_SHADER, VERTEX_SHADER } from "./volumeShader";
@@ -19,9 +19,9 @@
     low: string;
     alt: string;
     mapping: VolumeMapping | null;
-    /** Meldet die Pixelgröße des geladenen Bildes. */
+    /** Reports the pixel size of the loaded image. */
     onsize?: (width: number, height: number) => void;
-    /** WebGL2 fehlt oder das Bild lässt sich nicht als Textur laden. */
+    /** WebGL2 is missing or the image cannot be loaded as a texture. */
     onunsupported?: () => void;
   } = $props();
 
@@ -91,7 +91,7 @@
     };
   });
 
-  // Bild laden und als Textur hochladen.
+  // Load the image and upload it as a texture.
   $effect(() => {
     const url = src;
     if (!gl || failed) return;
@@ -138,7 +138,7 @@
     };
   });
 
-  // Canvas so groß wie das eingepasste Bild, in Gerätepixeln.
+  // Canvas as large as the fitted image, in device pixels.
   const fitted = $derived.by(() => {
     if (!imageSize || box.width === 0 || box.height === 0) return null;
     const f = Math.min(box.width / imageSize.width, box.height / imageSize.height);

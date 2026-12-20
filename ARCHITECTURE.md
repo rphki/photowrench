@@ -11,7 +11,7 @@ For what the app does, see [SPEC.md](SPEC.md).
   `tokio` (semaphore), `tauri-plugin-dialog` (folder picker and native dialogs).
 - HEIC/HEIF goes through the macOS system tool `sips` (decode to JPEG, encode back); other
   platforms have no HEIC support.
-- Code comments and existing UI strings are German; repo docs and new UI strings are English.
+- Existing UI strings are German; repo docs, code comments and new UI strings are English.
 
 ## Big picture
 
@@ -56,6 +56,10 @@ directly inside that folder.
 
 Unit tests sit in `#[cfg(test)]` blocks inside each module (`cd src-tauri && cargo test`).
 
+**App icon:** `src-tauri/icons/icon.svg` is the source (grey adjustable wrench gripping an orange image
+file). After changing it, regenerate all sizes with `npx tauri icon src-tauri/icons/icon.svg -o src-tauri/icons`,
+delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32x32.png` to `static/favicon.png`.
+
 ## Frontend (`src/`)
 
 | File | Responsibility |
@@ -90,3 +94,12 @@ Unit tests sit in `#[cfg(test)]` blocks inside each module (`cd src-tauri && car
 - `.github/workflows/release.yml` (tauri-action) builds unsigned macOS universal, Windows and
   Linux bundles on a `v*` tag and creates a draft GitHub Release.
 - The version lives in three places: `tauri.conf.json`, `Cargo.toml`, `package.json`.
+
+## Claude Code setup (`.claude/`)
+
+- `settings.json` registers two hooks:
+  - `hooks/session-start.sh` (SessionStart, cloud sessions only): installs the Linux libraries
+    for `cargo test`, runs `npm ci` and `cargo fetch`, each only when its manifests changed.
+  - `hooks/stop-check.sh` (Stop): runs `npm run check` when frontend files changed since the
+    last passing check, and sends Claude back to fix type errors.
+- `rules/volume-math.md`: path-scoped rule that loads when the correction math files are touched.
