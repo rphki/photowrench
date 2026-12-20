@@ -83,7 +83,7 @@ All shortcuts and features are described in [SPEC.md](SPEC.md).
 
 ## License
 
-The source code is licensed under the [MIT License](LICENSE).
+The source code is licensed under [Apache-2.0](LICENSE).
 
 The application icon in [`src-tauri/icons/`](src-tauri/icons/) (and its copy `static/favicon.png`) is excluded: Copyright 2026 Raphael Kirchner, all rights reserved (see [its license](src-tauri/icons/LICENSE) and [NOTICE](NOTICE)). Forks and redistributed builds must use their own icon, for example via `npx tauri icon path/to/your-icon.svg -o src-tauri/icons`.
 
