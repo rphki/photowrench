@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
-   * Zeigt sofort das kleine Bild (meist schon im Cache) und blendet das große ein,
-   * sobald es geladen ist.
-   * fit="width": volle Breite, Höhe folgt dem Seitenverhältnis.
-   * fit="contain": füllt den Elternbereich und passt das Bild ein.
+   * Shows the small image right away (usually cached already) and fades in the large one
+   * once it has loaded.
+   * fit="width": full width, height follows the aspect ratio.
+   * fit="contain": fills the parent and fits the image inside.
    */
   let {
     low,
@@ -15,7 +15,7 @@
   let loaded = $state(false);
   let lowFailed = $state(false);
   let highFailed = $state(false);
-  // Erst als Fehler anzeigen, wenn beide Größen nicht laden; sonst bleibt das kleine Bild stehen.
+  // Only show an error when both sizes fail to load; otherwise the small image stays.
   const failed = $derived(lowFailed && highFailed);
 
   $effect(() => {

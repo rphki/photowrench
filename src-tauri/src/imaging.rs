@@ -1,5 +1,5 @@
-//! Bilder für die Anzeige aufbereiten: dekodieren, nach EXIF drehen, verkleinern,
-//! als JPEG im Cache ablegen und über das Protokoll `pwimg://` ausliefern.
+//! Prepares images for display: decode, rotate per EXIF, downscale,
+//! store as JPEG in the cache and serve them through the `pwimg://` protocol.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -15,12 +15,12 @@ use tokio::sync::Semaphore;
 
 use crate::library::{is_image, OpenFolder};
 
-/// Kantenlänge der Thumbnails im Cache. Reicht für den größten Slider-Wert auf Retina.
+/// Edge length of the cached thumbnails. Enough for the largest slider value on Retina.
 pub const THUMB_SIZE: u32 = 512;
 
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
-/// Begrenzt, wie viele Bilder gleichzeitig dekodiert werden (Speicher und CPU).
+/// Limits how many images are decoded at the same time (memory and CPU).
 fn decode_permits() -> &'static Semaphore {
     static PERMITS: OnceLock<Semaphore> = OnceLock::new();
     PERMITS.get_or_init(|| {
@@ -29,7 +29,7 @@ fn decode_permits() -> &'static Semaphore {
     })
 }
 
-/// Dekodiert ein Bild und dreht es gemäß EXIF-Orientierung.
+/// Decodes an image and rotates it according to its EXIF orientation.
 pub fn load_oriented(path: &Path) -> Result<DynamicImage, BoxError> {
     if is_heif(path) {
         let jpeg = heif_to_jpeg(path)?;
@@ -38,16 +38,16 @@ pub fn load_oriented(path: &Path) -> Result<DynamicImage, BoxError> {
     decode_oriented(ImageReader::open(path)?.with_guessed_format()?)
 }
 
-/// Dekodiertes, gedrehtes Bild mit den Metadaten, die beim Speichern erhalten bleiben.
+/// Decoded, rotated image with the metadata that is kept when saving.
 pub struct Loaded {
     pub image: DynamicImage,
-    /// Roher EXIF-Block (TIFF-Struktur, ohne "Exif\0\0").
+    /// Raw EXIF block (TIFF structure, without "Exif\0\0").
     pub exif: Option<Vec<u8>>,
     pub icc: Option<Vec<u8>>,
 }
 
-/// Wie [`load_oriented`], liefert aber zusätzlich EXIF-Daten und Farbprofil.
-/// Bei HEIC stammen beide aus dem von `sips` erzeugten JPEG, das sie übernimmt.
+/// Like [`load_oriented`], but also returns the EXIF data and the color profile.
+/// For HEIC both come from the JPEG produced by `sips`, which carries them over.
 pub fn load_for_save(path: &Path) -> Result<Loaded, BoxError> {
     if is_heif(path) {
         let jpeg = heif_to_jpeg(path)?;
@@ -85,7 +85,7 @@ pub fn is_heif(path: &Path) -> bool {
     )
 }
 
-/// HEIC/HEIF nach JPEG wandeln. Unter macOS mit dem Systemwerkzeug `sips`.
+/// Converts HEIC/HEIF to JPEG. On macOS with the system tool `sips`.
 #[cfg(target_os = "macos")]
 fn heif_to_jpeg(path: &Path) -> Result<Vec<u8>, BoxError> {
     let out = std::env::temp_dir().join(format!(
@@ -114,7 +114,7 @@ fn heif_to_jpeg(_path: &Path) -> Result<Vec<u8>, BoxError> {
     Err("HEIC wird auf dieser Plattform noch nicht unterstützt".into())
 }
 
-/// Cache-Schlüssel aus Pfad, Größe, Änderungszeit und Zielgröße.
+/// Cache key from path, file size, modification time and target size.
 fn cache_key(path: &Path, size: u32) -> Result<String, BoxError> {
     let meta = std::fs::metadata(path)?;
     let mut h = DefaultHasher::new();
@@ -131,8 +131,8 @@ pub fn encode_jpeg(img: &DynamicImage, quality: u8) -> Result<Vec<u8>, BoxError>
     Ok(buf)
 }
 
-/// Liefert das Bild als JPEG mit höchstens `size` Pixeln Kantenlänge (0 = volle Größe).
-/// Ergebnisse landen im Cache-Ordner und werden beim nächsten Mal von dort gelesen.
+/// Returns the image as JPEG with an edge length of at most `size` pixels (0 = full size).
+/// Results are stored in the cache folder and read from there next time.
 pub fn render(path: &Path, size: u32, cache_dir: &Path) -> Result<Vec<u8>, BoxError> {
     let cached = cache_dir.join(format!("{}.jpg", cache_key(path, size)?));
     if let Ok(data) = std::fs::read(&cached) {
@@ -160,7 +160,7 @@ pub fn render(path: &Path, size: u32, cache_dir: &Path) -> Result<Vec<u8>, BoxEr
     Ok(data)
 }
 
-/// Pfad und Größe aus einer URL wie `pwimg://localhost/%2FUsers%2F...jpg?s=512`.
+/// Path and size from a URL like `pwimg://localhost/%2FUsers%2F...jpg?s=512`.
 fn parse_request(uri: &tauri::http::Uri) -> Option<(PathBuf, u32)> {
     let raw = uri.path().trim_start_matches('/');
     let path = percent_encoding::percent_decode_str(raw).decode_utf8().ok()?.to_string();
@@ -172,7 +172,7 @@ fn parse_request(uri: &tauri::http::Uri) -> Option<(PathBuf, u32)> {
     Some((PathBuf::from(path), size))
 }
 
-/// Erlaubt nur Bilder, die direkt im geöffneten Ordner liegen.
+/// Allows only images that sit directly in the opened folder.
 pub fn is_allowed<R: Runtime>(app: &AppHandle<R>, path: &Path) -> bool {
     let Some(root) = app.state::<OpenFolder>().0.lock().ok().and_then(|g| g.clone()) else {
         return false;
@@ -193,7 +193,7 @@ fn response(status: StatusCode, mime: &str, body: Vec<u8>) -> Response<Vec<u8>> 
         .unwrap()
 }
 
-/// Bearbeitet eine Anfrage an `pwimg://`.
+/// Handles a request to `pwimg://`.
 pub fn handle<R: Runtime>(
     app: AppHandle<R>,
     request: Request<Vec<u8>>,

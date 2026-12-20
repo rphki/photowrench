@@ -1,12 +1,12 @@
 /**
- * Fragment-Shader der GPU-Vorschau. Er rechnet dieselbe Rückabbildung wie
- * `Mapping::source_of` in `src-tauri/src/volume.rs`; Änderungen dort hier nachziehen.
+ * Fragment shader of the GPU preview. It computes the same inverse mapping as
+ * `Mapping::source_of` in `src-tauri/src/volume.rs`; mirror changes made there.
  */
 export const VERTEX_SHADER = `#version 300 es
 in vec2 position;
 out vec2 vUv;
 void main() {
-  // vUv: (0,0) oben links, wie die Zeilen der Textur.
+  // vUv: (0,0) top left, like the texture rows.
   vUv = vec2(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5);
   gl_Position = vec4(position, 0.0, 1.0);
 }`;
@@ -14,18 +14,18 @@ void main() {
 export const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 uniform sampler2D image;
-uniform int mode;      // 0 = aus, 1 = horizontal/vertikal, 2 = diagonal
-uniform float k;       // Parameter der Projektionsfamilie
-uniform float q;       // Exponent der vertikalen Stauchung
-uniform float focal;   // Brennweite in halben Bilddiagonalen
-uniform float scale;   // Zoom für den automatischen Zuschnitt
-uniform vec2 halfSize; // halbe Breite/Höhe in halben Bilddiagonalen
+uniform int mode;      // 0 = off, 1 = horizontal/vertical, 2 = diagonal
+uniform float k;       // parameter of the projection family
+uniform float q;       // exponent of the vertical squeeze
+uniform float focal;   // focal length in half image diagonals
+uniform float scale;   // zoom for the auto crop
+uniform vec2 halfSize; // half width/height in half image diagonals
 in vec2 vUv;
 out vec4 color;
 
 const float HALF_PI = 1.5707963267948966;
 
-// Umkehrung von g_k: Bildkoordinate -> Winkel. false außerhalb des Definitionsbereichs.
+// Inverse of g_k: image coordinate -> angle. false outside the domain.
 bool inverseProjection(float kk, float t, out float phi) {
   if (kk > 1e-6) {
     phi = atan(kk * t) / kk;

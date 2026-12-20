@@ -9,7 +9,7 @@ use library::{ImageEntry, ImageInfo, OpenFolder};
 use tauri::State;
 use volume::{Mapping, VolumeSettings};
 
-/// Öffnet einen Ordner: merkt ihn sich als erlaubte Quelle und listet seine Bilder.
+/// Opens a folder: remembers it as the allowed source and lists its images.
 #[tauri::command]
 async fn open_folder(
     path: String,
@@ -32,7 +32,7 @@ async fn open_folder(
     Ok(entries)
 }
 
-/// Bildgröße und EXIF-Daten für die Vorschau.
+/// Image size and EXIF data for the preview.
 #[tauri::command]
 async fn image_info(path: String, app: tauri::AppHandle) -> Result<ImageInfo, String> {
     let path = PathBuf::from(path);
@@ -44,15 +44,15 @@ async fn image_info(path: String, app: tauri::AppHandle) -> Result<ImageInfo, St
         .map_err(|e| e.to_string())
 }
 
-/// Konstanten der Volume-Deformation für den Shader der GPU-Vorschau.
+/// Volume Deformation constants for the GPU preview shader.
 #[tauri::command]
 fn volume_mapping(settings: VolumeSettings, width: u32, height: u32) -> Mapping {
     Mapping::new(&settings, width, height)
 }
 
-/// Rechnet die Korrektur auf der CPU und liefert das Ergebnis als JPEG.
-/// `size` begrenzt die Kantenlänge (0 = volle Auflösung). Dient als Vorschau, wenn WebGL2
-/// fehlt, und als Grundlage für das Speichern.
+/// Computes the correction on the CPU and returns the result as JPEG.
+/// `size` limits the edge length (0 = full resolution). Used as the preview when WebGL2
+/// is missing.
 #[tauri::command]
 async fn render_corrected(
     path: String,
@@ -79,7 +79,7 @@ async fn render_corrected(
     Ok(tauri::ipc::Response::new(jpeg))
 }
 
-/// Ziel der Kopie für den Speichern-Dialog.
+/// Target of the copy, for the save dialog.
 #[tauri::command]
 fn save_target(path: String, app: tauri::AppHandle) -> Result<save::SaveTarget, String> {
     let path = PathBuf::from(path);
@@ -92,13 +92,13 @@ fn save_target(path: String, app: tauri::AppHandle) -> Result<save::SaveTarget, 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SaveResult {
-    /// Pfad der geschriebenen Datei.
+    /// Path of the written file.
     path: String,
-    /// Neu eingelesener Ordner, damit Kopie und geänderte Vorschaubilder erscheinen.
+    /// Re-scanned folder, so the copy and changed thumbnails show up.
     images: Vec<ImageEntry>,
 }
 
-/// Rechnet die Korrektur in voller Auflösung und speichert sie als Kopie oder über das Original.
+/// Computes the correction at full resolution and saves it as a copy or over the original.
 #[tauri::command]
 async fn save_corrected(
     path: String,

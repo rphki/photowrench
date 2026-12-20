@@ -4,23 +4,23 @@ import { defaultVolume, sanitized, saveCorrected, volumeKey, type VolumeSettings
 
 const LAST_FOLDER = "photowrench.lastFolder";
 
-/** Zentraler Zustand der App: geöffneter Ordner, Auswahl, Ansicht, ungesicherte Änderungen. */
+/** Central app state: opened folder, selection, view, unsaved changes. */
 class AppState {
   folder = $state<string | null>(null);
   images = $state<ImageEntry[]>([]);
   selected = $state(0);
   view = $state<"browse" | "edit">("browse");
-  /** Einstellungen der Volume-Deformation für das geöffnete Bild. */
+  /** Volume Deformation settings for the opened image. */
   volume = $state<VolumeSettings>(defaultVolume());
-  /** Vergleich: true zeigt das Original statt der Korrektur. */
+  /** Comparison: true shows the original instead of the correction. */
   showOriginal = $state(false);
-  /** Einstellungen, mit denen das geöffnete Bild zuletzt als Kopie gespeichert wurde. */
+  /** Settings with which the opened image was last saved as a copy. */
   savedKey = $state<string | null>(null);
-  /** True, sobald das geöffnete Bild Änderungen hat, die noch nicht gespeichert sind. */
+  /** True as soon as the opened image has changes that are not saved yet. */
   dirty = $derived(this.volume.mode !== "off" && volumeKey(this.volume) !== this.savedKey);
-  /** Speichern läuft; solange wird nicht geblättert. */
+  /** Saving in progress; no paging meanwhile. */
   saving = $state(false);
-  /** Kurze Rückmeldung nach dem Speichern. */
+  /** Short feedback after saving. */
   notice = $state<string | null>(null);
   #noticeTimer: ReturnType<typeof setTimeout> | undefined;
   error = $state<string | null>(null);
@@ -29,8 +29,8 @@ class AppState {
   current = $derived<ImageEntry | undefined>(this.images[this.selected]);
 
   /**
-   * Fragt bei ungesicherten Änderungen nach: speichern, verwerfen oder abbrechen.
-   * Liefert true, wenn weitergemacht werden darf.
+   * Asks about unsaved changes: save, discard or cancel.
+   * Returns true if it is OK to continue.
    */
   async confirmDiscard(): Promise<boolean> {
     if (this.saving) return false;
@@ -49,8 +49,8 @@ class AppState {
   }
 
   /**
-   * Speichert das geöffnete Bild mit der Korrektur in voller Auflösung, nach Rückfrage:
-   * Kopie mit Endung „_corr“ oder Original überschreiben. Liefert true, wenn gespeichert wurde.
+   * Saves the opened image with the correction at full resolution, after asking:
+   * copy with suffix "_corr" or overwrite the original. Returns true if it was saved.
    */
   async save(): Promise<boolean> {
     const entry = this.current;
@@ -87,7 +87,7 @@ class AppState {
       const index = result.images.findIndex((i) => i.path === entry.path);
       if (index >= 0) this.selected = index;
       if (mode === "overwrite") {
-        // Die Datei enthält jetzt die Korrektur; sie noch einmal anzuwenden wäre doppelt.
+        // The file now contains the correction; applying it again would double it.
         this.resetEdits();
       } else {
         this.savedKey = volumeKey(settings);
@@ -137,7 +137,7 @@ class AppState {
     if (last) {
       await this.load(last);
       if (this.error) {
-        // Ordner existiert nicht mehr: still zurück zum Startbildschirm.
+        // Folder no longer exists: silently go back to the start screen.
         this.error = null;
         localStorage.removeItem(LAST_FOLDER);
       }
@@ -157,7 +157,7 @@ class AppState {
     }
   }
 
-  /** Verwirft alle Korrekturen des geöffneten Bildes (die Brennweite bleibt). */
+  /** Discards all corrections of the opened image (the focal length stays). */
   resetEdits() {
     this.volume = { ...defaultVolume(), focalLength35mm: this.volume.focalLength35mm };
     this.showOriginal = false;
@@ -169,7 +169,7 @@ class AppState {
     this.view = "browse";
   }
 
-  /** Blättert im Editor um `delta` Bilder weiter, mit Rückfrage bei ungesicherten Änderungen. */
+  /** Pages `delta` images forward in the editor, asking about unsaved changes. */
   async step(delta: number) {
     const next = this.selected + delta;
     if (next < 0 || next >= this.images.length) return;
@@ -181,7 +181,7 @@ class AppState {
 
 export const app = new AppState();
 
-/** Liest eine Zahl aus localStorage, mit Rückfallwert. */
+/** Reads a number from localStorage, with a fallback value. */
 export function storedNumber(key: string, fallback: number): number {
   const v = Number(localStorage.getItem(key));
   return Number.isFinite(v) && v > 0 ? v : fallback;

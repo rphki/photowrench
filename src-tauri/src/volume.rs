@@ -1,34 +1,34 @@
-//! Volume-Deformation-Korrektur nach dem Vorbild von DxO ViewPoint.
+//! Volume Deformation correction, modeled on DxO ViewPoint.
 //!
-//! Weitwinkelaufnahmen (rektilineare Projektion, `r = f·tan θ`) ziehen Gegenstände am Bildrand
-//! in die Breite: Köpfe werden zu Eiern, Kugeln zu Ellipsen. Die Korrektur bildet das Foto auf
-//! eine Projektion ab, die Formen besser erhält. Wie DxO gibt es zwei Arten:
+//! Wide-angle shots (rectilinear projection, `r = f·tan θ`) stretch objects at the edges of the
+//! image: heads become eggs, spheres become ellipses. The correction maps the photo onto a
+//! projection that preserves shapes better. Like DxO, there are two kinds:
 //!
-//! * **Horizontal/Vertikal** (zylindrisch): wirkt nur entlang der horizontalen Achse, senkrechte
-//!   Linien bleiben gerade. Gedacht für Gruppenfotos, bei denen die Personen am linken und
-//!   rechten Rand verzerrt sind. Regler *Horizontal* (0–200, Standard 100) und *Vertikal*
-//!   (0–100, Standard 0).
-//! * **Diagonal** (sphärisch/radial): wirkt in alle Richtungen vom Bildmittelpunkt aus, gedacht
-//!   für Motive, die zu den Ecken hin gestreckt sind. Regler *Intensität* (0–200, Standard 150).
+//! * **Horizontal/Vertical** (cylindrical): works along the horizontal axis only, vertical
+//!   lines stay straight. Meant for group photos where the people at the left and right edges
+//!   are distorted. Sliders *Horizontal* (0–200, default 100) and *Vertical*
+//!   (0–100, default 0).
+//! * **Diagonal** (spherical/radial): works in all directions from the image center, meant
+//!   for subjects stretched towards the corners. Slider *Intensity* (0–200, default 150).
 //!
-//! Die Stärke hängt von der Brennweite ab, die aus den EXIF-Daten kommt (Kleinbild-Äquivalent).
+//! The strength depends on the focal length, taken from the EXIF data (35 mm equivalent).
 //!
-//! ## Projektionsfamilie
+//! ## Projection family
 //!
-//! Beide Modi verwenden dieselbe Familie von Abbildungen eines Winkels `φ` auf eine Bildkoordinate:
-//! `g_k(φ) = tan(kφ)/k` für `k > 0`, `φ` für `k = 0`, `sin(cφ)/c` mit `c = −k` für `k < 0`.
-//! `k = 1` ist rektilinear (keine Korrektur), `k = ½` stereografisch (winkeltreu),
-//! `k = 0` abstandstreu (zylindrisch), `k = −½` flächentreu, `k = −1` orthografisch.
+//! Both modes use the same family of mappings from an angle `φ` to an image coordinate:
+//! `g_k(φ) = tan(kφ)/k` for `k > 0`, `φ` for `k = 0`, `sin(cφ)/c` with `c = −k` for `k < 0`.
+//! `k = 1` is rectilinear (no correction), `k = ½` stereographic (conformal),
+//! `k = 0` equidistant (cylindrical), `k = −½` equal-area, `k = −1` orthographic.
 //!
-//! Dieselben Formeln stehen im Shader der GPU-Vorschau (`src/lib/volumeShader.ts`).
-//! Wer hier etwas ändert, muss den Shader mitziehen.
+//! The same formulas are in the GPU preview shader (`src/lib/volumeShader.ts`).
+//! Any change here must be made in the shader as well.
 
 use image::{DynamicImage, ImageBuffer, Pixel};
 use serde::{Deserialize, Serialize};
 
-/// Diagonale des Kleinbildformats (36 × 24 mm) in mm.
+/// Diagonal of the 35 mm film format (36 × 24 mm) in mm.
 pub const FULL_FRAME_DIAGONAL_MM: f64 = 43.266_615;
-/// Brennweite, wenn das Foto keine EXIF-Angabe hat: Hauptkamera aktueller Smartphones.
+/// Focal length when the photo has no EXIF value: main camera of current smartphones.
 pub const DEFAULT_FOCAL_LENGTH_35MM: f64 = 26.0;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -40,21 +40,21 @@ pub enum VolumeMode {
     Diagonal,
 }
 
-/// Einstellungen wie in der DxO-Palette „Volume Deformation“.
+/// Settings as in DxO's "Volume Deformation" palette.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct VolumeSettings {
     pub mode: VolumeMode,
-    /// 0–200. 100 erhält die Proportionen am Rand, weniger streckt zum Rand hin,
-    /// mehr staucht zur Mitte hin.
+    /// 0–200. 100 preserves the proportions at the edge, less stretches towards the edge,
+    /// more squeezes towards the center.
     pub horizontal: f64,
-    /// 0–100. Staucht den Inhalt am linken und rechten Rand vertikal.
+    /// 0–100. Squeezes the content at the left and right edges vertically.
     pub vertical: f64,
-    /// 0–200. Stärke der diagonalen Korrektur.
+    /// 0–200. Strength of the diagonal correction.
     pub diagonal: f64,
-    /// Brennweite als Kleinbild-Äquivalent in mm.
+    /// Focal length as 35 mm equivalent in mm.
     pub focal_length_35mm: f64,
-    /// Bild so weit vergrößern, dass keine leeren Ränder entstehen.
+    /// Enlarge the image just enough that no empty borders remain.
     pub auto_crop: bool,
 }
 
@@ -71,24 +71,24 @@ impl Default for VolumeSettings {
     }
 }
 
-/// Aus den Einstellungen abgeleitete Konstanten, die CPU und GPU gleichermaßen verwenden.
+/// Constants derived from the settings, used by both CPU and GPU.
 ///
-/// Koordinaten sind auf die halbe Bilddiagonale normiert und auf die Bildmitte bezogen;
-/// damit ist die Abbildung unabhängig von der Auflösung.
+/// Coordinates are normalised to half the image diagonal and relative to the image center,
+/// which makes the mapping independent of the resolution.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Mapping {
-    /// 0 = aus, 1 = horizontal/vertikal, 2 = diagonal.
+    /// 0 = off, 1 = horizontal/vertical, 2 = diagonal.
     pub mode: u32,
-    /// Parameter der Projektionsfamilie.
+    /// Parameter of the projection family.
     pub k: f64,
-    /// Exponent der vertikalen Stauchung (nur Modus 1).
+    /// Exponent of the vertical squeeze (mode 1 only).
     pub q: f64,
-    /// Brennweite in Einheiten der halben Bilddiagonale.
+    /// Focal length in units of half the image diagonal.
     pub focal: f64,
-    /// Zoom des Ergebnisses: < 1 vergrößert, um leere Ränder abzuschneiden.
+    /// Zoom of the result: < 1 enlarges to crop away empty borders.
     pub scale: f64,
-    /// Halbe Bildbreite und -höhe in normierten Koordinaten (`half_w² + half_h² = 1`).
+    /// Half image width and height in normalised coordinates (`half_w² + half_h² = 1`).
     pub half_w: f64,
     pub half_h: f64,
 }
@@ -104,14 +104,14 @@ impl Mapping {
             VolumeMode::Off => (0, 1.0, 0.0),
             VolumeMode::HorizontalVertical => {
                 let q = (settings.vertical / 100.0).clamp(0.0, 1.0);
-                // Ohne vertikale Stauchung ist k = ½ (stereografisch) nahezu winkeltreu,
-                // mit voller vertikaler Stauchung ist es k = 0 (zylindrisch, exakt winkeltreu
-                // auf dem Horizont). Horizontal = 100 trifft jeweils diesen Punkt.
+                // Without vertical squeeze, k = ½ (stereographic) is nearly conformal;
+                // with full vertical squeeze it is k = 0 (cylindrical, exactly conformal
+                // on the horizon). Horizontal = 100 hits that point in both cases.
                 let h = (settings.horizontal / 100.0).clamp(0.0, 2.0);
                 (1, (1.0 - h * (0.5 + 0.5 * q)).clamp(-1.0, 1.0), q)
             }
             VolumeMode::Diagonal => {
-                // Intensität 150 (DxO-Standard) = stereografisch, 0 = keine Korrektur.
+                // Intensity 150 (DxO default) = stereographic, 0 = no correction.
                 let i = settings.diagonal.clamp(0.0, 200.0);
                 (2, 1.0 - i / 300.0, 0.0)
             }
@@ -132,8 +132,8 @@ impl Mapping {
         mapping
     }
 
-    /// Ordnet einem Punkt des Ergebnisses den Punkt im Original zu (beide normiert).
-    /// `None`, wenn der Punkt außerhalb der Projektion liegt.
+    /// Maps a point of the result to its point in the original (both normalised).
+    /// `None` if the point lies outside the projection.
     pub fn source_of(&self, x: f64, y: f64) -> Option<(f64, f64)> {
         let s = self.scale / self.focal;
         let (ax, ay) = (x * s, y * s);
@@ -162,7 +162,7 @@ impl Mapping {
             if sx.abs() <= self.half_w + EPS && sy.abs() <= self.half_h + EPS)
     }
 
-    /// Größter Zoomfaktor, bei dem der ganze Rand des Ergebnisses im Original liegt.
+    /// Largest zoom factor at which the whole border of the result lies inside the original.
     fn fill_scale(&self) -> f64 {
         const STEPS: usize = 64;
         let edge_inside = |m: &Mapping| {
@@ -195,8 +195,8 @@ impl Mapping {
     }
 }
 
-/// Umkehrung von `g_k`: Bildkoordinate → Winkel. `None` außerhalb des Definitionsbereichs
-/// oder wenn der Winkel 90° erreicht (dort gibt es im rektilinearen Original keinen Punkt).
+/// Inverse of `g_k`: image coordinate → angle. `None` outside the domain
+/// or when the angle reaches 90° (the rectilinear original has no point there).
 fn inverse_projection(k: f64, t: f64) -> Option<f64> {
     let phi = if k > 1e-6 {
         (k * t).atan() / k
@@ -213,7 +213,7 @@ fn inverse_projection(k: f64, t: f64) -> Option<f64> {
     (phi.abs() < std::f64::consts::FRAC_PI_2 - 1e-6).then_some(phi)
 }
 
-/// Wendet die Korrektur in voller Auflösung an. Bildpunkte ohne Entsprechung werden schwarz.
+/// Applies the correction at full resolution. Pixels without a source become black.
 pub fn apply(img: &DynamicImage, settings: &VolumeSettings) -> DynamicImage {
     let mapping = Mapping::new(settings, img.width(), img.height());
     if mapping.mode == 0 {
@@ -260,14 +260,14 @@ where
     out.par_chunks_mut(row_len)
         .enumerate()
         .for_each(|(row, dst)| {
-            // Bildpunktmitte, auf halbe Diagonale normiert.
+            // Pixel center, normalised to half the diagonal.
             let y = (row as f64 + 0.5 - cy) / half;
             for col in 0..w as usize {
                 let x = (col as f64 + 0.5 - cx) / half;
                 let Some((sx, sy)) = mapping.source_of(x, y) else {
                     continue;
                 };
-                // Zurück in Pixelkoordinaten; interpolate_bilinear erwartet Ursprünge, nicht Mitten.
+                // Back to pixel coordinates; interpolate_bilinear expects origins, not centers.
                 let px = sx * half + cx - 0.5;
                 let py = sy * half + cy - 0.5;
                 if px < -0.5 || py < -0.5 || px > w as f64 - 0.5 || py > h as f64 - 0.5 {
@@ -329,7 +329,7 @@ mod tests {
             };
             let m = Mapping::new(&s, 4032, 3024);
             assert_eq!(m.source_of(0.0, 0.0), Some((0.0, 0.0)));
-            // Ein Punkt am Rand des Ergebnisses kommt von weiter außen im Original.
+            // A point at the edge of the result comes from further out in the original.
             let (sx, _) = m.source_of(0.6, 0.0).unwrap();
             assert!(sx > 0.6, "{mode:?}: {sx}");
         }
@@ -380,18 +380,18 @@ mod tests {
 
     #[test]
     fn horizontal_100_without_vertical_roughly_keeps_proportions() {
-        // Ein kleines Quadrat am Rand soll nach der Korrektur etwa quadratisch sein.
+        // A small square at the edge should be roughly square after the correction.
         let s = VolumeSettings {
             auto_crop: false,
             ..settings(VolumeMode::HorizontalVertical)
         };
         let m = Mapping::new(&s, 4032, 3024);
-        // Wie wirkt die Korrektur auf ein Objekt, das im Original bei x = 0.8 liegt?
-        // Rektilinear ist es dort horizontal um 1/cos²φ und vertikal um 1/cosφ gestreckt.
+        // How does the correction affect an object at x = 0.8 in the original?
+        // Rectilinear, it is stretched there by 1/cos²φ horizontally and 1/cosφ vertically.
         let f = m.focal;
         let phi = (0.8_f64 / f).atan();
-        let src_aspect = phi.cos(); // Höhe/Breite im Original
-        // Ableitungen der Rückabbildung an der entsprechenden Stelle des Ergebnisses.
+        let src_aspect = phi.cos(); // height/width in the original
+        // Derivatives of the inverse mapping at the corresponding point of the result.
         let mut x = 0.8;
         for _ in 0..60 {
             let (sx, _) = m.source_of(x, 0.0).unwrap();
@@ -415,7 +415,7 @@ mod tests {
         let out = apply(&img, &settings(VolumeMode::Diagonal)).to_rgb8();
         assert_eq!(out.dimensions(), (301, 201));
         assert_eq!(out.get_pixel(150, 100), img.to_rgb8().get_pixel(150, 100));
-        // Mit automatischem Zuschnitt bleibt keine Ecke schwarz.
+        // With auto crop, no corner stays black.
         assert_ne!(out.get_pixel(0, 0).0, [0, 0, 0]);
         assert_ne!(out.get_pixel(300, 200).0, [0, 0, 0]);
     }
