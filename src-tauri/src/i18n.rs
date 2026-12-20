@@ -109,7 +109,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "View",
             MenuWindow => "Window",
             MenuHelp => "Help",
-            AboutLicense => "Code: MIT, icon: all rights reserved",
+            AboutLicense => "Code: Apache-2.0, icon: all rights reserved",
         },
         Lang::De => match msg {
             FolderNotFound => "Ordner nicht gefunden: {e}",
@@ -128,7 +128,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Darstellung",
             MenuWindow => "Fenster",
             MenuHelp => "Hilfe",
-            AboutLicense => "Code: MIT, Icon: alle Rechte vorbehalten",
+            AboutLicense => "Code: Apache-2.0, Icon: alle Rechte vorbehalten",
         },
         Lang::Es => match msg {
             FolderNotFound => "No se encontró la carpeta: {e}",
@@ -147,7 +147,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Visualización",
             MenuWindow => "Ventana",
             MenuHelp => "Ayuda",
-            AboutLicense => "Código: MIT, icono: todos los derechos reservados",
+            AboutLicense => "Código: Apache-2.0, icono: todos los derechos reservados",
         },
         Lang::It => match msg {
             FolderNotFound => "Cartella non trovata: {e}",
@@ -166,7 +166,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Vista",
             MenuWindow => "Finestra",
             MenuHelp => "Aiuto",
-            AboutLicense => "Codice: MIT, icona: tutti i diritti riservati",
+            AboutLicense => "Codice: Apache-2.0, icona: tutti i diritti riservati",
         },
         Lang::Fr => match msg {
             FolderNotFound => "Dossier introuvable : {e}",
@@ -185,7 +185,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Présentation",
             MenuWindow => "Fenêtre",
             MenuHelp => "Aide",
-            AboutLicense => "Code : MIT, icône : tous droits réservés",
+            AboutLicense => "Code : Apache-2.0, icône : tous droits réservés",
         },
     }
 }

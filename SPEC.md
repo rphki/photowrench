@@ -14,7 +14,7 @@ The UI, native dialogs, error messages and the macOS menu bar are in English, Ge
 or French, chosen from the system's preferred languages; any other system language gives English.
 
 *About PhotoWrench* (app menu on macOS, Help menu elsewhere) shows the app icon, the version and the
-copyright, with the note that the code is MIT licensed and the icon is all rights reserved.
+copyright, with the note that the code is licensed under Apache-2.0 and the icon is all rights reserved.
 
 ## Supported formats
 
