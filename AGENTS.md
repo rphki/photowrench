@@ -7,6 +7,7 @@ when the table says so, instead of scanning the code:
 | --- | --- | --- |
 | [README.md](README.md) | Short intro for users: download and installation, development commands, how to publish a release. | You need setup, build or release commands. |
 | [SPEC.md](SPEC.md) | What the app does today: features, shortcuts, correction settings and defaults, save behaviour, known limitations. | You change or add behaviour, or need to know how something should work. |
+| [change-specs/](change-specs/README.md) | One spec per change (`PW-nnnn-<slug>.md`) or bug fix (`FIX-nnnn-<slug>.md`), naming rules and template. | You start or implement a change. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | High-level structure: stack, frontend/backend split, Tauri commands, `pwimg://` protocol, module responsibilities, correction pipeline and its invariants. | Always loaded (see import at the end). |
 
 ## Commands
@@ -20,9 +21,13 @@ when the table says so, instead of scanning the code:
 
 ## Rules
 
-- Keep the docs current: when a change alters behaviour, update SPEC.md; when it alters
-  structure (new module, command, data flow), update ARCHITECTURE.md. Describe the current state,
-  not the history.
+- Every change gets a change spec in `change-specs/` before it is implemented:
+  `PW-nnnn-<slug>.md` for features and changes, `FIX-nnnn-<slug>.md` for bug fixes
+  (next free four-digit number, slug of 1–4 words). Implement against the spec and set its status
+  to `Implemented` when done. Format and template: [change-specs/README.md](change-specs/README.md).
+- After implementing, bring SPEC.md up to date: it describes the status quo only, so add or change
+  as little as possible, often a single sentence. No history, dates or spec numbers in SPEC.md.
+  When the structure changed (new module, command, data flow), update ARCHITECTURE.md as well.
 - Language: repo docs and new UI strings are in English. Existing UI strings and code comments
   are still German; don't translate them unless asked.
 - The correction math lives in `src-tauri/src/volume.rs` and is mirrored in
