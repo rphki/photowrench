@@ -56,6 +56,10 @@ directly inside that folder.
 
 Unit tests sit in `#[cfg(test)]` blocks inside each module (`cd src-tauri && cargo test`).
 
+**App icon:** `src-tauri/icons/icon.svg` is the source (grey adjustable wrench gripping an orange image
+file). After changing it, regenerate all sizes with `npx tauri icon src-tauri/icons/icon.svg -o src-tauri/icons`,
+delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32x32.png` to `static/favicon.png`.
+
 ## Frontend (`src/`)
 
 | File | Responsibility |
