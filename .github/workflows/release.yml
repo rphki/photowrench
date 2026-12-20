@@ -1,0 +1,68 @@
+name: Release
+
+# Baut PhotoWrench für macOS, Windows und Linux, sobald ein Versions-Tag (z. B. v0.1.0)
+# gepusht wird, und hängt die Dateien an einen Release-Entwurf auf GitHub.
+# Die Builds sind nicht signiert (macOS nur ad hoc), siehe README.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest # eine Universal-App für Apple Silicon und Intel
+            args: '--target universal-apple-darwin'
+          - platform: windows-latest
+            args: ''
+          - platform: ubuntu-22.04
+            args: ''
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Rust einrichten
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust-Cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Systempakete (nur Linux)
+        if: startsWith(matrix.platform, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: Frontend-Abhängigkeiten
+        run: npm ci
+
+      - name: App bauen und an den Release hängen
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # Bei manuellem Start (workflow_dispatch) wird der Tag aus der App-Version gebildet.
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v__VERSION__' }}
+          releaseName: 'PhotoWrench __VERSION__'
+          releaseBody: |
+            Downloads für macOS (.dmg, Apple Silicon und Intel), Windows (.msi oder -setup.exe) und Linux (.AppImage oder .deb).
+            Die Builds sind nicht signiert. Wie man sie trotzdem öffnet, steht in der README unter „Download und Installation“.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
