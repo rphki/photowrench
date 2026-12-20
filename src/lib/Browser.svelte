@@ -1,0 +1,285 @@
+<script lang="ts">
+  import { tick } from "svelte";
+  import { THUMB, imageUrl } from "./api";
+  import { app, storedNumber } from "./state.svelte";
+  import Preview from "./Preview.svelte";
+
+  const THUMB_KEY = "photowrench.thumbSize";
+  const PREVIEW_KEY = "photowrench.previewWidth";
+  const MIN_PREVIEW = 220;
+  const MIN_GRID = 260;
+
+  let thumbSize = $state(storedNumber(THUMB_KEY, 160));
+  let previewWidth = $state(storedNumber(PREVIEW_KEY, 420));
+  let grid: HTMLDivElement | undefined = $state();
+  let main: HTMLDivElement | undefined = $state();
+  let dragging = $state(false);
+
+  $effect(() => localStorage.setItem(THUMB_KEY, String(thumbSize)));
+  $effect(() => localStorage.setItem(PREVIEW_KEY, String(Math.round(previewWidth))));
+
+  // Ausgewähltes Thumbnail sichtbar halten.
+  $effect(() => {
+    const index = app.selected;
+    tick().then(() => {
+      grid?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest" });
+    });
+  });
+
+  function clampPreview(width: number) {
+    const max = (main?.clientWidth ?? window.innerWidth) - MIN_GRID;
+    return Math.max(MIN_PREVIEW, Math.min(max, width));
+  }
+
+  function startDrag(e: PointerEvent) {
+    const handle = e.currentTarget as HTMLElement;
+    handle.setPointerCapture(e.pointerId);
+    dragging = true;
+    const startX = e.clientX;
+    const startWidth = previewWidth;
+    const move = (ev: PointerEvent) => (previewWidth = clampPreview(startWidth - (ev.clientX - startX)));
+    const up = () => {
+      dragging = false;
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+  }
+
+  /** Anzahl Spalten im Raster, für Pfeil hoch/runter. */
+  function columns(): number {
+    const cells = grid?.querySelectorAll<HTMLElement>(".cell");
+    if (!cells || cells.length === 0) return 1;
+    const top = cells[0].offsetTop;
+    let n = 0;
+    for (const c of cells) {
+      if (c.offsetTop !== top) break;
+      n++;
+    }
+    return Math.max(1, n);
+  }
+
+  function onKeydown(e: KeyboardEvent) {
+    if (app.view !== "browse" || app.images.length === 0) return;
+    if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+    const moves: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -columns(),
+      ArrowDown: columns(),
+      Home: -Infinity,
+      End: Infinity,
+    };
+    if (e.key in moves) {
+      e.preventDefault();
+      const d = moves[e.key];
+      app.select(Number.isFinite(d) ? app.selected + d : d < 0 ? 0 : app.images.length - 1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      app.openEditor();
+    }
+  }
+
+  function folderName(path: string) {
+    return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+  }
+</script>
+
+<svelte:window onkeydown={onKeydown} onresize={() => (previewWidth = clampPreview(previewWidth))} />
+
+<div class={["browser", { dragging }]}>
+  <header class="toolbar">
+    <button onclick={() => app.chooseFolder()}>Ordner öffnen…</button>
+    {#if app.folder}
+      <span class="folder" title={app.folder}>{folderName(app.folder)}</span>
+      <span class="count">{app.images.length} Bilder</span>
+    {/if}
+    <span class="spacer"></span>
+    <label class="slider" title="Thumbnail-Größe">
+      <span aria-hidden="true">▫︎</span>
+      <input type="range" min="80" max="400" step="10" bind:value={thumbSize} aria-label="Thumbnail-Größe" />
+      <span aria-hidden="true" class="big">◻︎</span>
+    </label>
+  </header>
+
+  <div class="main" bind:this={main}>
+    <div class="grid-scroll">
+      {#if app.error}
+        <p class="empty error">{app.error}</p>
+      {:else if !app.folder}
+        <div class="empty">
+          <p>Öffne einen Ordner mit Fotos, um zu beginnen.</p>
+          <button onclick={() => app.chooseFolder()}>Ordner öffnen…</button>
+        </div>
+      {:else if app.loading}
+        <p class="empty">Lade…</p>
+      {:else if app.images.length === 0}
+        <p class="empty">In diesem Ordner sind keine Bilder.</p>
+      {:else}
+        <div class="grid" bind:this={grid} style:--thumb="{thumbSize}px" role="listbox" aria-label="Bilder">
+          {#each app.images as image, i (image.path)}
+            <div
+              class={["cell", { selected: i === app.selected }]}
+              data-index={i}
+              role="option"
+              aria-selected={i === app.selected}
+              tabindex="-1"
+              onclick={() => app.select(i)}
+              ondblclick={() => app.openEditor(i)}
+              onkeydown={() => {}}
+              title={image.name}
+            >
+              <div class="thumb">
+                <img src={imageUrl(image, THUMB)} alt={image.name} loading="lazy" decoding="async" draggable="false" />
+              </div>
+              <div class="name">{image.name}</div>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="splitter" onpointerdown={startDrag} title="Breite der Vorschau ändern"></div>
+
+    <aside class="preview" style:width="{previewWidth}px">
+      {#if app.current}
+        <Preview entry={app.current} />
+      {:else}
+        <p class="empty">Keine Auswahl</p>
+      {/if}
+    </aside>
+  </div>
+</div>
+
+<style>
+  .browser {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .browser.dragging {
+    cursor: col-resize;
+    user-select: none;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .folder {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .count {
+    color: var(--muted);
+  }
+  .spacer {
+    flex: 1;
+  }
+  .slider {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+  }
+  .slider .big {
+    font-size: 1.3em;
+  }
+  .slider input {
+    width: 140px;
+  }
+  .main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  .grid-scroll {
+    flex: 1;
+    overflow-y: auto;
+    min-width: 0;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, var(--thumb));
+    justify-content: space-evenly;
+    gap: 14px 10px;
+    padding: 14px;
+  }
+  .cell {
+    width: var(--thumb);
+    border-radius: 6px;
+    padding: 6px;
+    cursor: default;
+    outline: none;
+  }
+  .cell.selected {
+    background: var(--selection);
+  }
+  .thumb {
+    width: 100%;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .thumb img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    background: var(--placeholder);
+  }
+  .name {
+    margin-top: 6px;
+    font-size: 12px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .cell.selected .name {
+    color: var(--text);
+  }
+  .splitter {
+    width: 6px;
+    margin: 0 -2px;
+    cursor: col-resize;
+    position: relative;
+    z-index: 1;
+    flex: none;
+  }
+  .splitter::after {
+    content: "";
+    position: absolute;
+    inset: 0 2px;
+    background: var(--border);
+  }
+  .splitter:hover::after,
+  .dragging .splitter::after {
+    background: var(--accent);
+  }
+  .preview {
+    flex: none;
+    overflow-y: auto;
+    background: var(--panel);
+  }
+  .empty {
+    color: var(--muted);
+    text-align: center;
+    padding: 40px 20px;
+  }
+  .empty.error {
+    color: var(--danger);
+  }
+  .empty button {
+    margin-top: 8px;
+  }
+</style>
