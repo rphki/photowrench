@@ -8,7 +8,7 @@
   onMount(() => {
     app.restoreLastFolder();
 
-    // Beim Schließen des Fensters vor ungesicherten Änderungen warnen.
+    // Warn about unsaved changes when the window is closed.
     const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
       if (!(await app.confirmDiscard())) event.preventDefault();
     });
@@ -28,7 +28,7 @@
   });
 </script>
 
-<!-- Die Übersicht bleibt im DOM, damit Scrollposition und geladene Thumbnails erhalten bleiben. -->
+<!-- The overview stays in the DOM so the scroll position and loaded thumbnails are kept. -->
 <div class={["view", { hidden: app.view !== "browse" }]}><Browser /></div>
 {#if app.view === "edit"}
   <div class="view"><Editor /></div>

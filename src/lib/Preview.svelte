@@ -17,7 +17,7 @@
   });
 
   function formatDate(exif?: string): string | undefined {
-    // EXIF: "2024-07-14 18:03:12" oder "2024:07:14 18:03:12"
+    // EXIF: "2024-07-14 18:03:12" or "2024:07:14 18:03:12"
     const m = exif?.match(/^(\d{4})[-:](\d{2})[-:](\d{2})[ T](\d{2}):(\d{2})/);
     return m ? `${m[3]}.${m[2]}.${m[1]} ${m[4]}:${m[5]}` : exif;
   }

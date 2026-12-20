@@ -23,7 +23,7 @@ when the table says so, instead of scanning the code:
 - Keep the docs current: when a change alters behaviour, update SPEC.md; when it alters
   structure (new module, command, data flow), update ARCHITECTURE.md. Describe the current state,
   not the history.
-- Language: repo docs and new UI strings are in English. Existing UI strings and code comments
+- Language: repo docs, code comments and new UI strings are in English. Existing UI strings
   are still German; don't translate them unless asked.
 - The correction math lives in `src-tauri/src/volume.rs` and is mirrored in
   `src/lib/volumeShader.ts`; `VolumeSettings` must match in `volume.rs` and `src/lib/volume.ts`.

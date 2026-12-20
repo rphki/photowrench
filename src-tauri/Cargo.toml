@@ -37,6 +37,6 @@ opt-level = 3
 panic = "abort"
 strip = true
 
-# Bildbibliotheken auch im Debug-Build optimieren, sonst ist das Dekodieren sehr langsam.
+# Optimise the image libraries in debug builds too, otherwise decoding is very slow.
 [profile.dev.package."*"]
 opt-level = 3
