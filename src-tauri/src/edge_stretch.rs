@@ -322,7 +322,10 @@ mod tests {
 
     #[test]
     fn centre_stays_fixed_and_edges_are_compressed() {
-        for mode in [EdgeStretchMode::HorizontalVertical, EdgeStretchMode::Diagonal] {
+        for mode in [
+            EdgeStretchMode::HorizontalVertical,
+            EdgeStretchMode::Diagonal,
+        ] {
             let s = EdgeStretchSettings {
                 auto_crop: false,
                 ..settings(mode)
@@ -349,7 +352,10 @@ mod tests {
 
     #[test]
     fn auto_crop_fills_the_frame() {
-        for mode in [EdgeStretchMode::HorizontalVertical, EdgeStretchMode::Diagonal] {
+        for mode in [
+            EdgeStretchMode::HorizontalVertical,
+            EdgeStretchMode::Diagonal,
+        ] {
             let s = EdgeStretchSettings {
                 vertical: 100.0,
                 horizontal: 200.0,

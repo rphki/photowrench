@@ -114,19 +114,30 @@ fn natural_key(name: &str) -> Vec<(u8, u64, String)> {
 pub fn read_info(path: &Path) -> ImageInfo {
     let mut info = ImageInfo::default();
 
-    let exif = File::open(path)
-        .ok()
-        .and_then(|f| exif::Reader::new().read_from_container(&mut BufReader::new(f)).ok());
+    let exif = File::open(path).ok().and_then(|f| {
+        exif::Reader::new()
+            .read_from_container(&mut BufReader::new(f))
+            .ok()
+    });
 
     let mut rotated = false;
     if let Some(exif) = &exif {
         use exif::{In, Tag, Value};
         let text = |tag: Tag| {
             exif.get_field(tag, In::PRIMARY)
-                .map(|f| f.display_value().to_string().trim_matches('"').trim().to_string())
+                .map(|f| {
+                    f.display_value()
+                        .to_string()
+                        .trim_matches('"')
+                        .trim()
+                        .to_string()
+                })
                 .filter(|s| !s.is_empty())
         };
-        let uint = |tag: Tag| exif.get_field(tag, In::PRIMARY).and_then(|f| f.value.get_uint(0));
+        let uint = |tag: Tag| {
+            exif.get_field(tag, In::PRIMARY)
+                .and_then(|f| f.value.get_uint(0))
+        };
 
         info.date_taken = text(Tag::DateTimeOriginal).or_else(|| text(Tag::DateTime));
         info.camera = match (text(Tag::Make), text(Tag::Model)) {
@@ -135,12 +146,12 @@ pub fn read_info(path: &Path) -> ImageInfo {
             (make, model) => model.or(make),
         };
         info.lens = text(Tag::LensModel);
-        info.focal_length = exif
-            .get_field(Tag::FocalLength, In::PRIMARY)
-            .and_then(|f| match &f.value {
-                Value::Rational(v) if !v.is_empty() => Some(format!("{:.1} mm", v[0].to_f64())),
-                _ => None,
-            });
+        info.focal_length =
+            exif.get_field(Tag::FocalLength, In::PRIMARY)
+                .and_then(|f| match &f.value {
+                    Value::Rational(v) if !v.is_empty() => Some(format!("{:.1} mm", v[0].to_f64())),
+                    _ => None,
+                });
         info.focal_length_35mm = uint(Tag::FocalLengthIn35mmFilm);
         info.aperture = exif
             .get_field(Tag::FNumber, In::PRIMARY)
@@ -173,7 +184,10 @@ mod tests {
     fn natural_sort_orders_numbers_numerically() {
         let mut names = vec!["IMG_10.jpg", "img_2.jpg", "IMG_1.jpg", "Beach.png"];
         names.sort_by_key(|n| natural_key(n));
-        assert_eq!(names, vec!["Beach.png", "IMG_1.jpg", "img_2.jpg", "IMG_10.jpg"]);
+        assert_eq!(
+            names,
+            vec!["Beach.png", "IMG_1.jpg", "img_2.jpg", "IMG_10.jpg"]
+        );
     }
 
     #[test]

@@ -7,7 +7,9 @@
 
 use std::sync::OnceLock;
 
-use tauri::menu::{AboutMetadata, Menu, PredefinedMenuItem, Submenu, HELP_SUBMENU_ID, WINDOW_SUBMENU_ID};
+use tauri::menu::{
+    AboutMetadata, HELP_SUBMENU_ID, Menu, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID,
+};
 use tauri::{AppHandle, Runtime};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,7 +47,10 @@ impl Lang {
 
     /// First supported language in the user's preference order, English if none.
     pub fn pick<'a>(preferred: impl IntoIterator<Item = &'a str>) -> Lang {
-        preferred.into_iter().find_map(Lang::from_tag).unwrap_or(Lang::En)
+        preferred
+            .into_iter()
+            .find_map(Lang::from_tag)
+            .unwrap_or(Lang::En)
     }
 }
 
@@ -177,9 +182,13 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             SaveFailed => "Échec de l'enregistrement : {e}",
             TargetFolderMissing => "Le dossier de destination est introuvable.",
             HeicConvertFailed => "sips n'a pas pu convertir l'image HEIC.",
-            HeicOpenUnsupported => "Le format HEIC n'est pas encore pris en charge sur cette plateforme.",
+            HeicOpenUnsupported => {
+                "Le format HEIC n'est pas encore pris en charge sur cette plateforme."
+            }
             HeicSaveFailed => "sips n'a pas pu enregistrer l'image au format HEIC.",
-            HeicSaveUnsupported => "Le format HEIC ne peut pas encore être enregistré sur cette plateforme.",
+            HeicSaveUnsupported => {
+                "Le format HEIC ne peut pas encore être enregistré sur cette plateforme."
+            }
             MenuFile => "Fichier",
             MenuEdit => "Édition",
             MenuView => "Présentation",

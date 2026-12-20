@@ -5,8 +5,9 @@ For what the app does, see [SPEC.md](SPEC.md).
 
 ## Stack
 
-- **Tauri 2** desktop shell. Backend in **Rust** (`src-tauri/`), frontend in **SvelteKit + Svelte 5
-  (runes) + TypeScript** (`src/`), built as a static SPA (`adapter-static`, no SSR).
+- **Tauri 2** desktop shell. Backend in **Rust** (`src-tauri/`), frontend in **SvelteKit 3 + Svelte 5
+  (runes) + TypeScript** (`src/`), built as a static SPA (`adapter-static`, no SSR). SvelteKit is
+  configured in `vite.config.js`; `src/lib` is imported as `#lib/...` (subpath import in `package.json`).
 - Rust crates: `image` (decode/encode), `kamadak-exif` (EXIF), `rayon` (parallel warp),
   `tokio` (semaphore), `tauri-plugin-dialog` (folder picker and native dialogs).
 - HEIC/HEIF goes through the macOS system tool `sips` (decode to JPEG, encode back); other
@@ -111,6 +112,11 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 ## Build and release
 
 - `npm run tauri dev` for development, `npm run check` for the frontend type check.
+- Checks: `scripts/checks.sh` runs the groups `frontend` (svelte-check), `rust-lint` (rustfmt, clippy
+  with `-D warnings`) and `rust-test` (`cargo test`); `npm run check:all` runs all. Git hooks in
+  `.githooks/` (enabled by the `prepare` script via `core.hooksPath`): `pre-commit` runs the fast
+  groups for the staged files, `pre-push` runs everything. `.github/workflows/ci.yml` runs the same
+  checks plus `npm run build` on pull requests and pushes to main.
 - Config: `src-tauri/tauri.conf.json`, permissions in `src-tauri/capabilities/default.json`.
 - `.github/workflows/release.yml` (tauri-action) builds unsigned macOS universal, Windows and
   Linux bundles on a `v*` tag and creates a draft GitHub Release.
@@ -121,6 +127,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 - `settings.json` registers two hooks:
   - `hooks/session-start.sh` (SessionStart, cloud sessions only): installs the Linux libraries
     for `cargo test`, runs `npm ci` and `cargo fetch`, each only when its manifests changed.
-  - `hooks/stop-check.sh` (Stop): runs `npm run check` when frontend files changed since the
-    last passing check, and sends Claude back to fix type errors.
+  - `hooks/stop-check.sh` (Stop): runs the `frontend` checks when frontend files changed and
+    `rust-lint` + `rust-test` when `src-tauri/` changed, each since its last passing run, and sends
+    Claude back to fix failures.
 - `rules/edge-stretch-math.md`: path-scoped rule that loads when the correction math files are touched.

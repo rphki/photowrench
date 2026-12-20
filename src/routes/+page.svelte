@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import Browser from "$lib/Browser.svelte";
-  import Editor from "$lib/Editor.svelte";
-  import { app } from "$lib/state.svelte";
+  import Browser from "#lib/Browser.svelte";
+  import Editor from "#lib/Editor.svelte";
+  import { app } from "#lib/state.svelte.ts";
 
   onMount(() => {
     app.restoreLastFolder();

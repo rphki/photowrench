@@ -10,8 +10,8 @@ use image::codecs::png::PngEncoder;
 use image::{DynamicImage, ImageEncoder, ImageFormat};
 use serde::{Deserialize, Serialize};
 
-use crate::imaging::{self, BoxError, Loaded};
 use crate::edge_stretch::{self, EdgeStretchSettings};
+use crate::imaging::{self, BoxError, Loaded};
 
 /// Suffix appended to the file name of the copy.
 pub const COPY_SUFFIX: &str = "_corr";
@@ -39,7 +39,10 @@ pub struct SaveTarget {
 
 /// Path of the copy: `IMG_1234.HEIC` → `IMG_1234_corr.HEIC`.
 pub fn copy_path(path: &Path) -> PathBuf {
-    let stem = path.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default();
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy())
+        .unwrap_or_default();
     let name = match path.extension() {
         Some(ext) => format!("{stem}{COPY_SUFFIX}.{}", ext.to_string_lossy()),
         None => format!("{stem}{COPY_SUFFIX}"),
@@ -50,14 +53,21 @@ pub fn copy_path(path: &Path) -> PathBuf {
 pub fn target(path: &Path) -> SaveTarget {
     let copy = copy_path(path);
     SaveTarget {
-        copy_name: copy.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+        copy_name: copy
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default(),
         copy_exists: copy.exists(),
         copy_path: copy.to_string_lossy().to_string(),
     }
 }
 
 /// Computes the correction at full resolution and writes the result. Returns the target path.
-pub fn save(path: &Path, settings: &EdgeStretchSettings, mode: SaveMode) -> Result<PathBuf, BoxError> {
+pub fn save(
+    path: &Path,
+    settings: &EdgeStretchSettings,
+    mode: SaveMode,
+) -> Result<PathBuf, BoxError> {
     let dest = match mode {
         SaveMode::Overwrite => path.to_path_buf(),
         SaveMode::Copy => copy_path(path),
@@ -80,8 +90,13 @@ fn write_atomic(
     dest: &Path,
     write: impl FnOnce(&Path) -> Result<(), BoxError>,
 ) -> Result<(), BoxError> {
-    let dir = dest.parent().ok_or(crate::i18n::tr(crate::i18n::Msg::TargetFolderMissing))?;
-    let ext = dest.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
+    let dir = dest
+        .parent()
+        .ok_or(crate::i18n::tr(crate::i18n::Msg::TargetFolderMissing))?;
+    let ext = dest
+        .extension()
+        .map(|e| e.to_string_lossy().to_string())
+        .unwrap_or_default();
     let tmp = dir.join(format!(".photowrench-{}.tmp.{ext}", std::process::id()));
     let result = write(&tmp).and_then(|_| std::fs::rename(&tmp, dest).map_err(Into::into));
     if result.is_err() {
@@ -194,20 +209,36 @@ struct Tiff<'a> {
 impl Tiff<'_> {
     fn u16(&self, at: usize) -> Option<u16> {
         let b: [u8; 2] = self.buf.get(at..at + 2)?.try_into().ok()?;
-        Some(if self.little { u16::from_le_bytes(b) } else { u16::from_be_bytes(b) })
+        Some(if self.little {
+            u16::from_le_bytes(b)
+        } else {
+            u16::from_be_bytes(b)
+        })
     }
     fn u32(&self, at: usize) -> Option<u32> {
         let b: [u8; 4] = self.buf.get(at..at + 4)?.try_into().ok()?;
-        Some(if self.little { u32::from_le_bytes(b) } else { u32::from_be_bytes(b) })
+        Some(if self.little {
+            u32::from_le_bytes(b)
+        } else {
+            u32::from_be_bytes(b)
+        })
     }
     fn put_u16(&mut self, at: usize, v: u16) {
-        let b = if self.little { v.to_le_bytes() } else { v.to_be_bytes() };
+        let b = if self.little {
+            v.to_le_bytes()
+        } else {
+            v.to_be_bytes()
+        };
         if let Some(dst) = self.buf.get_mut(at..at + 2) {
             dst.copy_from_slice(&b);
         }
     }
     fn put_u32(&mut self, at: usize, v: u32) {
-        let b = if self.little { v.to_le_bytes() } else { v.to_be_bytes() };
+        let b = if self.little {
+            v.to_le_bytes()
+        } else {
+            v.to_be_bytes()
+        };
         if let Some(dst) = self.buf.get_mut(at..at + 4) {
             dst.copy_from_slice(&b);
         }
@@ -238,8 +269,12 @@ pub fn fix_exif(exif: &mut [u8], width: u32, height: u32) {
         _ => return,
     };
     let mut t = Tiff { buf: exif, little };
-    let Some(ifd0) = t.u32(4).map(|o| o as usize) else { return };
-    let Some((entries, next)) = t.entries(ifd0) else { return };
+    let Some(ifd0) = t.u32(4).map(|o| o as usize) else {
+        return;
+    };
+    let Some((entries, next)) = t.entries(ifd0) else {
+        return;
+    };
     let mut exif_ifd = None;
     for e in entries {
         match t.u16(e) {
@@ -302,20 +337,32 @@ mod tests {
 
     #[test]
     fn copy_name_gets_suffix() {
-        assert_eq!(copy_path(Path::new("/a/IMG_1.HEIC")), PathBuf::from("/a/IMG_1_corr.HEIC"));
-        assert_eq!(copy_path(Path::new("/a/x.y.jpg")), PathBuf::from("/a/x.y_corr.jpg"));
+        assert_eq!(
+            copy_path(Path::new("/a/IMG_1.HEIC")),
+            PathBuf::from("/a/IMG_1_corr.HEIC")
+        );
+        assert_eq!(
+            copy_path(Path::new("/a/x.y.jpg")),
+            PathBuf::from("/a/x.y_corr.jpg")
+        );
     }
 
     #[test]
     fn fixes_orientation_dimensions_and_thumbnail() {
         let mut e = sample_exif();
         fix_exif(&mut e, 3024, 4032);
-        let t = Tiff { buf: &mut e, little: true };
+        let t = Tiff {
+            buf: &mut e,
+            little: true,
+        };
         assert_eq!(t.u16(8 + 2 + 8), Some(1)); // Orientation
         assert_eq!(t.u32(8 + 2 + 24), Some(0)); // no IFD1
         assert_eq!(t.u32(38 + 2 + 8), Some(3024)); // PixelX
         assert_eq!(t.u16(38 + 2 + 12 + 8), Some(4032)); // PixelY
-        assert_eq!(image::metadata::Orientation::from_exif_chunk(&e), Some(image::metadata::Orientation::NoTransforms));
+        assert_eq!(
+            image::metadata::Orientation::from_exif_chunk(&e),
+            Some(image::metadata::Orientation::NoTransforms)
+        );
     }
 
     #[test]
@@ -327,7 +374,10 @@ mod tests {
     }
 
     fn settings() -> EdgeStretchSettings {
-        EdgeStretchSettings { mode: EdgeStretchMode::Diagonal, ..Default::default() }
+        EdgeStretchSettings {
+            mode: EdgeStretchMode::Diagonal,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -342,7 +392,9 @@ mod tests {
             let mut enc = JpegEncoder::new_with_quality(&mut out, 90);
             enc.set_icc_profile(icc.clone()).unwrap();
             enc.set_exif_metadata(sample_exif()).unwrap();
-            DynamicImage::new_rgb8(60, 40).write_with_encoder(enc).unwrap();
+            DynamicImage::new_rgb8(60, 40)
+                .write_with_encoder(enc)
+                .unwrap();
         }
 
         assert!(!target(&src).copy_exists);
@@ -350,10 +402,17 @@ mod tests {
         assert_eq!(dest, dir.join("IMG_corr.jpg"));
         assert!(target(&src).copy_exists);
 
-        let Loaded { image, exif, icc: icc_out } = imaging::load_for_save(&dest).unwrap();
+        let Loaded {
+            image,
+            exif,
+            icc: icc_out,
+        } = imaging::load_for_save(&dest).unwrap();
         assert_eq!((image.width(), image.height()), (40, 60));
         let exif = exif.unwrap();
-        assert_eq!(image::metadata::Orientation::from_exif_chunk(&exif), Some(image::metadata::Orientation::NoTransforms));
+        assert_eq!(
+            image::metadata::Orientation::from_exif_chunk(&exif),
+            Some(image::metadata::Orientation::NoTransforms)
+        );
         assert_eq!(icc_out.as_deref(), Some(icc.as_slice()));
         // No temporary files left behind.
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);

@@ -9,11 +9,11 @@ use std::sync::OnceLock;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ImageDecoder, ImageReader};
-use tauri::http::{header, Request, Response, StatusCode};
+use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::Semaphore;
 
-use crate::library::{is_image, OpenFolder};
+use crate::library::{OpenFolder, is_image};
 
 /// Edge length of the cached thumbnails. Enough for the largest slider value on Retina.
 pub const THUMB_SIZE: u32 = 512;
@@ -24,7 +24,9 @@ pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 fn decode_permits() -> &'static Semaphore {
     static PERMITS: OnceLock<Semaphore> = OnceLock::new();
     PERMITS.get_or_init(|| {
-        let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+        let n = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4);
         Semaphore::new(n.clamp(2, 8))
     })
 }
@@ -80,7 +82,10 @@ fn decode_oriented<R: std::io::BufRead + std::io::Seek>(
 
 pub fn is_heif(path: &Path) -> bool {
     matches!(
-        path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref(),
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .as_deref(),
         Some("heic" | "heif")
     )
 }
@@ -163,7 +168,10 @@ pub fn render(path: &Path, size: u32, cache_dir: &Path) -> Result<Vec<u8>, BoxEr
 /// Path and size from a URL like `pwimg://localhost/%2FUsers%2F...jpg?s=512`.
 fn parse_request(uri: &tauri::http::Uri) -> Option<(PathBuf, u32)> {
     let raw = uri.path().trim_start_matches('/');
-    let path = percent_encoding::percent_decode_str(raw).decode_utf8().ok()?.to_string();
+    let path = percent_encoding::percent_decode_str(raw)
+        .decode_utf8()
+        .ok()?
+        .to_string();
     let size = uri
         .query()
         .and_then(|q| q.split('&').find_map(|kv| kv.strip_prefix("s=")))
@@ -174,7 +182,13 @@ fn parse_request(uri: &tauri::http::Uri) -> Option<(PathBuf, u32)> {
 
 /// Allows only images that sit directly in the opened folder.
 pub fn is_allowed<R: Runtime>(app: &AppHandle<R>, path: &Path) -> bool {
-    let Some(root) = app.state::<OpenFolder>().0.lock().ok().and_then(|g| g.clone()) else {
+    let Some(root) = app
+        .state::<OpenFolder>()
+        .0
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+    else {
         return false;
     };
     let Ok(canonical) = path.canonicalize() else {
@@ -201,11 +215,19 @@ pub fn handle<R: Runtime>(
 ) {
     tauri::async_runtime::spawn(async move {
         let Some((path, size)) = parse_request(request.uri()) else {
-            responder.respond(response(StatusCode::BAD_REQUEST, "text/plain", b"bad request".to_vec()));
+            responder.respond(response(
+                StatusCode::BAD_REQUEST,
+                "text/plain",
+                b"bad request".to_vec(),
+            ));
             return;
         };
         if !is_allowed(&app, &path) {
-            responder.respond(response(StatusCode::FORBIDDEN, "text/plain", b"forbidden".to_vec()));
+            responder.respond(response(
+                StatusCode::FORBIDDEN,
+                "text/plain",
+                b"forbidden".to_vec(),
+            ));
             return;
         }
         let cache_dir = app
@@ -215,11 +237,20 @@ pub fn handle<R: Runtime>(
             .unwrap_or_else(|_| std::env::temp_dir().join("photowrench-cache"));
 
         let _permit = decode_permits().acquire().await;
-        let result = tauri::async_runtime::spawn_blocking(move || render(&path, size, &cache_dir)).await;
+        let result =
+            tauri::async_runtime::spawn_blocking(move || render(&path, size, &cache_dir)).await;
         let resp = match result {
             Ok(Ok(data)) => response(StatusCode::OK, "image/jpeg", data),
-            Ok(Err(e)) => response(StatusCode::UNPROCESSABLE_ENTITY, "text/plain", e.to_string().into_bytes()),
-            Err(e) => response(StatusCode::INTERNAL_SERVER_ERROR, "text/plain", e.to_string().into_bytes()),
+            Ok(Err(e)) => response(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "text/plain",
+                e.to_string().into_bytes(),
+            ),
+            Err(e) => response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "text/plain",
+                e.to_string().into_bytes(),
+            ),
         };
         responder.respond(resp);
     });
@@ -231,7 +262,9 @@ mod tests {
 
     #[test]
     fn parses_path_and_size() {
-        let uri: tauri::http::Uri = "pwimg://localhost/%2FUsers%2Fme%2FIMG%201.jpg?s=2048".parse().unwrap();
+        let uri: tauri::http::Uri = "pwimg://localhost/%2FUsers%2Fme%2FIMG%201.jpg?s=2048"
+            .parse()
+            .unwrap();
         let (path, size) = parse_request(&uri).unwrap();
         assert_eq!(path, PathBuf::from("/Users/me/IMG 1.jpg"));
         assert_eq!(size, 2048);
