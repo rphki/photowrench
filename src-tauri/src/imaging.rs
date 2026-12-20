@@ -95,7 +95,7 @@ fn cache_key(path: &Path, size: u32) -> Result<String, BoxError> {
     Ok(format!("{:016x}", h.finish()))
 }
 
-fn encode_jpeg(img: &DynamicImage, quality: u8) -> Result<Vec<u8>, BoxError> {
+pub fn encode_jpeg(img: &DynamicImage, quality: u8) -> Result<Vec<u8>, BoxError> {
     let mut buf = Vec::new();
     JpegEncoder::new_with_quality(&mut buf, quality).encode_image(&img.to_rgb8())?;
     Ok(buf)
