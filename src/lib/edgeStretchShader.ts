@@ -1,6 +1,6 @@
 /**
  * Fragment shader of the GPU preview. It computes the same inverse mapping as
- * `Mapping::source_of` in `src-tauri/src/volume.rs`; mirror changes made there.
+ * `Mapping::source_of` in `src-tauri/src/edge_stretch.rs`; mirror changes made there.
  */
 export const VERTEX_SHADER = `#version 300 es
 in vec2 position;

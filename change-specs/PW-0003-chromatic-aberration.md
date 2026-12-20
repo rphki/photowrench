@@ -75,7 +75,7 @@ New section **Chromatic aberration** in the correction panel. Default: off.
 
 **Settings**
 
-- Extends the correction settings struct (see PW-0002 for the move from `VolumeSettings` to a
+- Extends the correction settings struct (see PW-0002 for the move from `EdgeStretchSettings` to a
   combined struct). Same invariant: Rust, TypeScript and shader stay in sync.
 
 ## Acceptance criteria

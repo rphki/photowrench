@@ -7,3 +7,11 @@ The application icon in src-tauri/icons/ (and its copy static/favicon.png)
 is excluded from that license: Copyright 2026 Raphael Kirchner. All rights
 reserved. See src-tauri/icons/LICENSE. Forks and redistributed builds must
 use their own icon.
+
+Trademarks
+
+DxO and DxO ViewPoint are trademarks of DxO Labs. Adobe, Lightroom and Photoshop are trademarks
+of Adobe Inc. Google Photos is a trademark of Google LLC. Apple and macOS are trademarks of Apple Inc.
+Microsoft and Windows are trademarks of Microsoft Corporation. PhotoWrench is an independent
+project and is not affiliated with, endorsed or sponsored by any of these companies. Their names
+are used only to describe or compare functionality.

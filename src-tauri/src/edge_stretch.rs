@@ -1,4 +1,4 @@
-//! Volume Deformation correction, modeled on DxO ViewPoint.
+//! Edge Stretch Correction, modeled on the volume deformation tool of DxO ViewPoint.
 //!
 //! Wide-angle shots (rectilinear projection, `r = f·tan θ`) stretch objects at the edges of the
 //! image: heads become eggs, spheres become ellipses. The correction maps the photo onto a
@@ -20,7 +20,7 @@
 //! `k = 1` is rectilinear (no correction), `k = ½` stereographic (conformal),
 //! `k = 0` equidistant (cylindrical), `k = −½` equal-area, `k = −1` orthographic.
 //!
-//! The same formulas are in the GPU preview shader (`src/lib/volumeShader.ts`).
+//! The same formulas are in the GPU preview shader (`src/lib/edgeStretchShader.ts`).
 //! Any change here must be made in the shader as well.
 
 use image::{DynamicImage, ImageBuffer, Pixel};
@@ -33,18 +33,18 @@ pub const DEFAULT_FOCAL_LENGTH_35MM: f64 = 26.0;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "kebab-case")]
-pub enum VolumeMode {
+pub enum EdgeStretchMode {
     #[default]
     Off,
     HorizontalVertical,
     Diagonal,
 }
 
-/// Settings as in DxO's "Volume Deformation" palette.
+/// Settings, comparable to the volume deformation palette of DxO ViewPoint.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct VolumeSettings {
-    pub mode: VolumeMode,
+pub struct EdgeStretchSettings {
+    pub mode: EdgeStretchMode,
     /// 0–200. 100 preserves the proportions at the edge, less stretches towards the edge,
     /// more squeezes towards the center.
     pub horizontal: f64,
@@ -58,10 +58,10 @@ pub struct VolumeSettings {
     pub auto_crop: bool,
 }
 
-impl Default for VolumeSettings {
+impl Default for EdgeStretchSettings {
     fn default() -> Self {
         Self {
-            mode: VolumeMode::Off,
+            mode: EdgeStretchMode::Off,
             horizontal: 100.0,
             vertical: 0.0,
             diagonal: 150.0,
@@ -94,15 +94,15 @@ pub struct Mapping {
 }
 
 impl Mapping {
-    pub fn new(settings: &VolumeSettings, width: u32, height: u32) -> Self {
+    pub fn new(settings: &EdgeStretchSettings, width: u32, height: u32) -> Self {
         let diag = (width as f64).hypot(height as f64).max(1.0);
         let half_w = width as f64 / diag;
         let half_h = height as f64 / diag;
         let focal = 2.0 * settings.focal_length_35mm.clamp(8.0, 300.0) / FULL_FRAME_DIAGONAL_MM;
 
         let (mode, k, q) = match settings.mode {
-            VolumeMode::Off => (0, 1.0, 0.0),
-            VolumeMode::HorizontalVertical => {
+            EdgeStretchMode::Off => (0, 1.0, 0.0),
+            EdgeStretchMode::HorizontalVertical => {
                 let q = (settings.vertical / 100.0).clamp(0.0, 1.0);
                 // Without vertical squeeze, k = ½ (stereographic) is nearly conformal;
                 // with full vertical squeeze it is k = 0 (cylindrical, exactly conformal
@@ -110,7 +110,7 @@ impl Mapping {
                 let h = (settings.horizontal / 100.0).clamp(0.0, 2.0);
                 (1, (1.0 - h * (0.5 + 0.5 * q)).clamp(-1.0, 1.0), q)
             }
-            VolumeMode::Diagonal => {
+            EdgeStretchMode::Diagonal => {
                 // Intensity 150 (DxO default) = stereographic, 0 = no correction.
                 let i = settings.diagonal.clamp(0.0, 200.0);
                 (2, 1.0 - i / 300.0, 0.0)
@@ -214,7 +214,7 @@ fn inverse_projection(k: f64, t: f64) -> Option<f64> {
 }
 
 /// Applies the correction at full resolution. Pixels without a source become black.
-pub fn apply(img: &DynamicImage, settings: &VolumeSettings) -> DynamicImage {
+pub fn apply(img: &DynamicImage, settings: &EdgeStretchSettings) -> DynamicImage {
     let mapping = Mapping::new(settings, img.width(), img.height());
     if mapping.mode == 0 {
         return img.clone();
@@ -287,8 +287,8 @@ where
 mod tests {
     use super::*;
 
-    fn settings(mode: VolumeMode) -> VolumeSettings {
-        VolumeSettings {
+    fn settings(mode: EdgeStretchMode) -> EdgeStretchSettings {
+        EdgeStretchSettings {
             mode,
             ..Default::default()
         }
@@ -296,25 +296,25 @@ mod tests {
 
     #[test]
     fn off_is_identity() {
-        let m = Mapping::new(&settings(VolumeMode::Off), 4032, 3024);
+        let m = Mapping::new(&settings(EdgeStretchMode::Off), 4032, 3024);
         assert_eq!(m.source_of(0.3, -0.2), Some((0.3, -0.2)));
         assert_eq!(m.scale, 1.0);
     }
 
     #[test]
     fn zero_strength_is_identity() {
-        let s = VolumeSettings {
+        let s = EdgeStretchSettings {
             horizontal: 0.0,
-            ..settings(VolumeMode::HorizontalVertical)
+            ..settings(EdgeStretchMode::HorizontalVertical)
         };
         let m = Mapping::new(&s, 4032, 3024);
         let (x, y) = m.source_of(0.7, 0.5).unwrap();
         assert!((x - 0.7).abs() < 1e-9 && (y - 0.5).abs() < 1e-9);
         assert_eq!(m.scale, 1.0);
 
-        let s = VolumeSettings {
+        let s = EdgeStretchSettings {
             diagonal: 0.0,
-            ..settings(VolumeMode::Diagonal)
+            ..settings(EdgeStretchMode::Diagonal)
         };
         let (x, y) = Mapping::new(&s, 4032, 3024).source_of(0.7, 0.5).unwrap();
         assert!((x - 0.7).abs() < 1e-9 && (y - 0.5).abs() < 1e-9);
@@ -322,8 +322,8 @@ mod tests {
 
     #[test]
     fn centre_stays_fixed_and_edges_are_compressed() {
-        for mode in [VolumeMode::HorizontalVertical, VolumeMode::Diagonal] {
-            let s = VolumeSettings {
+        for mode in [EdgeStretchMode::HorizontalVertical, EdgeStretchMode::Diagonal] {
+            let s = EdgeStretchSettings {
                 auto_crop: false,
                 ..settings(mode)
             };
@@ -337,9 +337,9 @@ mod tests {
 
     #[test]
     fn horizontal_vertical_keeps_vertical_lines_straight() {
-        let s = VolumeSettings {
+        let s = EdgeStretchSettings {
             vertical: 60.0,
-            ..settings(VolumeMode::HorizontalVertical)
+            ..settings(EdgeStretchMode::HorizontalVertical)
         };
         let m = Mapping::new(&s, 4032, 3024);
         let (x1, _) = m.source_of(0.5, -0.4).unwrap();
@@ -349,8 +349,8 @@ mod tests {
 
     #[test]
     fn auto_crop_fills_the_frame() {
-        for mode in [VolumeMode::HorizontalVertical, VolumeMode::Diagonal] {
-            let s = VolumeSettings {
+        for mode in [EdgeStretchMode::HorizontalVertical, EdgeStretchMode::Diagonal] {
+            let s = EdgeStretchSettings {
                 vertical: 100.0,
                 horizontal: 200.0,
                 diagonal: 200.0,
@@ -372,7 +372,7 @@ mod tests {
 
     #[test]
     fn mapping_is_resolution_independent() {
-        let s = settings(VolumeMode::Diagonal);
+        let s = settings(EdgeStretchMode::Diagonal);
         let a = Mapping::new(&s, 4032, 3024);
         let b = Mapping::new(&s, 2048, 1536);
         assert!((a.scale - b.scale).abs() < 1e-9);
@@ -381,9 +381,9 @@ mod tests {
     #[test]
     fn horizontal_100_without_vertical_roughly_keeps_proportions() {
         // A small square at the edge should be roughly square after the correction.
-        let s = VolumeSettings {
+        let s = EdgeStretchSettings {
             auto_crop: false,
-            ..settings(VolumeMode::HorizontalVertical)
+            ..settings(EdgeStretchMode::HorizontalVertical)
         };
         let m = Mapping::new(&s, 4032, 3024);
         // How does the correction affect an object at x = 0.8 in the original?
@@ -412,7 +412,7 @@ mod tests {
             *p = image::Rgb([(x % 256) as u8, (y % 256) as u8, 128]);
         }
         let img = DynamicImage::ImageRgb8(img);
-        let out = apply(&img, &settings(VolumeMode::Diagonal)).to_rgb8();
+        let out = apply(&img, &settings(EdgeStretchMode::Diagonal)).to_rgb8();
         assert_eq!(out.dimensions(), (301, 201));
         assert_eq!(out.get_pixel(150, 100), img.to_rgb8().get_pixel(150, 100));
         // With auto crop, no corner stays black.
@@ -423,8 +423,8 @@ mod tests {
     #[test]
     fn settings_use_camel_case_and_kebab_mode() {
         let json = r#"{"mode":"horizontal-vertical","horizontal":120,"vertical":30,"diagonal":150,"focalLength35mm":13,"autoCrop":false}"#;
-        let s: VolumeSettings = serde_json::from_str(json).unwrap();
-        assert_eq!(s.mode, VolumeMode::HorizontalVertical);
+        let s: EdgeStretchSettings = serde_json::from_str(json).unwrap();
+        assert_eq!(s.mode, EdgeStretchMode::HorizontalVertical);
         assert_eq!(s.focal_length_35mm, 13.0);
         assert!(!s.auto_crop);
     }

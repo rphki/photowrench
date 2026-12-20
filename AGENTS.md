@@ -14,7 +14,7 @@ when the table says so, instead of scanning the code:
 
 - Frontend type check: `npm run check`
 - All Rust tests: `cd src-tauri && cargo test`
-- One module or test: `cd src-tauri && cargo test volume::` or `cargo test <test_name>`
+- One module or test: `cd src-tauri && cargo test edge_stretch::` or `cargo test <test_name>`
   (tests sit in `#[cfg(test)] mod tests` inside each module)
 - Run the app: `npm run tauri dev`
 - On Linux, `cargo test` needs `libwebkit2gtk-4.1-dev` and `libgtk-3-dev`.
@@ -30,9 +30,9 @@ when the table says so, instead of scanning the code:
   When the structure changed (new module, command, data flow), update ARCHITECTURE.md as well.
 - Language: repo docs, code comments and new UI strings are in English. Existing UI strings
   are still German; don't translate them unless asked.
-- The correction math lives in `src-tauri/src/volume.rs` and is mirrored in
-  `src/lib/volumeShader.ts`; `VolumeSettings` must match in `volume.rs` and `src/lib/volume.ts`.
-  Change them together (details in `.claude/rules/volume-math.md`).
+- The correction math lives in `src-tauri/src/edge_stretch.rs` and is mirrored in
+  `src/lib/edgeStretchShader.ts`; `EdgeStretchSettings` must match in `edge_stretch.rs` and `src/lib/edgeStretch.ts`.
+  Change them together (details in `.claude/rules/edge-stretch-math.md`).
 - Before committing: `npm run check` and `cd src-tauri && cargo test`.
 
 ## Gotchas

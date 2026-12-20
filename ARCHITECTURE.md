@@ -19,10 +19,10 @@ For what the app does, see [SPEC.md](SPEC.md).
 Frontend (webview, src/)                         Backend (Rust, src-tauri/src/)
   routes/+page.svelte   root view switch           lib.rs       Tauri commands, app setup
   lib/Browser.svelte    grid + Preview.svelte      library.rs   folder scan, EXIF info
-  lib/Editor.svelte     editor + VolumeCanvas      volume.rs    correction math (source of truth)
+  lib/Editor.svelte     editor + EdgeStretchCanvas      edge_stretch.rs    correction math (source of truth)
   lib/state.svelte.ts   AppState store             imaging.rs   decode, cache, pwimg:// protocol
-  lib/api.ts, volume.ts invoke wrappers            save.rs      full-res render, encode, metadata
-  lib/volumeShader.ts   WebGL2 GPU preview
+  lib/api.ts, edgeStretch.ts invoke wrappers            save.rs      full-res render, encode, metadata
+  lib/edgeStretchShader.ts   WebGL2 GPU preview
 
   Frontend ── invoke(command) ──────────────────►  lib.rs
   Frontend ◄── <img src="pwimg://…"> JPEG bytes ── imaging.rs
@@ -31,8 +31,8 @@ Frontend (webview, src/)                         Backend (Rust, src-tauri/src/)
 Two channels between frontend and backend:
 
 1. **Tauri commands** (`invoke`), all defined in `src-tauri/src/lib.rs`:
-   `open_folder`, `image_info`, `volume_mapping`, `render_corrected`, `save_target`, `save_corrected`.
-   Frontend wrappers live in `src/lib/api.ts` and `src/lib/volume.ts`.
+   `open_folder`, `image_info`, `edge_stretch_mapping`, `render_corrected`, `save_target`, `save_corrected`.
+   Frontend wrappers live in `src/lib/api.ts` and `src/lib/edgeStretch.ts`.
 2. **Custom URI protocol `pwimg://`** for all image pixels shown in the UI
    (`pwimg://localhost/<url-encoded path>?s=<size>`, size 512 = thumbnail, 2048 = preview,
    0 = full). Handled in `imaging.rs`, which decodes, applies EXIF orientation, resizes, encodes
@@ -51,7 +51,7 @@ directly inside that folder.
 | `lib.rs` | Registers plugin, state, `pwimg` protocol and all `#[tauri::command]`s. Heavy work runs in `spawn_blocking`. |
 | `library.rs` | Supported extensions, `scan_folder` (non-recursive, natural sort), `read_info` (EXIF for the preview panel and focal length). |
 | `imaging.rs` | `load_oriented` (decode + EXIF rotation, HEIC via `sips`), `load_for_save` (pixels + EXIF + ICC), JPEG encode, thumbnail/preview cache, `pwimg://` handler, `is_allowed`. |
-| `volume.rs` | `VolumeSettings`, `Mapping` (per-image constants, `source_of` inverse mapping), `apply` (CPU warp with rayon). Contains the math docs. |
+| `edge_stretch.rs` | `EdgeStretchSettings`, `Mapping` (per-image constants, `source_of` inverse mapping), `apply` (CPU warp with rayon). Contains the math docs. |
 | `save.rs` | `target` (copy name `_corr`), `save` (full-res apply, encode in source format, atomic temp-file + rename), EXIF fix-up (orientation, pixel size, drop thumbnail), HEIC via `sips`. |
 
 Unit tests sit in `#[cfg(test)]` blocks inside each module (`cd src-tauri && cargo test`).
@@ -65,27 +65,27 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | File | Responsibility |
 | --- | --- |
 | `routes/+page.svelte` | Root: switches between Browser and Editor (Browser stays mounted to keep scroll and thumbnails), global ⌘O, close-window guard, global CSS variables. |
-| `lib/state.svelte.ts` | `AppState` singleton `app`: folder, images, selection, view (`browse`/`edit`), volume settings, dirty tracking, save flow and dialogs, paging. Persists last folder in `localStorage`. |
+| `lib/state.svelte.ts` | `AppState` singleton `app`: folder, images, selection, view (`browse`/`edit`), edge stretch settings, dirty tracking, save flow and dialogs, paging. Persists last folder in `localStorage`. |
 | `lib/api.ts` | Types (`ImageEntry`, `ImageInfo`, `SaveTarget` …), size constants, `imageUrl()` for `pwimg://`. |
-| `lib/volume.ts` | `VolumeSettings` type (mirrors Rust), defaults, `volumeMapping`, `renderCorrected`, `saveCorrected`, `volumeKey` for dirty checks. |
+| `lib/edgeStretch.ts` | `EdgeStretchSettings` type (mirrors Rust), defaults, `edgeStretchMapping`, `renderCorrected`, `saveCorrected`, `edgeStretchKey` for dirty checks. |
 | `lib/Browser.svelte` | Thumbnail grid, size slider, resizable preview column, keyboard navigation. |
 | `lib/Preview.svelte` | Preview image and file/EXIF info of the selected image. |
 | `lib/ProgressiveImage.svelte` | Shows the small cached image first, fades in the large one. |
 | `lib/Editor.svelte` | Editor view: correction panel, focal length from EXIF, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |
-| `lib/VolumeCanvas.svelte` | WebGL2 canvas that renders the correction live from a 2048 px texture. |
-| `lib/volumeShader.ts` | GLSL shaders for the GPU preview. |
+| `lib/EdgeStretchCanvas.svelte` | WebGL2 canvas that renders the correction live from a 2048 px texture. |
+| `lib/edgeStretchShader.ts` | GLSL shaders for the GPU preview. |
 
 ## Correction pipeline
 
-- **Preview (GPU):** Editor asks Rust for `volume_mapping` (constants derived from settings and
-  image size), `VolumeCanvas` feeds them to the fragment shader, which does the inverse mapping
+- **Preview (GPU):** Editor asks Rust for `edge_stretch_mapping` (constants derived from settings and
+  image size), `EdgeStretchCanvas` feeds them to the fragment shader, which does the inverse mapping
   per pixel. Without WebGL2 the Editor falls back to `render_corrected` (CPU in Rust, JPEG back).
 - **Save (CPU):** `save_corrected` → `save.rs` loads the original at full resolution, runs
-  `volume::apply`, encodes in the source format, writes atomically, then re-scans the folder.
+  `edge_stretch::apply`, encodes in the source format, writes atomically, then re-scans the folder.
 
-**Invariant:** `src-tauri/src/volume.rs` is the source of truth for the math.
-`src/lib/volumeShader.ts` must implement the same formulas, and `VolumeSettings` must match in
-`volume.rs` and `volume.ts`. Change them together.
+**Invariant:** `src-tauri/src/edge_stretch.rs` is the source of truth for the math.
+`src/lib/edgeStretchShader.ts` must implement the same formulas, and `EdgeStretchSettings` must match in
+`edge_stretch.rs` and `edgeStretch.ts`. Change them together.
 
 ## Build and release
 
@@ -102,4 +102,4 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
     for `cargo test`, runs `npm ci` and `cargo fetch`, each only when its manifests changed.
   - `hooks/stop-check.sh` (Stop): runs `npm run check` when frontend files changed since the
     last passing check, and sends Claude back to fix type errors.
-- `rules/volume-math.md`: path-scoped rule that loads when the correction math files are touched.
+- `rules/edge-stretch-math.md`: path-scoped rule that loads when the correction math files are touched.

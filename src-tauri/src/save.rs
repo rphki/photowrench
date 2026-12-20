@@ -11,7 +11,7 @@ use image::{DynamicImage, ImageEncoder, ImageFormat};
 use serde::{Deserialize, Serialize};
 
 use crate::imaging::{self, BoxError, Loaded};
-use crate::volume::{self, VolumeSettings};
+use crate::edge_stretch::{self, EdgeStretchSettings};
 
 /// Suffix appended to the file name of the copy.
 pub const COPY_SUFFIX: &str = "_corr";
@@ -57,13 +57,13 @@ pub fn target(path: &Path) -> SaveTarget {
 }
 
 /// Computes the correction at full resolution and writes the result. Returns the target path.
-pub fn save(path: &Path, settings: &VolumeSettings, mode: SaveMode) -> Result<PathBuf, BoxError> {
+pub fn save(path: &Path, settings: &EdgeStretchSettings, mode: SaveMode) -> Result<PathBuf, BoxError> {
     let dest = match mode {
         SaveMode::Overwrite => path.to_path_buf(),
         SaveMode::Copy => copy_path(path),
     };
     let Loaded { image, exif, icc } = imaging::load_for_save(path)?;
-    let corrected = volume::apply(&image, settings);
+    let corrected = edge_stretch::apply(&image, settings);
     // The pixels are already rotated: reset the orientation, update the dimensions,
     // drop the embedded (uncorrected) thumbnail.
     let exif = exif.map(|mut e| {
@@ -265,7 +265,7 @@ pub fn fix_exif(exif: &mut [u8], width: u32, height: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::volume::VolumeMode;
+    use crate::edge_stretch::EdgeStretchMode;
 
     /// Minimal EXIF block (little endian): IFD0 with Orientation=6 and a pointer to the
     /// Exif IFD, an Exif IFD with PixelX/YDimension, plus an IFD1.
@@ -326,8 +326,8 @@ mod tests {
         fix_exif(&mut e, 1, 1);
     }
 
-    fn settings() -> VolumeSettings {
-        VolumeSettings { mode: VolumeMode::Diagonal, ..Default::default() }
+    fn settings() -> EdgeStretchSettings {
+        EdgeStretchSettings { mode: EdgeStretchMode::Diagonal, ..Default::default() }
     }
 
     #[test]
