@@ -42,9 +42,12 @@
       dragging = false;
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", up);
+    // Ohne pointercancel bliebe der Ziehmodus hängen, z. B. bei einem Systemdialog mitten im Ziehen.
+    handle.addEventListener("pointercancel", up);
   }
 
   /** Anzahl Spalten im Raster, für Pfeil hoch/runter. */

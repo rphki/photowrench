@@ -13,12 +13,19 @@
   }: { low: string; high: string; alt: string; fit?: "width" | "contain" } = $props();
 
   let loaded = $state(false);
-  let failed = $state(false);
+  let lowFailed = $state(false);
+  let highFailed = $state(false);
+  // Erst als Fehler anzeigen, wenn beide Größen nicht laden; sonst bleibt das kleine Bild stehen.
+  const failed = $derived(lowFailed && highFailed);
 
   $effect(() => {
     high;
     loaded = false;
-    failed = false;
+    highFailed = false;
+  });
+  $effect(() => {
+    low;
+    lowFailed = false;
   });
 </script>
 
@@ -27,7 +34,7 @@
     <div class="failed">Bild kann nicht angezeigt werden.</div>
   {:else}
     {#key low}
-      <img class="low" src={low} {alt} draggable="false" onerror={() => (failed = true)} />
+      <img class="low" src={low} {alt} draggable="false" onerror={() => (lowFailed = true)} />
     {/key}
     {#key high}
       <img
@@ -36,7 +43,7 @@
         alt=""
         draggable="false"
         onload={() => (loaded = true)}
-        onerror={() => (failed = true)}
+        onerror={() => (highFailed = true)}
       />
     {/key}
   {/if}

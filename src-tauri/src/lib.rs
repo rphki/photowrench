@@ -28,8 +28,12 @@ async fn open_folder(path: String, folder: State<'_, OpenFolder>) -> Result<Vec<
 
 /// Bildgröße und EXIF-Daten für die Vorschau.
 #[tauri::command]
-async fn image_info(path: String) -> Result<ImageInfo, String> {
-    tauri::async_runtime::spawn_blocking(move || library::read_info(&PathBuf::from(path)))
+async fn image_info(path: String, app: tauri::AppHandle) -> Result<ImageInfo, String> {
+    let path = PathBuf::from(path);
+    if !imaging::is_allowed(&app, &path) {
+        return Err("Bild liegt nicht im geöffneten Ordner.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || library::read_info(&path))
         .await
         .map_err(|e| e.to_string())
 }

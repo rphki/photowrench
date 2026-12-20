@@ -143,7 +143,7 @@ fn parse_request(uri: &tauri::http::Uri) -> Option<(PathBuf, u32)> {
 }
 
 /// Erlaubt nur Bilder, die direkt im geöffneten Ordner liegen.
-fn is_allowed<R: Runtime>(app: &AppHandle<R>, path: &Path) -> bool {
+pub fn is_allowed<R: Runtime>(app: &AppHandle<R>, path: &Path) -> bool {
     let Some(root) = app.state::<OpenFolder>().0.lock().ok().and_then(|g| g.clone()) else {
         return false;
     };
