@@ -1,49 +1,48 @@
 # PhotoWrench
 
-Fotos vom Handy korrigieren. Desktop-App auf Basis von Tauri 2 (Rust-Backend, SvelteKit-Frontend).
+Correct photos taken with your phone. A desktop app built with Tauri 2 (Rust backend, SvelteKit frontend).
 
-## Stand
+## Status
 
-Schritt 1 (Grundgerüst): Ordner öffnen, Thumbnail-Raster mit Größen-Slider, Vorschau-Spalte mit
-verschiebbarer Breite, Bild per Doppelklick öffnen, Blättern mit Warnung bei ungesicherten Änderungen.
+Step 1 (scaffold): open a folder, thumbnail grid with a size slider, preview column with adjustable width,
+open an image by double-clicking, page through images with a warning about unsaved changes.
 
-Schritt 2 (Volume Deformation, nach dem Vorbild von DxO ViewPoint): Korrektur von Weitwinkel-Verzerrungen
-am Bildrand mit den Modi *Horizontal/Vertikal* (Regler Horizontal 0–200, Standard 100, und Vertikal 0–100,
-Standard 0) und *Diagonal* (Intensität 0–200, Standard 150), Brennweite aus den EXIF-Daten (Kleinbild-Äquivalent),
-automatischer Zuschnitt, Vorher/Nachher-Vergleich. Die Vorschau rechnet die GPU (WebGL2-Shader in
-`src/lib/volumeShader.ts`), die volle Auflösung rechnet Rust (`src-tauri/src/volume.rs`). Beide verwenden
-dieselben Formeln; wer eine Seite ändert, muss die andere mitziehen.
+Step 2 (Volume Deformation, modeled on DxO ViewPoint): corrects wide-angle distortion at the edges of the image,
+with the modes *Horizontal/Vertical* (Horizontal slider 0–200, default 100, and Vertical 0–100, default 0) and
+*Diagonal* (intensity 0–200, default 150), focal length from the EXIF data (35 mm equivalent), automatic crop,
+and a before/after comparison. The preview is rendered on the GPU (WebGL2 shader in `src/lib/volumeShader.ts`),
+the full resolution is computed in Rust (`src-tauri/src/volume.rs`). Both use the same formulas; if you change
+one side, you must change the other as well.
 
-Schritt 3 (Speichern): Die Korrektur wird in voller Auflösung in Rust gerechnet (`src-tauri/src/save.rs`) und
-nach Rückfrage als Kopie `<name>_corr.<endung>` neben dem Original abgelegt oder über das Original geschrieben.
-Das Format bleibt gleich (JPEG mit Qualität 95, PNG auch in 16 Bit, HEIC unter macOS über `sips`). EXIF-Daten
-und Farbprofil (z. B. Display P3 vom iPhone) bleiben erhalten; die Orientierung wird auf „normal“ gesetzt, weil
-die Pixel schon gedreht sind, die Pixelmaße werden angepasst und das eingebettete EXIF-Vorschaubild entfällt.
-Geschrieben wird erst in eine temporäre Datei, die dann umbenannt wird.
+Step 3 (saving): the correction is computed at full resolution in Rust (`src-tauri/src/save.rs`) and, after
+asking, saved as a copy `<name>_corr.<ext>` next to the original or written over the original. The format stays
+the same (JPEG at quality 95, PNG including 16-bit, HEIC on macOS via `sips`). EXIF data and the color profile
+(e.g. Display P3 from an iPhone) are preserved; the orientation is set to "normal" because the pixels are already
+rotated, the pixel dimensions are updated, and the embedded EXIF thumbnail is dropped. The file is first written
+to a temporary file, which is then renamed.
 
-## Download und Installation
+## Download and installation
 
-Fertige Versionen gibt es unter [Releases](https://github.com/rphki/photowrench/releases):
+Ready-to-use builds are available under [Releases](https://github.com/rphki/photowrench/releases):
 
-| System | Datei |
+| System | File |
 | --- | --- |
-| macOS (Apple Silicon und Intel) | `PhotoWrench_<version>_universal.dmg` |
-| Windows | `PhotoWrench_<version>_x64-setup.exe` oder `PhotoWrench_<version>_x64_en-US.msi` |
-| Linux | `PhotoWrench_<version>_amd64.AppImage` oder `.deb` |
+| macOS (Apple Silicon and Intel) | `PhotoWrench_<version>_universal.dmg` |
+| Windows | `PhotoWrench_<version>_x64-setup.exe` or `PhotoWrench_<version>_x64_en-US.msi` |
+| Linux | `PhotoWrench_<version>_amd64.AppImage` or `.deb` |
 
-Die App ist nicht bei Apple oder Microsoft signiert. Deshalb warnt das System beim ersten Start.
-Das ist bei Open-Source-Programmen ohne Entwicklerzertifikat üblich und muss nur einmal bestätigt werden.
+The app is not signed with Apple or Microsoft, so the system shows a warning the first time you start it.
+This is common for open-source software without a developer certificate and only needs to be confirmed once.
 
 **macOS**
 
-1. Die `.dmg` öffnen und PhotoWrench in den Ordner *Programme* ziehen.
-2. PhotoWrench starten. macOS meldet, dass die App nicht geöffnet werden kann, weil der Entwickler nicht
-   überprüft werden konnte. Mit *Fertig* bzw. *OK* schließen.
-3. *Systemeinstellungen → Datenschutz & Sicherheit* öffnen, nach unten scrollen und bei PhotoWrench auf
-   *Trotzdem öffnen* klicken, dann mit dem Passwort bestätigen.
+1. Open the `.dmg` and drag PhotoWrench into the *Applications* folder.
+2. Start PhotoWrench. macOS reports that the app cannot be opened because the developer cannot be verified.
+   Close the dialog with *Done* or *OK*.
+3. Open *System Settings → Privacy & Security*, scroll down, click *Open Anyway* next to PhotoWrench and
+   confirm with your password.
 
-Alternativ im Terminal die Quarantäne-Markierung entfernen (das hilft auch, wenn macOS meldet, die App sei
-„beschädigt“):
+Alternatively, remove the quarantine flag in Terminal (this also helps if macOS says the app is "damaged"):
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/PhotoWrench.app
@@ -51,53 +50,52 @@ xattr -dr com.apple.quarantine /Applications/PhotoWrench.app
 
 **Windows**
 
-Beim Start der Installationsdatei erscheint „Der Computer wurde durch Windows geschützt“ (SmartScreen).
-Auf *Weitere Informationen* und dann *Trotzdem ausführen* klicken.
+When you run the installer, "Windows protected your PC" (SmartScreen) appears.
+Click *More info* and then *Run anyway*.
 
 **Linux**
 
-Das AppImage ausführbar machen und starten:
+Make the AppImage executable and start it:
 
 ```bash
 chmod +x PhotoWrench_*.AppImage
 ./PhotoWrench_*.AppImage
 ```
 
-Oder das `.deb`-Paket installieren: `sudo apt install ./PhotoWrench_*_amd64.deb`.
+Or install the `.deb` package: `sudo apt install ./PhotoWrench_*_amd64.deb`.
 
-**Hinweis:** HEIC/HEIF-Bilder (Standardformat beim iPhone) lassen sich derzeit nur unter macOS öffnen und
-speichern. Unter Windows und Linux funktionieren JPEG, PNG, TIFF, WebP, GIF und BMP.
+**Note:** HEIC/HEIF images (the iPhone's default format) can currently only be opened and saved on macOS.
+On Windows and Linux, JPEG, PNG, TIFF, WebP, GIF and BMP are supported.
 
-## Entwicklung
+## Development
 
-Voraussetzungen: Rust (stable), Node.js 20+.
+Requirements: Rust (stable), Node.js 20+.
 
 ```bash
 npm install
-npm run tauri dev      # App im Entwicklungsmodus
-npm run check          # Typprüfung Frontend
+npm run tauri dev      # run the app in development mode
+npm run check          # type-check the frontend
 cd src-tauri && cargo test
 ```
 
-HEIC/HEIF wird derzeit nur unter macOS unterstützt (über das Systemwerkzeug `sips`).
+HEIC/HEIF is currently supported only on macOS (via the system tool `sips`).
 
-### Neue Version veröffentlichen
+### Publishing a new version
 
-1. Versionsnummer in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` und `package.json` erhöhen.
-2. Committen und einen passenden Tag pushen, z. B. `git tag v0.2.0 && git push origin v0.2.0`.
-3. Der Workflow `.github/workflows/release.yml` baut für macOS, Windows und Linux (dauert etwa 15–20 Minuten)
-   und legt einen Release-Entwurf mit allen Dateien an.
-4. Unter *Releases* den Entwurf prüfen, Text ergänzen und auf *Publish release* klicken.
+1. Bump the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
+2. Commit and push a matching tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`.
+3. The workflow `.github/workflows/release.yml` builds for macOS, Windows and Linux (takes about 15–20 minutes)
+   and creates a draft release with all files.
+4. Under *Releases*, review the draft, add release notes and click *Publish release*.
 
-Der Workflow lässt sich auch ohne Tag unter *Actions → Release → Run workflow* starten; der Tag wird dann aus
-der Version in `tauri.conf.json` gebildet.
+The workflow can also be started without a tag under *Actions → Release → Run workflow*; the tag is then derived
+from the version in `tauri.conf.json`.
 
-## Bedienung
+## Usage
 
-- **⌘O**: Ordner öffnen (der zuletzt geöffnete Ordner wird beim Start wiederhergestellt)
-- Pfeiltasten: Auswahl im Raster bewegen, **Enter** oder Doppelklick öffnet das Bild
-- Im Editor: **← / →** blättern, **Esc** zurück zur Übersicht, **C** zwischen Korrektur und Original wechseln
-- **⌘S**: korrigiertes Bild speichern (Kopie mit `_corr` oder Original überschreiben). Nach dem Überschreiben
-  zeigt der Editor die neue Datei ohne aktive Korrektur. Beim Blättern mit ungesicherten Änderungen lässt sich
-  direkt speichern.
-- Doppelklick auf einen Regler setzt ihn auf den Standardwert zurück
+- **⌘O**: open a folder (the last opened folder is restored on startup)
+- Arrow keys: move the selection in the grid, **Enter** or double-click opens the image
+- In the editor: **← / →** page through images, **Esc** back to the overview, **C** toggle between correction and original
+- **⌘S**: save the corrected image (copy with `_corr` or overwrite the original). After overwriting, the editor
+  shows the new file without an active correction. When paging with unsaved changes, you can save directly.
+- Double-click a slider to reset it to its default value
