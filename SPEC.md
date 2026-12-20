@@ -6,8 +6,8 @@ For how it is built, see [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Purpose
 
 PhotoWrench corrects photos taken with a phone. It is a desktop app for macOS (primary target),
-Windows and Linux. The first and currently only correction is **Volume Deformation**, modeled on
-DxO ViewPoint: it removes the stretching that wide-angle lenses cause at the edges of the image
+Windows and Linux. The first and currently only correction is **Edge Stretch Correction**, similar in
+purpose to the volume deformation tool of DxO ViewPoint: it removes the stretching that wide-angle lenses cause at the edges of the image
 (faces become egg-shaped, round objects become ellipses).
 
 The UI strings are currently German; new strings are written in English.
@@ -33,13 +33,13 @@ The UI strings are currently German; new strings are written in English.
 
 - Shows the selected image large. **← / →** page through the images of the folder,
   **Esc** returns to the overview.
-- Correction panel with the Volume Deformation settings (below).
+- Correction panel with the Edge Stretch Correction settings (below).
 - **C** toggles between the corrected image and the original (before/after comparison).
 - Double-clicking a slider resets it to its default value.
 
-## Volume Deformation
+## Edge Stretch Correction
 
-Modes, as in DxO ViewPoint:
+Modes (comparable to DxO ViewPoint):
 
 | Mode | Effect | Settings |
 | --- | --- | --- |

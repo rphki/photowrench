@@ -15,7 +15,7 @@ delivers static files.
 - Most photos that need correcting are on the phone. Today they have to be copied to a computer.
 - A PWA needs no App Store, no Apple developer account and no code signing.
 - Most code can be reused: the preview already runs as a WebGL2 shader in the webview, and the
-  correction math in `volume.rs` is plain Rust without platform dependencies.
+  correction math in `edge_stretch.rs` is plain Rust without platform dependencies.
 - Photos never leave the device, which is good for privacy, and hosting costs nothing
   (static hosting, e.g. GitHub Pages or Cloudflare Pages). Server load does not depend on how many
   images are edited.
@@ -78,11 +78,11 @@ Out (non-goals):
 **Shared core crate**
 
 - New crate `photowrench-core` (workspace member) with everything that has no Tauri or OS
-  dependency: `volume.rs` (math, `Mapping`, `apply`), decode/encode through the `image` crate,
+  dependency: `edge_stretch.rs` (math, `Mapping`, `apply`), decode/encode through the `image` crate,
   EXIF reading (`kamadak-exif`) and the EXIF fix-up from `save.rs`.
 - `src-tauri` depends on the core; HEIC via `sips`, file access, cache and the `pwimg://`
   protocol stay in `src-tauri`.
-- A thin `wasm-bindgen` wrapper (e.g. `photowrench-wasm`) exposes `volume_mapping`,
+- A thin `wasm-bindgen` wrapper (e.g. `photowrench-wasm`) exposes `edge_stretch_mapping`,
   `image_info` and `render_full(bytes, settings) -> bytes` to JavaScript.
 - `rayon` is not available in WASM without threads. The core gets a `parallel` feature (on for
   desktop); the web build runs single-threaded inside a Web Worker. Multi-threaded WASM
@@ -93,8 +93,8 @@ Out (non-goals):
 
 - A platform interface (`src/lib/platform/`) with two implementations: `tauri.ts` (current
   `invoke` calls and `pwimg://` URLs) and `web.ts` (WASM worker, `File`/`Blob` URLs, File System
-  Access API). `api.ts` and `volume.ts` go through it.
-- The preview stays on the GPU (`VolumeCanvas`, `volumeShader.ts`) unchanged. The 2048 px preview
+  Access API). `api.ts` and `edgeStretch.ts` go through it.
+- The preview stays on the GPU (`EdgeStretchCanvas`, `edgeStretchShader.ts`) unchanged. The 2048 px preview
   texture is created in the browser (`createImageBitmap` with `resizeWidth`/`resizeHeight`).
 - Thumbnails are created with `createImageBitmap` and kept in memory (no disk cache).
 - Separate route or layout for small screens; shared components where possible.
@@ -127,7 +127,7 @@ Out (non-goals):
 
 ## Acceptance criteria
 
-- The desktop app works as before and its tests pass; `volume.rs` exists only once (in the core).
+- The desktop app works as before and its tests pass; `edge_stretch.rs` exists only once (in the core).
 - The web app opens images, shows the live preview and saves a corrected file in current Chrome,
   Firefox and Safari on desktop, Chrome on Android and Safari on iOS.
 - A saved file from the web app is identical (within JPEG encoding differences) to the file the

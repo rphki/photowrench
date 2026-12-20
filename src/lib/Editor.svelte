@@ -2,16 +2,16 @@
   import { FULL, PREVIEW, THUMB, imageInfo, imageUrl } from "./api";
   import { app } from "./state.svelte";
   import ProgressiveImage from "./ProgressiveImage.svelte";
-  import VolumeCanvas from "./VolumeCanvas.svelte";
+  import EdgeStretchCanvas from "./EdgeStretchCanvas.svelte";
   import {
     DEFAULT_FOCAL_LENGTH,
     SLIDER_DEFAULTS,
     renderCorrected,
     sanitized,
-    volumeMapping,
-    type VolumeMapping,
-    type VolumeMode,
-  } from "./volume";
+    edgeStretchMapping,
+    type EdgeStretchMapping,
+    type EdgeStretchMode,
+  } from "./edgeStretch";
 
   // Preload neighbouring images so paging is smooth.
   $effect(() => {
@@ -36,7 +36,7 @@
       .then((info) => {
         if (cancelled) return;
         focalFromExif = info.focalLength35mm != null;
-        app.volume.focalLength35mm = info.focalLength35mm ?? DEFAULT_FOCAL_LENGTH;
+        app.edgeStretch.focalLength35mm = info.focalLength35mm ?? DEFAULT_FOCAL_LENGTH;
       })
       .catch(() => {
         if (!cancelled) focalFromExif = false;
@@ -47,16 +47,16 @@
   });
 
   // Fetch the shader constants from the backend whenever a setting changes.
-  let mapping = $state<VolumeMapping | null>(null);
+  let mapping = $state<EdgeStretchMapping | null>(null);
   $effect(() => {
-    const settings = sanitized($state.snapshot(app.volume));
+    const settings = sanitized($state.snapshot(app.edgeStretch));
     const s = size;
     if (!s || settings.mode === "off") {
       mapping = null;
       return;
     }
     let cancelled = false;
-    volumeMapping(settings, s.width, s.height).then((m) => {
+    edgeStretchMapping(settings, s.width, s.height).then((m) => {
       if (!cancelled) mapping = m;
     });
     return () => {
@@ -70,7 +70,7 @@
   let cpuBusy = $state(false);
   $effect(() => {
     if (gpu || !app.current) return;
-    const settings = sanitized($state.snapshot(app.volume));
+    const settings = sanitized($state.snapshot(app.edgeStretch));
     const path = app.current.path;
     if (settings.mode === "off") {
       cpuPreview = null;
@@ -97,7 +97,7 @@
     };
   });
 
-  const modes: { value: VolumeMode; label: string; title: string }[] = [
+  const modes: { value: EdgeStretchMode; label: string; title: string }[] = [
     { value: "off", label: "Aus", title: "Keine Korrektur" },
     {
       value: "horizontal-vertical",
@@ -107,13 +107,13 @@
     { value: "diagonal", label: "Diagonal", title: "Für Motive, die zu den Ecken hin gestreckt sind" },
   ];
 
-  function setMode(mode: VolumeMode) {
-    app.volume.mode = mode;
+  function setMode(mode: EdgeStretchMode) {
+    app.edgeStretch.mode = mode;
     app.showOriginal = false;
   }
 
   function resetSlider(key: keyof typeof SLIDER_DEFAULTS) {
-    app.volume[key] = SLIDER_DEFAULTS[key];
+    app.edgeStretch[key] = SLIDER_DEFAULTS[key];
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -125,7 +125,7 @@
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const target = e.target as HTMLElement;
-    if (e.key.toLowerCase() === "c" && app.volume.mode !== "off" && !(target?.tagName === "INPUT" && (target as HTMLInputElement).type === "number")) {
+    if (e.key.toLowerCase() === "c" && app.edgeStretch.mode !== "off" && !(target?.tagName === "INPUT" && (target as HTMLInputElement).type === "number")) {
       e.preventDefault();
       app.showOriginal = !app.showOriginal;
       return;
@@ -144,7 +144,7 @@
     }
   }
 
-  const active = $derived(app.volume.mode !== "off" && !app.showOriginal);
+  const active = $derived(app.edgeStretch.mode !== "off" && !app.showOriginal);
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -164,7 +164,7 @@
     <button
       class={["compare", { on: app.showOriginal }]}
       onclick={() => (app.showOriginal = !app.showOriginal)}
-      disabled={app.volume.mode === "off"}
+      disabled={app.edgeStretch.mode === "off"}
       title="Zwischen Korrektur und Original wechseln (C)"
     >
       {app.showOriginal ? "Original" : "Korrigiert"}
@@ -172,7 +172,7 @@
     <button
       class="save"
       onclick={() => app.save()}
-      disabled={app.volume.mode === "off" || app.saving}
+      disabled={app.edgeStretch.mode === "off" || app.saving}
       title="Korrigiertes Bild in voller Auflösung speichern (⌘S)"
     >
       {app.saving ? "Speichere …" : "Speichern …"}
@@ -185,7 +185,7 @@
         {#if gpu}
           <!-- After overwriting, `modified` changes: reload the image. -->
           {#key `${app.current.path}|${app.current.modified}`}
-            <VolumeCanvas
+            <EdgeStretchCanvas
               src={imageUrl(app.current, PREVIEW)}
               low={imageUrl(app.current, THUMB)}
               alt={app.current.name}
@@ -215,59 +215,59 @@
     </div>
 
     <aside class="panel">
-      <h2>Volume Deformation</h2>
+      <h2>Edge Stretch Correction</h2>
       <div class="modes" role="radiogroup" aria-label="Korrekturart">
         {#each modes as m (m.value)}
           <button
             role="radio"
-            aria-checked={app.volume.mode === m.value}
-            class={{ selected: app.volume.mode === m.value }}
+            aria-checked={app.edgeStretch.mode === m.value}
+            class={{ selected: app.edgeStretch.mode === m.value }}
             title={m.title}
             onclick={() => setMode(m.value)}>{m.label}</button
           >
         {/each}
       </div>
 
-      {#if app.volume.mode === "horizontal-vertical"}
+      {#if app.edgeStretch.mode === "horizontal-vertical"}
         <label class="slider">
-          <span>Horizontal <output>{app.volume.horizontal}</output></span>
+          <span>Horizontal <output>{app.edgeStretch.horizontal}</output></span>
           <input
             type="range"
             min="0"
             max="200"
-            bind:value={app.volume.horizontal}
+            bind:value={app.edgeStretch.horizontal}
             ondblclick={() => resetSlider("horizontal")}
             title="100 erhält die Proportionen. Weniger streckt zum Rand hin, mehr staucht zur Mitte. Doppelklick: zurücksetzen"
           />
         </label>
         <label class="slider">
-          <span>Vertikal <output>{app.volume.vertical}</output></span>
+          <span>Vertikal <output>{app.edgeStretch.vertical}</output></span>
           <input
             type="range"
             min="0"
             max="100"
-            bind:value={app.volume.vertical}
+            bind:value={app.edgeStretch.vertical}
             ondblclick={() => resetSlider("vertical")}
             title="Staucht den Inhalt am Rand vertikal. Doppelklick: zurücksetzen"
           />
         </label>
-      {:else if app.volume.mode === "diagonal"}
+      {:else if app.edgeStretch.mode === "diagonal"}
         <label class="slider">
-          <span>Intensität <output>{app.volume.diagonal}</output></span>
+          <span>Intensität <output>{app.edgeStretch.diagonal}</output></span>
           <input
             type="range"
             min="0"
             max="200"
-            bind:value={app.volume.diagonal}
+            bind:value={app.edgeStretch.diagonal}
             ondblclick={() => resetSlider("diagonal")}
             title="Stärke der Korrektur zu den Ecken hin. Doppelklick: zurücksetzen"
           />
         </label>
       {/if}
 
-      {#if app.volume.mode !== "off"}
+      {#if app.edgeStretch.mode !== "off"}
         <label class="check">
-          <input type="checkbox" bind:checked={app.volume.autoCrop} />
+          <input type="checkbox" bind:checked={app.edgeStretch.autoCrop} />
           Automatisch zuschneiden
         </label>
       {/if}
@@ -275,7 +275,7 @@
       <label class="focal">
         <span>Brennweite (KB-äquivalent)</span>
         <span class="row">
-          <input type="number" min="8" max="300" step="1" bind:value={app.volume.focalLength35mm} /> mm
+          <input type="number" min="8" max="300" step="1" bind:value={app.edgeStretch.focalLength35mm} /> mm
         </span>
         {#if focalFromExif === false}
           <small class="warn">Keine Angabe in den EXIF-Daten, Wert geschätzt. Bitte prüfen.</small>

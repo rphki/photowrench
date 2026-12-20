@@ -1,6 +1,6 @@
 import { message, open } from "@tauri-apps/plugin-dialog";
 import { openFolder, saveTarget, type ImageEntry, type SaveMode } from "./api";
-import { defaultVolume, sanitized, saveCorrected, volumeKey, type VolumeSettings } from "./volume";
+import { defaultEdgeStretch, sanitized, saveCorrected, edgeStretchKey, type EdgeStretchSettings } from "./edgeStretch";
 
 const LAST_FOLDER = "photowrench.lastFolder";
 
@@ -10,14 +10,14 @@ class AppState {
   images = $state<ImageEntry[]>([]);
   selected = $state(0);
   view = $state<"browse" | "edit">("browse");
-  /** Volume Deformation settings for the opened image. */
-  volume = $state<VolumeSettings>(defaultVolume());
+  /** Edge Stretch Correction settings for the opened image. */
+  edgeStretch = $state<EdgeStretchSettings>(defaultEdgeStretch());
   /** Comparison: true shows the original instead of the correction. */
   showOriginal = $state(false);
   /** Settings with which the opened image was last saved as a copy. */
   savedKey = $state<string | null>(null);
   /** True as soon as the opened image has changes that are not saved yet. */
-  dirty = $derived(this.volume.mode !== "off" && volumeKey(this.volume) !== this.savedKey);
+  dirty = $derived(this.edgeStretch.mode !== "off" && edgeStretchKey(this.edgeStretch) !== this.savedKey);
   /** Saving in progress; no paging meanwhile. */
   saving = $state(false);
   /** Short feedback after saving. */
@@ -54,8 +54,8 @@ class AppState {
    */
   async save(): Promise<boolean> {
     const entry = this.current;
-    if (!entry || this.saving || this.volume.mode === "off") return false;
-    const settings = sanitized($state.snapshot(this.volume));
+    if (!entry || this.saving || this.edgeStretch.mode === "off") return false;
+    const settings = sanitized($state.snapshot(this.edgeStretch));
 
     let mode: SaveMode;
     try {
@@ -90,7 +90,7 @@ class AppState {
         // The file now contains the correction; applying it again would double it.
         this.resetEdits();
       } else {
-        this.savedKey = volumeKey(settings);
+        this.savedKey = edgeStretchKey(settings);
       }
       this.showNotice(`Gespeichert: ${result.path.split(/[\\/]/).pop()}`);
       return true;
@@ -159,7 +159,7 @@ class AppState {
 
   /** Discards all corrections of the opened image (the focal length stays). */
   resetEdits() {
-    this.volume = { ...defaultVolume(), focalLength35mm: this.volume.focalLength35mm };
+    this.edgeStretch = { ...defaultEdgeStretch(), focalLength35mm: this.edgeStretch.focalLength35mm };
     this.showOriginal = false;
     this.savedKey = null;
   }

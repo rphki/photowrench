@@ -24,8 +24,8 @@ In:
 - Guided mode: up to 2 vertical and 2 horizontal guide lines placed on real edges.
 - Manual sliders for vertical and horizontal perspective, rotation and aspect ratio.
 - Correct proportions through a virtual camera rotation based on the focal length.
-- Combination with Volume Deformation in one pass (one resampling).
-- Live GPU preview and full-resolution save, like Volume Deformation.
+- Combination with Edge Stretch Correction in one pass (one resampling).
+- Live GPU preview and full-resolution save, like Edge Stretch Correction.
 
 Out (non-goals):
 
@@ -36,7 +36,7 @@ Out (non-goals):
 
 ## Behaviour
 
-New section **Perspective** in the correction panel, below Volume Deformation. Default: off.
+New section **Perspective** in the correction panel, below Edge Stretch Correction. Default: off.
 
 | Setting | Range | Default | Effect |
 | --- | --- | --- | --- |
@@ -70,7 +70,7 @@ New section **Perspective** in the correction panel, below Volume Deformation. D
 **Math (new module `src-tauri/src/perspective.rs`)**
 
 - Camera model: pinhole with focal length in pixels `f = f35 / 43.27 · diagonal_px` (the same
-  35 mm equivalent focal length the Volume Deformation uses).
+  35 mm equivalent focal length the Edge Stretch Correction uses).
 - The correction is a rotation of the virtual camera: `H = K · R · K⁻¹`, with `K` the intrinsic
   matrix and `R = R_z(rotation) · R_x(vertical) · R_y(horizontal)`. Because it is a real rotation,
   proportions stay correct without an extra aspect slider in most cases; the aspect slider covers
@@ -84,19 +84,19 @@ New section **Perspective** in the correction panel, below Volume Deformation. D
 **Pipeline**
 
 - Order of the forward correction: perspective (camera rotation on the rectilinear image) first,
-  then Volume Deformation on the rotated image, then aspect and auto crop.
-- Inverse mapping per output pixel: `output → volume::source_of → H⁻¹ → original`. Both steps are
+  then Edge Stretch Correction on the rotated image, then aspect and auto crop.
+- Inverse mapping per output pixel: `output → edge_stretch::source_of → H⁻¹ → original`. Both steps are
   composed into one mapping so the image is resampled once.
-- Settings: `VolumeSettings` is extended or wrapped by a `CorrectionSettings` struct that holds
-  volume and perspective settings. Rust, `volume.ts` and the shader must match (same invariant
-  as today, see `.claude/rules/volume-math.md`; the rule's paths grow to include the new files).
+- Settings: `EdgeStretchSettings` is extended or wrapped by a `CorrectionSettings` struct that holds
+  edge stretch and perspective settings. Rust, `edgeStretch.ts` and the shader must match (same invariant
+  as today, see `.claude/rules/edge-stretch-math.md`; the rule's paths grow to include the new files).
 - The `Mapping` sent to the shader gets the 3×3 matrix `H⁻¹` as a uniform.
 - Auto crop: the largest axis-aligned rectangle inside the transformed image border, computed in
   Rust from the composed mapping of the border points.
 
 **Frontend**
 
-- Guide line overlay as an SVG layer over `VolumeCanvas`, coordinates converted between screen
+- Guide line overlay as an SVG layer over `EdgeStretchCanvas`, coordinates converted between screen
   and original image coordinates.
 - New invoke command `solve_perspective(lines, image size, focal length) -> settings`, or the
   solver in TypeScript if it is small; Rust stays the source of truth for the mapping itself.
@@ -107,7 +107,7 @@ New section **Perspective** in the correction panel, below Volume Deformation. D
   in the preview and in the saved file (deviation < 0.5 px over the line length).
 - A test image created synthetically with a known camera tilt is restored to the original within
   1 px (unit test in `perspective.rs`).
-- Perspective plus Volume Deformation are applied in one resampling pass; preview and saved file
+- Perspective plus Edge Stretch Correction are applied in one resampling pass; preview and saved file
   match.
 - With all perspective settings at 0, output is identical to today's output.
 - Auto crop leaves no empty borders.
@@ -116,7 +116,7 @@ New section **Perspective** in the correction panel, below Volume Deformation. D
 
 - Slider ranges and the mapping from slider value to angle.
 - Should guide lines be saved per image while paging (in memory only), or dropped?
-- Is the order perspective → volume right for all cases, or should the user be able to switch it?
+- Is the order perspective → edge stretch right for all cases, or should the user be able to switch it?
 
 ## Doc updates after implementation
 

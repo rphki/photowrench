@@ -1,12 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { SaveMode, SaveResult } from "./api";
 
-/** Volume Deformation modes as in DxO ViewPoint. */
-export type VolumeMode = "off" | "horizontal-vertical" | "diagonal";
+/** Edge Stretch Correction modes (modeled on the volume deformation tool of DxO ViewPoint). */
+export type EdgeStretchMode = "off" | "horizontal-vertical" | "diagonal";
 
-/** Correction settings. Same fields as `VolumeSettings` in `src-tauri/src/volume.rs`. */
-export interface VolumeSettings {
-  mode: VolumeMode;
+/** Correction settings. Same fields as `EdgeStretchSettings` in `src-tauri/src/edge_stretch.rs`. */
+export interface EdgeStretchSettings {
+  mode: EdgeStretchMode;
   /** 0–200, default 100: proportions at the edge preserved. */
   horizontal: number;
   /** 0–100, default 0: vertical squeeze at the left and right edges. */
@@ -19,8 +19,8 @@ export interface VolumeSettings {
   autoCrop: boolean;
 }
 
-/** Shader constants computed by the backend (see `Mapping` in volume.rs). */
-export interface VolumeMapping {
+/** Shader constants computed by the backend (see `Mapping` in edge_stretch.rs). */
+export interface EdgeStretchMapping {
   mode: number;
   k: number;
   q: number;
@@ -35,12 +35,12 @@ export const DEFAULT_FOCAL_LENGTH = 26;
 
 export const SLIDER_DEFAULTS = { horizontal: 100, vertical: 0, diagonal: 150 } as const;
 
-export function defaultVolume(): VolumeSettings {
+export function defaultEdgeStretch(): EdgeStretchSettings {
   return { mode: "off", ...SLIDER_DEFAULTS, focalLength35mm: DEFAULT_FOCAL_LENGTH, autoCrop: true };
 }
 
 /** Replaces invalid input (e.g. an empty focal length field) with sensible values. */
-export function sanitized(settings: VolumeSettings): VolumeSettings {
+export function sanitized(settings: EdgeStretchSettings): EdgeStretchSettings {
   const focal = Number(settings.focalLength35mm);
   return {
     ...settings,
@@ -48,23 +48,23 @@ export function sanitized(settings: VolumeSettings): VolumeSettings {
   };
 }
 
-export function volumeMapping(settings: VolumeSettings, width: number, height: number): Promise<VolumeMapping> {
-  return invoke("volume_mapping", { settings, width, height });
+export function edgeStretchMapping(settings: EdgeStretchSettings, width: number, height: number): Promise<EdgeStretchMapping> {
+  return invoke("edge_stretch_mapping", { settings, width, height });
 }
 
 /** Corrected image as JPEG, computed on the CPU in Rust (`size` 0 = full resolution). */
-export async function renderCorrected(path: string, settings: VolumeSettings, size: number): Promise<Blob> {
+export async function renderCorrected(path: string, settings: EdgeStretchSettings, size: number): Promise<Blob> {
   const data = await invoke<ArrayBuffer>("render_corrected", { path, settings, size });
   return new Blob([data], { type: "image/jpeg" });
 }
 
 /** Comparison key for detecting unsaved changes. */
-export function volumeKey(settings: VolumeSettings): string {
+export function edgeStretchKey(settings: EdgeStretchSettings): string {
   const s = sanitized(settings);
   return JSON.stringify([s.mode, s.horizontal, s.vertical, s.diagonal, s.focalLength35mm, s.autoCrop]);
 }
 
 /** Computes the correction at full resolution and saves it (see `save.rs`). */
-export function saveCorrected(path: string, settings: VolumeSettings, mode: SaveMode): Promise<SaveResult> {
+export function saveCorrected(path: string, settings: EdgeStretchSettings, mode: SaveMode): Promise<SaveResult> {
   return invoke("save_corrected", { path, settings, mode });
 }

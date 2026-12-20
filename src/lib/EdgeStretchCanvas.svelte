@@ -1,11 +1,11 @@
 <script lang="ts">
   /**
-   * GPU preview of the Volume Deformation: loads the image as a WebGL2 texture and computes the
+   * GPU preview of the Edge Stretch Correction: loads the image as a WebGL2 texture and computes the
    * correction in the fragment shader. Without `mapping`, the original is shown.
    * Until the texture is ready, the small image `low` stands in for it.
    */
-  import type { VolumeMapping } from "./volume";
-  import { FRAGMENT_SHADER, VERTEX_SHADER } from "./volumeShader";
+  import type { EdgeStretchMapping } from "./edgeStretch";
+  import { FRAGMENT_SHADER, VERTEX_SHADER } from "./edgeStretchShader";
 
   let {
     src,
@@ -18,7 +18,7 @@
     src: string;
     low: string;
     alt: string;
-    mapping: VolumeMapping | null;
+    mapping: EdgeStretchMapping | null;
     /** Reports the pixel size of the loaded image. */
     onsize?: (width: number, height: number) => void;
     /** WebGL2 is missing or the image cannot be loaded as a texture. */
@@ -57,7 +57,7 @@
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "");
     } catch (e) {
-      console.error("Volume-Shader:", e);
+      console.error("Edge stretch shader:", e);
       return false;
     }
     gl.useProgram(program);
