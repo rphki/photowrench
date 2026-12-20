@@ -34,6 +34,26 @@ export function imageInfo(path: string): Promise<ImageInfo> {
   return invoke("image_info", { path });
 }
 
+export interface SaveTarget {
+  copyPath: string;
+  copyName: string;
+  /** Die Kopie gibt es schon und würde ersetzt. */
+  copyExists: boolean;
+}
+
+export type SaveMode = "overwrite" | "copy";
+
+export interface SaveResult {
+  /** Pfad der geschriebenen Datei. */
+  path: string;
+  /** Neu eingelesener Ordner. */
+  images: ImageEntry[];
+}
+
+export function saveTarget(path: string): Promise<SaveTarget> {
+  return invoke("save_target", { path });
+}
+
 /** URL, unter der das Backend das Bild in der gewünschten Größe liefert. */
 export function imageUrl(entry: ImageEntry, size: number): string {
   // modified hängt dran, damit der Webview-Cache nach einer Änderung neu lädt.

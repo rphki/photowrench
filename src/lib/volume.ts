@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { SaveMode, SaveResult } from "./api";
 
 /** Modi der Volume-Deformation wie in DxO ViewPoint. */
 export type VolumeMode = "off" | "horizontal-vertical" | "diagonal";
@@ -55,4 +56,15 @@ export function volumeMapping(settings: VolumeSettings, width: number, height: n
 export async function renderCorrected(path: string, settings: VolumeSettings, size: number): Promise<Blob> {
   const data = await invoke<ArrayBuffer>("render_corrected", { path, settings, size });
   return new Blob([data], { type: "image/jpeg" });
+}
+
+/** Vergleichswert, um ungesicherte Änderungen zu erkennen. */
+export function volumeKey(settings: VolumeSettings): string {
+  const s = sanitized(settings);
+  return JSON.stringify([s.mode, s.horizontal, s.vertical, s.diagonal, s.focalLength35mm, s.autoCrop]);
+}
+
+/** Rechnet die Korrektur in voller Auflösung und speichert sie (siehe `save.rs`). */
+export function saveCorrected(path: string, settings: VolumeSettings, mode: SaveMode): Promise<SaveResult> {
+  return invoke("save_corrected", { path, settings, mode });
 }
