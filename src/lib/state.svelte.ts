@@ -1,5 +1,6 @@
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { openFolder, type ImageEntry } from "./api";
+import { defaultVolume, type VolumeSettings } from "./volume";
 
 const LAST_FOLDER = "photowrench.lastFolder";
 
@@ -9,8 +10,12 @@ class AppState {
   images = $state<ImageEntry[]>([]);
   selected = $state(0);
   view = $state<"browse" | "edit">("browse");
+  /** Einstellungen der Volume-Deformation für das geöffnete Bild. */
+  volume = $state<VolumeSettings>(defaultVolume());
+  /** Vergleich: true zeigt das Original statt der Korrektur. */
+  showOriginal = $state(false);
   /** True, sobald das geöffnete Bild Änderungen hat, die noch nicht gespeichert sind. */
-  dirty = $state(false);
+  dirty = $derived(this.volume.mode !== "off");
   error = $state<string | null>(null);
   loading = $state(false);
 
@@ -23,7 +28,7 @@ class AppState {
       "Das aktuelle Bild hat ungesicherte Änderungen. Möchtest du sie verwerfen?",
       { title: "Ungesicherte Änderungen", kind: "warning", okLabel: "Verwerfen", cancelLabel: "Abbrechen" },
     );
-    if (discard) this.dirty = false;
+    if (discard) this.resetEdits();
     return discard;
   }
 
@@ -42,7 +47,7 @@ class AppState {
       this.images = images;
       this.selected = 0;
       this.view = "browse";
-      this.dirty = false;
+      this.resetEdits();
       localStorage.setItem(LAST_FOLDER, path);
     } catch (e) {
       this.error = String(e);
@@ -71,9 +76,15 @@ class AppState {
   openEditor(index = this.selected) {
     this.select(index);
     if (this.current) {
-      this.dirty = false;
+      this.resetEdits();
       this.view = "edit";
     }
+  }
+
+  /** Verwirft alle Korrekturen des geöffneten Bildes (die Brennweite bleibt). */
+  resetEdits() {
+    this.volume = { ...defaultVolume(), focalLength35mm: this.volume.focalLength35mm };
+    this.showOriginal = false;
   }
 
   async closeEditor() {
@@ -86,6 +97,7 @@ class AppState {
     const next = this.selected + delta;
     if (next < 0 || next >= this.images.length) return;
     if (!(await this.confirmDiscard())) return;
+    this.resetEdits();
     this.selected = next;
   }
 }
