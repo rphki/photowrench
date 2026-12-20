@@ -11,7 +11,7 @@ For what the app does, see [SPEC.md](SPEC.md).
   `tokio` (semaphore), `tauri-plugin-dialog` (folder picker and native dialogs).
 - HEIC/HEIF goes through the macOS system tool `sips` (decode to JPEG, encode back); other
   platforms have no HEIC support.
-- Code comments and UI strings are German; repo docs are English.
+- Code comments and existing UI strings are German; repo docs and new UI strings are English.
 
 ## Big picture
 

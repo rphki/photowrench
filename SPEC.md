@@ -10,7 +10,7 @@ Windows and Linux. The first and currently only correction is **Volume Deformati
 DxO ViewPoint: it removes the stretching that wide-angle lenses cause at the edges of the image
 (faces become egg-shaped, round objects become ellipses).
 
-The UI language is German.
+The UI strings are currently German; new strings are written in English.
 
 ## Supported formats
 
