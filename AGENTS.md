@@ -43,6 +43,9 @@ when the table says so, instead of scanning the code:
 
 ## Gotchas
 
+- Code behind `#[cfg(target_os = ...)]` is only compiled on that platform, so local checks on Linux
+  miss macOS/Windows warnings. CI runs clippy and tests on all three; mark items that are unused on
+  some platforms with `#[cfg_attr(target_os = "...", allow(dead_code))]`.
 - HEIC/HEIF goes through the macOS system tool `sips`. It cannot be run or tested on Linux or in
   cloud sessions; HEIC code paths need a manual test on a Mac.
 

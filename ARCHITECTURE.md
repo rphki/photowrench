@@ -116,7 +116,8 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
   with `-D warnings`) and `rust-test` (`cargo test`); `npm run check:all` runs all. Git hooks in
   `.githooks/` (enabled by the `prepare` script via `core.hooksPath`): `pre-commit` runs the fast
   groups for the staged files, `pre-push` runs everything. `.github/workflows/ci.yml` runs the same
-  checks plus `npm run build` on pull requests and pushes to main.
+  checks plus `npm run build` on pull requests and pushes to main; the Rust checks run on Linux,
+  macOS and Windows, because `cfg(target_os)` code differs per platform.
 - Config: `src-tauri/tauri.conf.json`, permissions in `src-tauri/capabilities/default.json`.
 - `.github/workflows/release.yml` (tauri-action) builds unsigned macOS universal, Windows and
   Linux bundles on a `v*` tag and creates a draft GitHub Release.

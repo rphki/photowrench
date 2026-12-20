@@ -74,8 +74,11 @@ pub enum Msg {
     SaveFailed,
     TargetFolderMissing,
     HeicConvertFailed,
+    // Only constructed where HEIC has no `sips` fallback, i.e. outside macOS.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     HeicOpenUnsupported,
     HeicSaveFailed,
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     HeicSaveUnsupported,
     // Menu
     MenuFile,
