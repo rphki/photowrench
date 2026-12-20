@@ -13,6 +13,9 @@ purpose to the volume deformation tool of DxO ViewPoint: it removes the stretchi
 The UI, native dialogs, error messages and the macOS menu bar are in English, German, Spanish, Italian
 or French, chosen from the system's preferred languages; any other system language gives English.
 
+*About PhotoWrench* (app menu on macOS, Help menu elsewhere) shows the app icon, the version and the
+copyright, with the note that the code is MIT licensed and the icon is all rights reserved.
+
 ## Supported formats
 
 - Open: JPEG, PNG, TIFF, WebP, GIF, BMP on all platforms; HEIC/HEIF only on macOS.
