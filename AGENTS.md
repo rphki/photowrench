@@ -30,7 +30,8 @@ when the table says so, instead of scanning the code:
   When the structure changed (new module, command, data flow), update ARCHITECTURE.md as well.
 - Language: repo docs and code comments are in English. Never hardcode UI text: add it to
   `src/lib/i18n/en.ts` and translate it in `de.ts`, `es.ts`, `it.ts` and `fr.ts`; backend texts shown
-  to the user go into `src-tauri/src/i18n.rs` (all five languages).
+  to the user go into `src-tauri/src/i18n.rs` (all five languages). Feature names
+  ("Edge Stretch Correction", "Center Bloat Correction") stay English in every language.
 - The correction math lives in `src-tauri/src/edge_stretch.rs` and is mirrored in
   `src/lib/edgeStretchShader.ts`; `EdgeStretchSettings` must match in `edge_stretch.rs` and `src/lib/edgeStretch.ts`.
   Change them together (details in `.claude/rules/edge-stretch-math.md`).

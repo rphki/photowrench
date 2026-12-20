@@ -102,6 +102,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 - **Frontend strings:** every UI text goes through `t("key")`. Add a new key to `en.ts` first; the
   other dictionaries are typed `Messages`, so a missing or extra key fails `npm run check`.
   Placeholders are `{name}`; plurals are `<key>.one`/`<key>.other` used via `tn()`.
+  Feature names stay English in every dictionary.
 - **Backend strings:** user-facing errors use `tr(Msg::…)`/`tr_with(Msg::…, detail)`; each language
   is one exhaustive `match`, so the compiler checks completeness.
 - **macOS:** `src-tauri/Info.plist` (merged into the bundle by Tauri) lists the five

@@ -40,9 +40,8 @@ Out (non-goals):
 - On startup the app walks the system's preferred languages in order and takes the first one
   whose primary subtag is `en`, `de`, `es`, `it` or `fr` (so `de-AT` → German, `pt-BR, fr-FR` →
   French). Nothing matches → English.
-- The feature name is translated descriptively: Edge Stretch Correction / Randdehnungs-Korrektur /
-  Corrección del estiramiento de bordes / Correzione dello stiramento ai bordi / Correction de
-  l'étirement des bords.
+- Feature names (Edge Stretch Correction, later Center Bloat Correction) stay English in every
+  language; the texts around them are translated.
 - The copy suffix `_corr` stays the same in every language.
 
 ## Technical approach

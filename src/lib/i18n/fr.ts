@@ -40,7 +40,7 @@ export const fr: Messages = {
   "editor.savingFull": "Enregistrement en pleine résolution…",
   "editor.noWebgl": "WebGL2 n'est pas disponible, l'aperçu est calculé par le processeur.",
 
-  "edgeStretch.title": "Correction de l'étirement des bords",
+  "edgeStretch.title": "Edge Stretch Correction",
   "edgeStretch.modeGroup": "Type de correction",
   "edgeStretch.mode.off": "Désactivée",
   "edgeStretch.mode.offTitle": "Aucune correction",

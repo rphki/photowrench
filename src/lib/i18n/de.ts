@@ -39,7 +39,7 @@ export const de: Messages = {
   "editor.savingFull": "Speichere in voller Auflösung …",
   "editor.noWebgl": "WebGL2 ist nicht verfügbar, die Vorschau wird auf der CPU gerechnet.",
 
-  "edgeStretch.title": "Randdehnungs-Korrektur",
+  "edgeStretch.title": "Edge Stretch Correction",
   "edgeStretch.modeGroup": "Korrekturart",
   "edgeStretch.mode.off": "Aus",
   "edgeStretch.mode.offTitle": "Keine Korrektur",
