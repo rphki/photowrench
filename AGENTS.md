@@ -28,8 +28,10 @@ when the table says so, instead of scanning the code:
 - After implementing, bring SPEC.md up to date: it describes the status quo only, so add or change
   as little as possible, often a single sentence. No history, dates or spec numbers in SPEC.md.
   When the structure changed (new module, command, data flow), update ARCHITECTURE.md as well.
-- Language: repo docs, code comments and new UI strings are in English. Existing UI strings
-  are still German; don't translate them unless asked.
+- Language: repo docs and code comments are in English. Never hardcode UI text: add it to
+  `src/lib/i18n/en.ts` and translate it in `de.ts`, `es.ts`, `it.ts` and `fr.ts`; backend texts shown
+  to the user go into `src-tauri/src/i18n.rs` (all five languages). Feature names
+  ("Edge Stretch Correction", "Center Bloat Correction") stay English in every language.
 - The correction math lives in `src-tauri/src/edge_stretch.rs` and is mirrored in
   `src/lib/edgeStretchShader.ts`; `EdgeStretchSettings` must match in `edge_stretch.rs` and `src/lib/edgeStretch.ts`.
   Change them together (details in `.claude/rules/edge-stretch-math.md`).
