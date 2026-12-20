@@ -80,3 +80,9 @@ from the version in `tauri.conf.json`.
 
 Open a folder with **⌘O**, double-click an image to edit it, save with **⌘S**.
 All shortcuts and features are described in [SPEC.md](SPEC.md).
+
+## License
+
+The source code is licensed under the [MIT License](LICENSE).
+
+The application icon in [`src-tauri/icons/`](src-tauri/icons/) (and its copy `static/favicon.png`) is excluded: Copyright 2026 Raphael Kirchner, all rights reserved (see [its license](src-tauri/icons/LICENSE) and [NOTICE](NOTICE)). Forks and redistributed builds must use their own icon, for example via `npx tauri icon path/to/your-icon.svg -o src-tauri/icons`.

@@ -1,0 +1,9 @@
+PhotoWrench
+Copyright 2026 Raphael Kirchner
+
+The source code is licensed under the MIT License (see LICENSE).
+
+The application icon in src-tauri/icons/ (and its copy static/favicon.png)
+is excluded from that license: Copyright 2026 Raphael Kirchner. All rights
+reserved. See src-tauri/icons/LICENSE. Forks and redistributed builds must
+use their own icon.
