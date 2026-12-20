@@ -78,6 +78,7 @@ pub enum Msg {
     MenuView,
     MenuWindow,
     MenuHelp,
+    AboutLicense,
 }
 
 pub fn tr(msg: Msg) -> &'static str {
@@ -108,6 +109,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "View",
             MenuWindow => "Window",
             MenuHelp => "Help",
+            AboutLicense => "Code: MIT, icon: all rights reserved",
         },
         Lang::De => match msg {
             FolderNotFound => "Ordner nicht gefunden: {e}",
@@ -126,6 +128,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Darstellung",
             MenuWindow => "Fenster",
             MenuHelp => "Hilfe",
+            AboutLicense => "Code: MIT, Icon: alle Rechte vorbehalten",
         },
         Lang::Es => match msg {
             FolderNotFound => "No se encontró la carpeta: {e}",
@@ -144,6 +147,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Visualización",
             MenuWindow => "Ventana",
             MenuHelp => "Ayuda",
+            AboutLicense => "Código: MIT, icono: todos los derechos reservados",
         },
         Lang::It => match msg {
             FolderNotFound => "Cartella non trovata: {e}",
@@ -162,6 +166,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Vista",
             MenuWindow => "Finestra",
             MenuHelp => "Aiuto",
+            AboutLicense => "Codice: MIT, icona: tutti i diritti riservati",
         },
         Lang::Fr => match msg {
             FolderNotFound => "Dossier introuvable : {e}",
@@ -180,6 +185,7 @@ fn text(lang: Lang, msg: Msg) -> &'static str {
             MenuView => "Présentation",
             MenuWindow => "Fenêtre",
             MenuHelp => "Aide",
+            AboutLicense => "Code : MIT, icône : tous droits réservés",
         },
     }
 }
@@ -300,18 +306,22 @@ fn menu_items(lang: Lang) -> MenuItems {
     }
 }
 
+const COPYRIGHT: &str = "Copyright 2026 Raphael Kirchner";
+
 /// Localized version of `tauri::menu::Menu::default` (same structure and items).
 pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let pkg = app.package_info();
-    let config = app.config();
     let name = pkg.name.clone();
     let m = menu_items(lang());
     let named = |s: &str| s.replace("{app}", &name);
     let about_metadata = AboutMetadata {
         name: Some(name.clone()),
         version: Some(pkg.version.to_string()),
-        copyright: config.bundle.copyright.clone(),
-        authors: config.bundle.publisher.clone().map(|p| vec![p]),
+        // An empty string hides the build number (CFBundleVersion), which would repeat the version.
+        short_version: Some(String::new()),
+        copyright: Some(format!("{COPYRIGHT}\n{}", tr(Msg::AboutLicense))),
+        // Set explicitly: outside an app bundle (dev runs) macOS would show a generic icon.
+        icon: app.default_window_icon().cloned(),
         ..Default::default()
     };
 
