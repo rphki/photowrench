@@ -2,12 +2,14 @@ mod imaging;
 mod library;
 mod save;
 mod edge_stretch;
+mod i18n;
 
 use std::path::PathBuf;
 
 use library::{ImageEntry, ImageInfo, OpenFolder};
 use tauri::State;
 use edge_stretch::{Mapping, EdgeStretchSettings};
+use i18n::{tr, tr_with, Msg};
 
 /// Opens a folder: remembers it as the allowed source and lists its images.
 #[tauri::command]
@@ -17,9 +19,9 @@ async fn open_folder(
 ) -> Result<Vec<ImageEntry>, String> {
     let dir = PathBuf::from(&path)
         .canonicalize()
-        .map_err(|e| format!("Ordner nicht gefunden: {e}"))?;
+        .map_err(|e| tr_with(Msg::FolderNotFound, e))?;
     if !dir.is_dir() {
-        return Err("Das ist kein Ordner.".into());
+        return Err(tr(Msg::NotAFolder).into());
     }
     let entries = tauri::async_runtime::spawn_blocking({
         let dir = dir.clone();
@@ -27,7 +29,7 @@ async fn open_folder(
     })
     .await
     .map_err(|e| e.to_string())?
-    .map_err(|e| format!("Ordner konnte nicht gelesen werden: {e}"))?;
+    .map_err(|e| tr_with(Msg::FolderUnreadable, e))?;
     *folder.0.lock().map_err(|e| e.to_string())? = Some(dir);
     Ok(entries)
 }
@@ -37,7 +39,7 @@ async fn open_folder(
 async fn image_info(path: String, app: tauri::AppHandle) -> Result<ImageInfo, String> {
     let path = PathBuf::from(path);
     if !imaging::is_allowed(&app, &path) {
-        return Err("Bild liegt nicht im geöffneten Ordner.".into());
+        return Err(tr(Msg::ImageNotInFolder).into());
     }
     tauri::async_runtime::spawn_blocking(move || library::read_info(&path))
         .await
@@ -62,7 +64,7 @@ async fn render_corrected(
 ) -> Result<tauri::ipc::Response, String> {
     let path = PathBuf::from(path);
     if !imaging::is_allowed(&app, &path) {
-        return Err("Bild liegt nicht im geöffneten Ordner.".into());
+        return Err(tr(Msg::ImageNotInFolder).into());
     }
     let jpeg = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
         let img = imaging::load_oriented(&path).map_err(|e| e.to_string())?;
@@ -84,7 +86,7 @@ async fn render_corrected(
 fn save_target(path: String, app: tauri::AppHandle) -> Result<save::SaveTarget, String> {
     let path = PathBuf::from(path);
     if !imaging::is_allowed(&app, &path) {
-        return Err("Bild liegt nicht im geöffneten Ordner.".into());
+        return Err(tr(Msg::ImageNotInFolder).into());
     }
     Ok(save::target(&path))
 }
@@ -109,12 +111,12 @@ async fn save_corrected(
 ) -> Result<SaveResult, String> {
     let path = PathBuf::from(path);
     if !imaging::is_allowed(&app, &path) {
-        return Err("Bild liegt nicht im geöffneten Ordner.".into());
+        return Err(tr(Msg::ImageNotInFolder).into());
     }
-    let dir = folder.0.lock().map_err(|e| e.to_string())?.clone().ok_or("Kein Ordner geöffnet.")?;
+    let dir = folder.0.lock().map_err(|e| e.to_string())?.clone().ok_or(tr(Msg::NoFolderOpen))?;
     tauri::async_runtime::spawn_blocking(move || -> Result<SaveResult, String> {
         let dest = save::save(&path, &settings, mode)
-            .map_err(|e| format!("Speichern fehlgeschlagen: {e}"))?;
+            .map_err(|e| tr_with(Msg::SaveFailed, e))?;
         let images = library::scan_folder(&dir).map_err(|e| e.to_string())?;
         Ok(SaveResult { path: dest.to_string_lossy().to_string(), images })
     })
@@ -122,9 +124,19 @@ async fn save_corrected(
     .map_err(|e| e.to_string())?
 }
 
+/// UI language detected from the system ("en", "de", "es", "it" or "fr").
+#[tauri::command]
+fn ui_language() -> &'static str {
+    i18n::lang().code()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Same as Tauri's default menu (macOS only), but in the UI language.
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(i18n::menu);
+    builder
         .plugin(tauri_plugin_dialog::init())
         .manage(OpenFolder::default())
         .register_asynchronous_uri_scheme_protocol("pwimg", |ctx, request, responder| {
@@ -136,7 +148,8 @@ pub fn run() {
             edge_stretch_mapping,
             render_corrected,
             save_target,
-            save_corrected
+            save_corrected,
+            ui_language
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

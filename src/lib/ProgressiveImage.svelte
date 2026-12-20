@@ -5,6 +5,8 @@
    * fit="width": full width, height follows the aspect ratio.
    * fit="contain": fills the parent and fits the image inside.
    */
+  import { t } from "./i18n";
+
   let {
     low,
     high,
@@ -31,7 +33,7 @@
 
 <div class="progressive {fit}">
   {#if failed}
-    <div class="failed">Bild kann nicht angezeigt werden.</div>
+    <div class="failed">{t("image.cannotDisplay")}</div>
   {:else}
     {#key low}
       <img class="low" src={low} {alt} draggable="false" onerror={() => (lowFailed = true)} />

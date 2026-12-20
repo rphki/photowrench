@@ -3,6 +3,7 @@
   import { THUMB, imageUrl } from "./api";
   import { app, storedNumber } from "./state.svelte";
   import Preview from "./Preview.svelte";
+  import { t, tn } from "./i18n";
 
   const THUMB_KEY = "photowrench.thumbSize";
   const PREVIEW_KEY = "photowrench.previewWidth";
@@ -93,15 +94,15 @@
 
 <div class={["browser", { dragging }]}>
   <header class="toolbar">
-    <button onclick={() => app.chooseFolder()}>Ordner öffnen…</button>
+    <button onclick={() => app.chooseFolder()}>{t("browser.openFolder")}</button>
     {#if app.folder}
       <span class="folder" title={app.folder}>{folderName(app.folder)}</span>
-      <span class="count">{app.images.length} Bilder</span>
+      <span class="count">{tn("browser.imageCount", app.images.length)}</span>
     {/if}
     <span class="spacer"></span>
-    <label class="slider" title="Thumbnail-Größe">
+    <label class="slider" title={t("browser.thumbSize")}>
       <span aria-hidden="true">▫︎</span>
-      <input type="range" min="80" max="400" step="10" bind:value={thumbSize} aria-label="Thumbnail-Größe" />
+      <input type="range" min="80" max="400" step="10" bind:value={thumbSize} aria-label={t("browser.thumbSize")} />
       <span aria-hidden="true" class="big">◻︎</span>
     </label>
   </header>
@@ -112,15 +113,15 @@
         <p class="empty error">{app.error}</p>
       {:else if !app.folder}
         <div class="empty">
-          <p>Öffne einen Ordner mit Fotos, um zu beginnen.</p>
-          <button onclick={() => app.chooseFolder()}>Ordner öffnen…</button>
+          <p>{t("browser.start")}</p>
+          <button onclick={() => app.chooseFolder()}>{t("browser.openFolder")}</button>
         </div>
       {:else if app.loading}
-        <p class="empty">Lade…</p>
+        <p class="empty">{t("browser.loading")}</p>
       {:else if app.images.length === 0}
-        <p class="empty">In diesem Ordner sind keine Bilder.</p>
+        <p class="empty">{t("browser.noImages")}</p>
       {:else}
-        <div class="grid" bind:this={grid} style:--thumb="{thumbSize}px" role="listbox" aria-label="Bilder">
+        <div class="grid" bind:this={grid} style:--thumb="{thumbSize}px" role="listbox" aria-label={t("browser.images")}>
           {#each app.images as image, i (image.path)}
             <div
               class={["cell", { selected: i === app.selected }]}
@@ -144,13 +145,13 @@
     </div>
 
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="splitter" onpointerdown={startDrag} title="Breite der Vorschau ändern"></div>
+    <div class="splitter" onpointerdown={startDrag} title={t("browser.resizePreview")}></div>
 
     <aside class="preview" style:width="{previewWidth}px">
       {#if app.current}
         <Preview entry={app.current} />
       {:else}
-        <p class="empty">Keine Auswahl</p>
+        <p class="empty">{t("browser.noSelection")}</p>
       {/if}
     </aside>
   </div>

@@ -3,6 +3,7 @@
   import { app } from "./state.svelte";
   import ProgressiveImage from "./ProgressiveImage.svelte";
   import EdgeStretchCanvas from "./EdgeStretchCanvas.svelte";
+  import { t } from "./i18n";
   import {
     DEFAULT_FOCAL_LENGTH,
     SLIDER_DEFAULTS,
@@ -86,7 +87,7 @@
         if (cpuPreview) URL.revokeObjectURL(cpuPreview);
         cpuPreview = URL.createObjectURL(blob);
       } catch (e) {
-        console.error("Vorschau:", e);
+        console.error("Preview:", e);
       } finally {
         if (!cancelled) cpuBusy = false;
       }
@@ -98,13 +99,9 @@
   });
 
   const modes: { value: EdgeStretchMode; label: string; title: string }[] = [
-    { value: "off", label: "Aus", title: "Keine Korrektur" },
-    {
-      value: "horizontal-vertical",
-      label: "Horizontal/Vertikal",
-      title: "Für Personen und runde Objekte am linken und rechten Rand, z. B. Gruppenfotos",
-    },
-    { value: "diagonal", label: "Diagonal", title: "Für Motive, die zu den Ecken hin gestreckt sind" },
+    { value: "off", label: t("edgeStretch.mode.off"), title: t("edgeStretch.mode.offTitle") },
+    { value: "horizontal-vertical", label: t("edgeStretch.mode.hv"), title: t("edgeStretch.mode.hvTitle") },
+    { value: "diagonal", label: t("edgeStretch.mode.diagonal"), title: t("edgeStretch.mode.diagonalTitle") },
   ];
 
   function setMode(mode: EdgeStretchMode) {
@@ -144,6 +141,8 @@
     }
   }
 
+  const saveShortcut = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘S" : "Ctrl+S";
+
   const active = $derived(app.edgeStretch.mode !== "off" && !app.showOriginal);
 </script>
 
@@ -151,31 +150,31 @@
 
 <div class="editor">
   <header class="toolbar">
-    <button onclick={() => app.closeEditor()} title="Zurück zur Übersicht (Esc)">‹ Übersicht</button>
+    <button onclick={() => app.closeEditor()} title={t("editor.backTitle")}>{t("editor.back")}</button>
     <span class="spacer"></span>
-    <button onclick={() => app.step(-1)} disabled={app.selected === 0} title="Vorheriges Bild (←)">◀</button>
+    <button onclick={() => app.step(-1)} disabled={app.selected === 0} title={t("editor.previous")}>◀</button>
     <span class="title">
       {app.current?.name}
-      {#if app.dirty}<span class="dirty" title="Ungesicherte Änderungen">●</span>{/if}
+      {#if app.dirty}<span class="dirty" title={t("editor.unsaved")}>●</span>{/if}
       <span class="pos">{app.selected + 1} / {app.images.length}</span>
     </span>
-    <button onclick={() => app.step(1)} disabled={app.selected >= app.images.length - 1} title="Nächstes Bild (→)">▶</button>
+    <button onclick={() => app.step(1)} disabled={app.selected >= app.images.length - 1} title={t("editor.next")}>▶</button>
     <span class="spacer"></span>
     <button
       class={["compare", { on: app.showOriginal }]}
       onclick={() => (app.showOriginal = !app.showOriginal)}
       disabled={app.edgeStretch.mode === "off"}
-      title="Zwischen Korrektur und Original wechseln (C)"
+      title={t("editor.compareTitle")}
     >
-      {app.showOriginal ? "Original" : "Korrigiert"}
+      {app.showOriginal ? t("editor.original") : t("editor.corrected")}
     </button>
     <button
       class="save"
       onclick={() => app.save()}
       disabled={app.edgeStretch.mode === "off" || app.saving}
-      title="Korrigiertes Bild in voller Auflösung speichern (⌘S)"
+      title={t("editor.saveTitle", { shortcut: saveShortcut })}
     >
-      {app.saving ? "Speichere …" : "Speichern …"}
+      {app.saving ? t("editor.saving") : t("editor.save")}
     </button>
   </header>
 
@@ -204,10 +203,10 @@
             fit="contain"
           />
         {/if}
-        {#if app.showOriginal}<span class="badge">Original</span>{/if}
-        {#if !gpu && cpuBusy}<span class="badge busy">Rechne …</span>{/if}
+        {#if app.showOriginal}<span class="badge">{t("editor.original")}</span>{/if}
+        {#if !gpu && cpuBusy}<span class="badge busy">{t("editor.computing")}</span>{/if}
         {#if app.saving}
-          <span class="badge busy">Speichere in voller Auflösung …</span>
+          <span class="badge busy">{t("editor.savingFull")}</span>
         {:else if app.notice}
           <span class="badge busy">{app.notice}</span>
         {/if}
@@ -215,8 +214,8 @@
     </div>
 
     <aside class="panel">
-      <h2>Edge Stretch Correction</h2>
-      <div class="modes" role="radiogroup" aria-label="Korrekturart">
+      <h2>{t("edgeStretch.title")}</h2>
+      <div class="modes" role="radiogroup" aria-label={t("edgeStretch.modeGroup")}>
         {#each modes as m (m.value)}
           <button
             role="radio"
@@ -230,37 +229,37 @@
 
       {#if app.edgeStretch.mode === "horizontal-vertical"}
         <label class="slider">
-          <span>Horizontal <output>{app.edgeStretch.horizontal}</output></span>
+          <span>{t("edgeStretch.horizontal")} <output>{app.edgeStretch.horizontal}</output></span>
           <input
             type="range"
             min="0"
             max="200"
             bind:value={app.edgeStretch.horizontal}
             ondblclick={() => resetSlider("horizontal")}
-            title="100 erhält die Proportionen. Weniger streckt zum Rand hin, mehr staucht zur Mitte. Doppelklick: zurücksetzen"
+            title={t("edgeStretch.horizontalTitle")}
           />
         </label>
         <label class="slider">
-          <span>Vertikal <output>{app.edgeStretch.vertical}</output></span>
+          <span>{t("edgeStretch.vertical")} <output>{app.edgeStretch.vertical}</output></span>
           <input
             type="range"
             min="0"
             max="100"
             bind:value={app.edgeStretch.vertical}
             ondblclick={() => resetSlider("vertical")}
-            title="Staucht den Inhalt am Rand vertikal. Doppelklick: zurücksetzen"
+            title={t("edgeStretch.verticalTitle")}
           />
         </label>
       {:else if app.edgeStretch.mode === "diagonal"}
         <label class="slider">
-          <span>Intensität <output>{app.edgeStretch.diagonal}</output></span>
+          <span>{t("edgeStretch.intensity")} <output>{app.edgeStretch.diagonal}</output></span>
           <input
             type="range"
             min="0"
             max="200"
             bind:value={app.edgeStretch.diagonal}
             ondblclick={() => resetSlider("diagonal")}
-            title="Stärke der Korrektur zu den Ecken hin. Doppelklick: zurücksetzen"
+            title={t("edgeStretch.intensityTitle")}
           />
         </label>
       {/if}
@@ -268,28 +267,25 @@
       {#if app.edgeStretch.mode !== "off"}
         <label class="check">
           <input type="checkbox" bind:checked={app.edgeStretch.autoCrop} />
-          Automatisch zuschneiden
+          {t("edgeStretch.autoCrop")}
         </label>
       {/if}
 
       <label class="focal">
-        <span>Brennweite (KB-äquivalent)</span>
+        <span>{t("edgeStretch.focalLength")}</span>
         <span class="row">
           <input type="number" min="8" max="300" step="1" bind:value={app.edgeStretch.focalLength35mm} /> mm
         </span>
         {#if focalFromExif === false}
-          <small class="warn">Keine Angabe in den EXIF-Daten, Wert geschätzt. Bitte prüfen.</small>
+          <small class="warn">{t("edgeStretch.focalMissing")}</small>
         {:else if focalFromExif}
-          <small>aus den EXIF-Daten</small>
+          <small>{t("edgeStretch.focalFromExif")}</small>
         {/if}
       </label>
 
-      <p class="hint">
-        Korrigiert Weitwinkel-Verzerrungen: Gesichter und runde Objekte am Bildrand wirken nicht mehr
-        in die Breite gezogen. Doppelklick auf einen Regler setzt ihn zurück.
-      </p>
+      <p class="hint">{t("edgeStretch.hint")}</p>
       {#if !gpu}
-        <p class="hint">WebGL2 ist nicht verfügbar, die Vorschau wird auf der CPU gerechnet.</p>
+        <p class="hint">{t("editor.noWebgl")}</p>
       {/if}
     </aside>
   </div>

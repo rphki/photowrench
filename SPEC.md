@@ -10,7 +10,8 @@ Windows and Linux. The first and currently only correction is **Edge Stretch Cor
 purpose to the volume deformation tool of DxO ViewPoint: it removes the stretching that wide-angle lenses cause at the edges of the image
 (faces become egg-shaped, round objects become ellipses).
 
-The UI strings are currently German; new strings are written in English.
+The UI, native dialogs, error messages and the macOS menu bar are in English, German, Spanish, Italian
+or French, chosen from the system's preferred languages; any other system language gives English.
 
 ## Supported formats
 

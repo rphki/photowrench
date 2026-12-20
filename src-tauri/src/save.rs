@@ -80,7 +80,7 @@ fn write_atomic(
     dest: &Path,
     write: impl FnOnce(&Path) -> Result<(), BoxError>,
 ) -> Result<(), BoxError> {
-    let dir = dest.parent().ok_or("Zielordner fehlt")?;
+    let dir = dest.parent().ok_or(crate::i18n::tr(crate::i18n::Msg::TargetFolderMissing))?;
     let ext = dest.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
     let tmp = dir.join(format!(".photowrench-{}.tmp.{ext}", std::process::id()));
     let result = write(&tmp).and_then(|_| std::fs::rename(&tmp, dest).map_err(Into::into));
@@ -158,7 +158,7 @@ fn encode_heif(
             .stderr(std::process::Stdio::null())
             .status()?;
         if !status.success() || !tmp.exists() {
-            return Err("sips konnte das Bild nicht als HEIC speichern".into());
+            return Err(crate::i18n::tr(crate::i18n::Msg::HeicSaveFailed).into());
         }
         Ok(())
     })();
@@ -173,7 +173,7 @@ fn encode_heif(
     _exif: Option<Vec<u8>>,
     _icc: Option<Vec<u8>>,
 ) -> Result<(), BoxError> {
-    Err("HEIC kann auf dieser Plattform noch nicht gespeichert werden".into())
+    Err(crate::i18n::tr(crate::i18n::Msg::HeicSaveUnsupported).into())
 }
 
 // ---------------------------------------------------------------------------------------------

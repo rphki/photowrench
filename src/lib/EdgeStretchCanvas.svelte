@@ -42,7 +42,7 @@
     gl!.shaderSource(shader, source);
     gl!.compileShader(shader);
     if (!gl!.getShaderParameter(shader, gl!.COMPILE_STATUS)) {
-      throw new Error(gl!.getShaderInfoLog(shader) ?? "Shader-Fehler");
+      throw new Error(gl!.getShaderInfoLog(shader) ?? "Shader error");
     }
     return shader;
   }
@@ -116,7 +116,7 @@
       try {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       } catch (e) {
-        console.error("Textur:", e);
+        console.error("Texture:", e);
         unsupported();
         return;
       }
