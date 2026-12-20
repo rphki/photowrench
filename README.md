@@ -2,24 +2,11 @@
 
 Correct photos taken with your phone. A desktop app built with Tauri 2 (Rust backend, SvelteKit frontend).
 
-## Status
+Documentation:
 
-Step 1 (scaffold): open a folder, thumbnail grid with a size slider, preview column with adjustable width,
-open an image by double-clicking, page through images with a warning about unsaved changes.
-
-Step 2 (Volume Deformation, modeled on DxO ViewPoint): corrects wide-angle distortion at the edges of the image,
-with the modes *Horizontal/Vertical* (Horizontal slider 0–200, default 100, and Vertical 0–100, default 0) and
-*Diagonal* (intensity 0–200, default 150), focal length from the EXIF data (35 mm equivalent), automatic crop,
-and a before/after comparison. The preview is rendered on the GPU (WebGL2 shader in `src/lib/volumeShader.ts`),
-the full resolution is computed in Rust (`src-tauri/src/volume.rs`). Both use the same formulas; if you change
-one side, you must change the other as well.
-
-Step 3 (saving): the correction is computed at full resolution in Rust (`src-tauri/src/save.rs`) and, after
-asking, saved as a copy `<name>_corr.<ext>` next to the original or written over the original. The format stays
-the same (JPEG at quality 95, PNG including 16-bit, HEIC on macOS via `sips`). EXIF data and the color profile
-(e.g. Display P3 from an iPhone) are preserved; the orientation is set to "normal" because the pixels are already
-rotated, the pixel dimensions are updated, and the embedded EXIF thumbnail is dropped. The file is first written
-to a temporary file, which is then renamed.
+- [SPEC.md](SPEC.md): what the app does (features, shortcuts, save behaviour, limitations)
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the code is structured
+- [AGENTS.md](AGENTS.md): entry point for coding agents
 
 ## Download and installation
 
@@ -78,8 +65,6 @@ npm run check          # type-check the frontend
 cd src-tauri && cargo test
 ```
 
-HEIC/HEIF is currently supported only on macOS (via the system tool `sips`).
-
 ### Publishing a new version
 
 1. Bump the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
@@ -93,9 +78,5 @@ from the version in `tauri.conf.json`.
 
 ## Usage
 
-- **⌘O**: open a folder (the last opened folder is restored on startup)
-- Arrow keys: move the selection in the grid, **Enter** or double-click opens the image
-- In the editor: **← / →** page through images, **Esc** back to the overview, **C** toggle between correction and original
-- **⌘S**: save the corrected image (copy with `_corr` or overwrite the original). After overwriting, the editor
-  shows the new file without an active correction. When paging with unsaved changes, you can save directly.
-- Double-click a slider to reset it to its default value
+Open a folder with **⌘O**, double-click an image to edit it, save with **⌘S**.
+All shortcuts and features are described in [SPEC.md](SPEC.md).

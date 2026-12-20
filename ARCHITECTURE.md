@@ -1,0 +1,92 @@
+# PhotoWrench – Architecture
+
+High-level map of the code, so you can find the right file without scanning the repo.
+For what the app does, see [SPEC.md](SPEC.md).
+
+## Stack
+
+- **Tauri 2** desktop shell. Backend in **Rust** (`src-tauri/`), frontend in **SvelteKit + Svelte 5
+  (runes) + TypeScript** (`src/`), built as a static SPA (`adapter-static`, no SSR).
+- Rust crates: `image` (decode/encode), `kamadak-exif` (EXIF), `rayon` (parallel warp),
+  `tokio` (semaphore), `tauri-plugin-dialog` (folder picker and native dialogs).
+- HEIC/HEIF goes through the macOS system tool `sips` (decode to JPEG, encode back); other
+  platforms have no HEIC support.
+- Code comments and UI strings are German; repo docs are English.
+
+## Big picture
+
+```
+Frontend (webview, src/)                         Backend (Rust, src-tauri/src/)
+  routes/+page.svelte   root view switch           lib.rs       Tauri commands, app setup
+  lib/Browser.svelte    grid + Preview.svelte      library.rs   folder scan, EXIF info
+  lib/Editor.svelte     editor + VolumeCanvas      volume.rs    correction math (source of truth)
+  lib/state.svelte.ts   AppState store             imaging.rs   decode, cache, pwimg:// protocol
+  lib/api.ts, volume.ts invoke wrappers            save.rs      full-res render, encode, metadata
+  lib/volumeShader.ts   WebGL2 GPU preview
+
+  Frontend ── invoke(command) ──────────────────►  lib.rs
+  Frontend ◄── <img src="pwimg://…"> JPEG bytes ── imaging.rs
+```
+
+Two channels between frontend and backend:
+
+1. **Tauri commands** (`invoke`), all defined in `src-tauri/src/lib.rs`:
+   `open_folder`, `image_info`, `volume_mapping`, `render_corrected`, `save_target`, `save_corrected`.
+   Frontend wrappers live in `src/lib/api.ts` and `src/lib/volume.ts`.
+2. **Custom URI protocol `pwimg://`** for all image pixels shown in the UI
+   (`pwimg://localhost/<url-encoded path>?s=<size>`, size 512 = thumbnail, 2048 = preview,
+   0 = full). Handled in `imaging.rs`, which decodes, applies EXIF orientation, resizes, encodes
+   JPEG and caches the result in the app cache dir (`images/`, key = path + size + mtime + length).
+   A semaphore limits parallel decodes.
+
+**Security boundary:** the backend remembers the opened folder (`OpenFolder` state). Every command
+and every `pwimg://` request checks `imaging::is_allowed`: the canonical path must be an image file
+directly inside that folder.
+
+## Backend modules (`src-tauri/src/`)
+
+| File | Responsibility |
+| --- | --- |
+| `main.rs` | Entry point, calls `photowrench_lib::run()`. |
+| `lib.rs` | Registers plugin, state, `pwimg` protocol and all `#[tauri::command]`s. Heavy work runs in `spawn_blocking`. |
+| `library.rs` | Supported extensions, `scan_folder` (non-recursive, natural sort), `read_info` (EXIF for the preview panel and focal length). |
+| `imaging.rs` | `load_oriented` (decode + EXIF rotation, HEIC via `sips`), `load_for_save` (pixels + EXIF + ICC), JPEG encode, thumbnail/preview cache, `pwimg://` handler, `is_allowed`. |
+| `volume.rs` | `VolumeSettings`, `Mapping` (per-image constants, `source_of` inverse mapping), `apply` (CPU warp with rayon). Contains the math docs. |
+| `save.rs` | `target` (copy name `_corr`), `save` (full-res apply, encode in source format, atomic temp-file + rename), EXIF fix-up (orientation, pixel size, drop thumbnail), HEIC via `sips`. |
+
+Unit tests sit in `#[cfg(test)]` blocks inside each module (`cd src-tauri && cargo test`).
+
+## Frontend (`src/`)
+
+| File | Responsibility |
+| --- | --- |
+| `routes/+page.svelte` | Root: switches between Browser and Editor (Browser stays mounted to keep scroll and thumbnails), global ⌘O, close-window guard, global CSS variables. |
+| `lib/state.svelte.ts` | `AppState` singleton `app`: folder, images, selection, view (`browse`/`edit`), volume settings, dirty tracking, save flow and dialogs, paging. Persists last folder in `localStorage`. |
+| `lib/api.ts` | Types (`ImageEntry`, `ImageInfo`, `SaveTarget` …), size constants, `imageUrl()` for `pwimg://`. |
+| `lib/volume.ts` | `VolumeSettings` type (mirrors Rust), defaults, `volumeMapping`, `renderCorrected`, `saveCorrected`, `volumeKey` for dirty checks. |
+| `lib/Browser.svelte` | Thumbnail grid, size slider, resizable preview column, keyboard navigation. |
+| `lib/Preview.svelte` | Preview image and file/EXIF info of the selected image. |
+| `lib/ProgressiveImage.svelte` | Shows the small cached image first, fades in the large one. |
+| `lib/Editor.svelte` | Editor view: correction panel, focal length from EXIF, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |
+| `lib/VolumeCanvas.svelte` | WebGL2 canvas that renders the correction live from a 2048 px texture. |
+| `lib/volumeShader.ts` | GLSL shaders for the GPU preview. |
+
+## Correction pipeline
+
+- **Preview (GPU):** Editor asks Rust for `volume_mapping` (constants derived from settings and
+  image size), `VolumeCanvas` feeds them to the fragment shader, which does the inverse mapping
+  per pixel. Without WebGL2 the Editor falls back to `render_corrected` (CPU in Rust, JPEG back).
+- **Save (CPU):** `save_corrected` → `save.rs` loads the original at full resolution, runs
+  `volume::apply`, encodes in the source format, writes atomically, then re-scans the folder.
+
+**Invariant:** `src-tauri/src/volume.rs` is the source of truth for the math.
+`src/lib/volumeShader.ts` must implement the same formulas, and `VolumeSettings` must match in
+`volume.rs` and `volume.ts`. Change them together.
+
+## Build and release
+
+- `npm run tauri dev` for development, `npm run check` for the frontend type check.
+- Config: `src-tauri/tauri.conf.json`, permissions in `src-tauri/capabilities/default.json`.
+- `.github/workflows/release.yml` (tauri-action) builds unsigned macOS universal, Windows and
+  Linux bundles on a `v*` tag and creates a draft GitHub Release.
+- The version lives in three places: `tauri.conf.json`, `Cargo.toml`, `package.json`.
