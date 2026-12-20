@@ -18,7 +18,7 @@ use crate::library::{is_image, OpenFolder};
 /// Kantenlänge der Thumbnails im Cache. Reicht für den größten Slider-Wert auf Retina.
 pub const THUMB_SIZE: u32 = 512;
 
-type BoxError = Box<dyn std::error::Error + Send + Sync>;
+pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
 /// Begrenzt, wie viele Bilder gleichzeitig dekodiert werden (Speicher und CPU).
 fn decode_permits() -> &'static Semaphore {
@@ -38,6 +38,36 @@ pub fn load_oriented(path: &Path) -> Result<DynamicImage, BoxError> {
     decode_oriented(ImageReader::open(path)?.with_guessed_format()?)
 }
 
+/// Dekodiertes, gedrehtes Bild mit den Metadaten, die beim Speichern erhalten bleiben.
+pub struct Loaded {
+    pub image: DynamicImage,
+    /// Roher EXIF-Block (TIFF-Struktur, ohne "Exif\0\0").
+    pub exif: Option<Vec<u8>>,
+    pub icc: Option<Vec<u8>>,
+}
+
+/// Wie [`load_oriented`], liefert aber zusätzlich EXIF-Daten und Farbprofil.
+/// Bei HEIC stammen beide aus dem von `sips` erzeugten JPEG, das sie übernimmt.
+pub fn load_for_save(path: &Path) -> Result<Loaded, BoxError> {
+    if is_heif(path) {
+        let jpeg = heif_to_jpeg(path)?;
+        return decode_with_metadata(ImageReader::new(Cursor::new(jpeg)).with_guessed_format()?);
+    }
+    decode_with_metadata(ImageReader::open(path)?.with_guessed_format()?)
+}
+
+fn decode_with_metadata<R: std::io::BufRead + std::io::Seek>(
+    reader: ImageReader<R>,
+) -> Result<Loaded, BoxError> {
+    let mut decoder = reader.into_decoder()?;
+    let exif = decoder.exif_metadata().ok().flatten();
+    let icc = decoder.icc_profile().ok().flatten();
+    let orientation = decoder.orientation()?;
+    let mut image = DynamicImage::from_decoder(decoder)?;
+    image.apply_orientation(orientation);
+    Ok(Loaded { image, exif, icc })
+}
+
 fn decode_oriented<R: std::io::BufRead + std::io::Seek>(
     reader: ImageReader<R>,
 ) -> Result<DynamicImage, BoxError> {
@@ -48,7 +78,7 @@ fn decode_oriented<R: std::io::BufRead + std::io::Seek>(
     Ok(img)
 }
 
-fn is_heif(path: &Path) -> bool {
+pub fn is_heif(path: &Path) -> bool {
     matches!(
         path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref(),
         Some("heic" | "heif")

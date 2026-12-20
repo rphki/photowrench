@@ -118,6 +118,11 @@
 
   function onKeydown(e: KeyboardEvent) {
     if (app.view !== "edit") return;
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      app.save();
+      return;
+    }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const target = e.target as HTMLElement;
     if (e.key.toLowerCase() === "c" && app.volume.mode !== "off" && !(target?.tagName === "INPUT" && (target as HTMLInputElement).type === "number")) {
@@ -164,13 +169,22 @@
     >
       {app.showOriginal ? "Original" : "Korrigiert"}
     </button>
+    <button
+      class="save"
+      onclick={() => app.save()}
+      disabled={app.volume.mode === "off" || app.saving}
+      title="Korrigiertes Bild in voller Auflösung speichern (⌘S)"
+    >
+      {app.saving ? "Speichere …" : "Speichern …"}
+    </button>
   </header>
 
   <div class="body">
     <div class="stage">
       {#if app.current}
         {#if gpu}
-          {#key app.current.path}
+          <!-- Nach dem Überschreiben ändert sich `modified`: Bild neu laden. -->
+          {#key `${app.current.path}|${app.current.modified}`}
             <VolumeCanvas
               src={imageUrl(app.current, PREVIEW)}
               low={imageUrl(app.current, THUMB)}
@@ -192,6 +206,11 @@
         {/if}
         {#if app.showOriginal}<span class="badge">Original</span>{/if}
         {#if !gpu && cpuBusy}<span class="badge busy">Rechne …</span>{/if}
+        {#if app.saving}
+          <span class="badge busy">Speichere in voller Auflösung …</span>
+        {:else if app.notice}
+          <span class="badge busy">{app.notice}</span>
+        {/if}
       {/if}
     </div>
 
@@ -336,6 +355,9 @@
   .hint {
     color: var(--muted);
     font-size: 12px;
+  }
+  .save:not(:disabled) {
+    border-color: var(--accent);
   }
   .compare.on {
     color: var(--accent);

@@ -1,5 +1,6 @@
 mod imaging;
 mod library;
+mod save;
 mod volume;
 
 use std::path::PathBuf;
@@ -78,6 +79,49 @@ async fn render_corrected(
     Ok(tauri::ipc::Response::new(jpeg))
 }
 
+/// Ziel der Kopie für den Speichern-Dialog.
+#[tauri::command]
+fn save_target(path: String, app: tauri::AppHandle) -> Result<save::SaveTarget, String> {
+    let path = PathBuf::from(path);
+    if !imaging::is_allowed(&app, &path) {
+        return Err("Bild liegt nicht im geöffneten Ordner.".into());
+    }
+    Ok(save::target(&path))
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SaveResult {
+    /// Pfad der geschriebenen Datei.
+    path: String,
+    /// Neu eingelesener Ordner, damit Kopie und geänderte Vorschaubilder erscheinen.
+    images: Vec<ImageEntry>,
+}
+
+/// Rechnet die Korrektur in voller Auflösung und speichert sie als Kopie oder über das Original.
+#[tauri::command]
+async fn save_corrected(
+    path: String,
+    settings: VolumeSettings,
+    mode: save::SaveMode,
+    app: tauri::AppHandle,
+    folder: State<'_, OpenFolder>,
+) -> Result<SaveResult, String> {
+    let path = PathBuf::from(path);
+    if !imaging::is_allowed(&app, &path) {
+        return Err("Bild liegt nicht im geöffneten Ordner.".into());
+    }
+    let dir = folder.0.lock().map_err(|e| e.to_string())?.clone().ok_or("Kein Ordner geöffnet.")?;
+    tauri::async_runtime::spawn_blocking(move || -> Result<SaveResult, String> {
+        let dest = save::save(&path, &settings, mode)
+            .map_err(|e| format!("Speichern fehlgeschlagen: {e}"))?;
+        let images = library::scan_folder(&dir).map_err(|e| e.to_string())?;
+        Ok(SaveResult { path: dest.to_string_lossy().to_string(), images })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -90,7 +134,9 @@ pub fn run() {
             open_folder,
             image_info,
             volume_mapping,
-            render_corrected
+            render_corrected,
+            save_target,
+            save_corrected
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
