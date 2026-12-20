@@ -1,9 +1,14 @@
-# PW-0004: Selfie face undistortion
+# PW-0004: Center Bloat Correction
 
 - **Status:** Proposed
 - **Type:** Feature
 
 ## Summary
+
+**Name:** Center Bloat Correction. It is the counterpart of Edge Stretch Correction: Edge
+Stretch Correction fixes subjects stretched at the image edges, Center Bloat Correction fixes
+faces bloated in the center by a close wide-angle camera. Both names are our own and describe
+the effect, not another product's feature.
 
 A new correction for selfies taken with the wide-angle front camera at arm's length. Because the
 camera is so close, the parts of the face nearest to it (nose, center of the face) are magnified
@@ -15,7 +20,7 @@ unchanged.
 
 Front cameras have a short focal length and are held 30–50 cm from the face. At that distance the
 nose is about 10 % closer to the lens than the cheeks and the outline, which makes it visibly
-larger. Volume Deformation does not help here: it fixes stretching at the image edges, not the
+larger. Edge Stretch Correction does not help here: it fixes stretching at the image edges, not the
 bulge in the middle of a face that is close to the camera.
 
 ## Scope
@@ -25,7 +30,7 @@ In:
 - Automatic face detection with an editable face ellipse.
 - A correction strength derived from the estimated camera distance, adjustable by slider.
 - Several faces in one image (group selfie), each with its own ellipse.
-- Combination with Volume Deformation and Perspective (PW-0002) in one resampling pass.
+- Combination with Edge Stretch Correction and Perspective (PW-0002) in one resampling pass.
 - Live GPU preview and full-resolution save.
 
 Out (non-goals):
@@ -36,7 +41,7 @@ Out (non-goals):
 
 ## Behaviour
 
-New section **Face (selfie)** in the correction panel. Default: off.
+New section **Center Bloat Correction** in the correction panel. Default: off.
 
 - When switched on, the app detects faces and shows an ellipse over each one. The user can move,
   resize and rotate an ellipse, remove it, or add one by dragging if detection missed a face.
@@ -67,7 +72,7 @@ New section **Face (selfie)** in the correction panel. Default: off.
   zero, so hair, neck and background are not torn.
 - Distance estimate: `d ≈ f_px · W / w_px`, with `w_px` the detected face width in pixels,
   `W` an average face width (about 14 cm) and `f_px` from the 35 mm equivalent focal length
-  (EXIF, as for Volume Deformation; front cameras are around 22–26 mm).
+  (EXIF, as for Edge Stretch Correction; front cameras are around 22–26 mm).
 
 **Face detection**
 
@@ -83,7 +88,7 @@ New section **Face (selfie)** in the correction panel. Default: off.
 **Pipeline**
 
 - The face warp is a displacement in output space applied first in the inverse chain:
-  `output → face⁻¹ → volume::source_of → H⁻¹ (PW-0002) → original`, one resampling.
+  `output → face⁻¹ → edge_stretch::source_of → H⁻¹ (PW-0002) → original`, one resampling.
 - Face ellipses are stored in original image coordinates (where detection runs). Because the face
   step works on the image after the other corrections, the ellipses are transformed through the
   forward mapping of those corrections whenever their settings change.
@@ -107,10 +112,10 @@ New section **Face (selfie)** in the correction panel. Default: off.
 - Is a half ellipsoid good enough, or is a profile with a stronger nose peak noticeably better?
 - Should faces near the image edge also get the face-aware projection from Shih et al.,
   "Distortion-Free Wide-Angle Portraits on Camera Phones" (SIGGRAPH 2019), or is that left to
-  Volume Deformation?
+  Edge Stretch Correction?
 
 ## Doc updates after implementation
 
-- SPEC.md: Purpose lists the correction; new section "Face (selfie)" with the settings table.
+- SPEC.md: Purpose lists the correction; new section "Center Bloat Correction" with the settings table.
 - ARCHITECTURE.md: `face.rs` and the detector crate in the stack and module table, face step in
   "Correction pipeline", new command.

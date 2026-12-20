@@ -1,13 +1,13 @@
 mod imaging;
 mod library;
 mod save;
-mod volume;
+mod edge_stretch;
 
 use std::path::PathBuf;
 
 use library::{ImageEntry, ImageInfo, OpenFolder};
 use tauri::State;
-use volume::{Mapping, VolumeSettings};
+use edge_stretch::{Mapping, EdgeStretchSettings};
 
 /// Opens a folder: remembers it as the allowed source and lists its images.
 #[tauri::command]
@@ -44,9 +44,9 @@ async fn image_info(path: String, app: tauri::AppHandle) -> Result<ImageInfo, St
         .map_err(|e| e.to_string())
 }
 
-/// Volume Deformation constants for the GPU preview shader.
+/// Edge Stretch Correction constants for the GPU preview shader.
 #[tauri::command]
-fn volume_mapping(settings: VolumeSettings, width: u32, height: u32) -> Mapping {
+fn edge_stretch_mapping(settings: EdgeStretchSettings, width: u32, height: u32) -> Mapping {
     Mapping::new(&settings, width, height)
 }
 
@@ -56,7 +56,7 @@ fn volume_mapping(settings: VolumeSettings, width: u32, height: u32) -> Mapping 
 #[tauri::command]
 async fn render_corrected(
     path: String,
-    settings: VolumeSettings,
+    settings: EdgeStretchSettings,
     size: u32,
     app: tauri::AppHandle,
 ) -> Result<tauri::ipc::Response, String> {
@@ -71,7 +71,7 @@ async fn render_corrected(
         } else {
             img
         };
-        let corrected = volume::apply(&img, &settings);
+        let corrected = edge_stretch::apply(&img, &settings);
         imaging::encode_jpeg(&corrected, 92).map_err(|e| e.to_string())
     })
     .await
@@ -102,7 +102,7 @@ struct SaveResult {
 #[tauri::command]
 async fn save_corrected(
     path: String,
-    settings: VolumeSettings,
+    settings: EdgeStretchSettings,
     mode: save::SaveMode,
     app: tauri::AppHandle,
     folder: State<'_, OpenFolder>,
@@ -133,7 +133,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_folder,
             image_info,
-            volume_mapping,
+            edge_stretch_mapping,
             render_corrected,
             save_target,
             save_corrected
