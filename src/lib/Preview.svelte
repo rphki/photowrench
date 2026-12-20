@@ -1,6 +1,7 @@
 <script lang="ts">
   import { PREVIEW, THUMB, formatBytes, imageInfo, imageUrl, type ImageEntry, type ImageInfo } from "./api";
   import ProgressiveImage from "./ProgressiveImage.svelte";
+  import { formatDateTime, t } from "./i18n";
 
   let { entry }: { entry: ImageEntry } = $props();
 
@@ -19,24 +20,26 @@
   function formatDate(exif?: string): string | undefined {
     // EXIF: "2024-07-14 18:03:12" or "2024:07:14 18:03:12"
     const m = exif?.match(/^(\d{4})[-:](\d{2})[-:](\d{2})[ T](\d{2}):(\d{2})/);
-    return m ? `${m[3]}.${m[2]}.${m[1]} ${m[4]}:${m[5]}` : exif;
+    if (!m) return exif;
+    // Local time of the camera, without a time zone.
+    return formatDateTime(new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
   }
 
   const rows = $derived.by(() => {
     const r: [string, string | undefined][] = [
-      ["Datei", entry.name],
-      ["Größe", formatBytes(entry.size)],
-      ["Abmessungen", info?.width && info?.height ? `${info.width} × ${info.height}` : undefined],
-      ["Aufgenommen", formatDate(info?.dateTaken)],
-      ["Kamera", info?.camera],
-      ["Objektiv", info?.lens],
+      [t("info.file"), entry.name],
+      [t("info.size"), formatBytes(entry.size)],
+      [t("info.dimensions"), info?.width && info?.height ? `${info.width} × ${info.height}` : undefined],
+      [t("info.taken"), formatDate(info?.dateTaken)],
+      [t("info.camera"), info?.camera],
+      [t("info.lens"), info?.lens],
       [
-        "Brennweite",
+        t("info.focalLength"),
         info?.focalLength
-          ? info.focalLength + (info.focalLength35mm ? ` (${info.focalLength35mm} mm KB)` : "")
+          ? info.focalLength + (info.focalLength35mm ? ` (${t("info.equiv35", { mm: info.focalLength35mm })})` : "")
           : undefined,
       ],
-      ["Belichtung", [info?.aperture, info?.exposureTime, info?.iso ? `ISO ${info.iso}` : undefined].filter(Boolean).join(" · ") || undefined],
+      [t("info.exposure"), [info?.aperture, info?.exposureTime, info?.iso ? `ISO ${info.iso}` : undefined].filter(Boolean).join(" · ") || undefined],
     ];
     return r.filter((row): row is [string, string] => !!row[1]);
   });

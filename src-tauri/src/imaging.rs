@@ -104,14 +104,14 @@ fn heif_to_jpeg(path: &Path) -> Result<Vec<u8>, BoxError> {
     let data = std::fs::read(&out);
     let _ = std::fs::remove_file(&out);
     if !status.success() {
-        return Err("sips konnte das HEIC-Bild nicht umwandeln".into());
+        return Err(crate::i18n::tr(crate::i18n::Msg::HeicConvertFailed).into());
     }
     Ok(data?)
 }
 
 #[cfg(not(target_os = "macos"))]
 fn heif_to_jpeg(_path: &Path) -> Result<Vec<u8>, BoxError> {
-    Err("HEIC wird auf dieser Plattform noch nicht unterstützt".into())
+    Err(crate::i18n::tr(crate::i18n::Msg::HeicOpenUnsupported).into())
 }
 
 /// Cache key from path, file size, modification time and target size.

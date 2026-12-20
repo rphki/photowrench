@@ -1,5 +1,6 @@
 import { message, open } from "@tauri-apps/plugin-dialog";
 import { openFolder, saveTarget, type ImageEntry, type SaveMode } from "./api";
+import { t } from "./i18n";
 import { defaultEdgeStretch, sanitized, saveCorrected, edgeStretchKey, type EdgeStretchSettings } from "./edgeStretch";
 
 const LAST_FOLDER = "photowrench.lastFolder";
@@ -35,13 +36,15 @@ class AppState {
   async confirmDiscard(): Promise<boolean> {
     if (this.saving) return false;
     if (!this.dirty) return true;
-    const answer = await message("Das aktuelle Bild hat ungesicherte Änderungen.", {
-      title: "Ungesicherte Änderungen",
+    const saveLabel = t("unsaved.save");
+    const discardLabel = t("unsaved.discard");
+    const answer = await message(t("unsaved.message"), {
+      title: t("unsaved.title"),
       kind: "warning",
-      buttons: { yes: "Speichern …", no: "Verwerfen", cancel: "Abbrechen" },
+      buttons: { yes: saveLabel, no: discardLabel, cancel: t("dialog.cancel") },
     });
-    if (answer === "Speichern …" || answer === "Yes") return this.save();
-    if (answer === "Verwerfen" || answer === "No") {
+    if (answer === saveLabel || answer === "Yes") return this.save();
+    if (answer === discardLabel || answer === "No") {
       this.resetEdits();
       return true;
     }
@@ -60,16 +63,17 @@ class AppState {
     let mode: SaveMode;
     try {
       const target = await saveTarget(entry.path);
-      const copyLabel = "Kopie speichern";
-      const overwriteLabel = "Original überschreiben";
+      const copyLabel = t("save.copy");
+      const overwriteLabel = t("save.overwrite");
+      const copyLine = t("save.copyLine", { copyName: target.copyName });
       const answer = await message(
-        `Wie soll „${entry.name}“ gespeichert werden?\n\n` +
-          `Kopie: „${target.copyName}“${target.copyExists ? " (gibt es schon und wird ersetzt)" : ""}\n` +
-          "Überschreiben: Das Original wird ersetzt und lässt sich nicht wiederherstellen.",
+        `${t("save.question", { name: entry.name })}\n\n` +
+          `${target.copyExists ? `${copyLine} ${t("save.copyExists")}` : copyLine}\n` +
+          t("save.overwriteLine"),
         {
-          title: "Bild speichern",
+          title: t("save.title"),
           kind: "info",
-          buttons: { yes: copyLabel, no: overwriteLabel, cancel: "Abbrechen" },
+          buttons: { yes: copyLabel, no: overwriteLabel, cancel: t("dialog.cancel") },
         },
       );
       if (answer === copyLabel || answer === "Yes") mode = "copy";
@@ -92,10 +96,10 @@ class AppState {
       } else {
         this.savedKey = edgeStretchKey(settings);
       }
-      this.showNotice(`Gespeichert: ${result.path.split(/[\\/]/).pop()}`);
+      this.showNotice(t("save.done", { name: result.path.split(/[\\/]/).pop() ?? result.path }));
       return true;
     } catch (e) {
-      await message(String(e), { title: "Speichern fehlgeschlagen", kind: "error" });
+      await message(String(e), { title: t("save.failed"), kind: "error" });
       return false;
     } finally {
       this.saving = false;
