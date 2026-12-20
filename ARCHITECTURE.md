@@ -11,7 +11,7 @@ For what the app does, see [SPEC.md](SPEC.md).
   `tokio` (semaphore), `tauri-plugin-dialog` (folder picker and native dialogs).
 - HEIC/HEIF goes through the macOS system tool `sips` (decode to JPEG, encode back); other
   platforms have no HEIC support.
-- Code comments and existing UI strings are German; repo docs and new UI strings are English.
+- Existing UI strings are German; repo docs, code comments and new UI strings are English.
 
 ## Big picture
 
@@ -55,6 +55,10 @@ directly inside that folder.
 | `save.rs` | `target` (copy name `_corr`), `save` (full-res apply, encode in source format, atomic temp-file + rename), EXIF fix-up (orientation, pixel size, drop thumbnail), HEIC via `sips`. |
 
 Unit tests sit in `#[cfg(test)]` blocks inside each module (`cd src-tauri && cargo test`).
+
+**App icon:** `src-tauri/icons/icon.svg` is the source (grey adjustable wrench gripping an orange image
+file). After changing it, regenerate all sizes with `npx tauri icon src-tauri/icons/icon.svg -o src-tauri/icons`,
+delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32x32.png` to `static/favicon.png`.
 
 ## Frontend (`src/`)
 
