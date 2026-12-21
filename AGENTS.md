@@ -51,6 +51,10 @@ when the table says so, instead of scanning the code:
 
 ## Gotchas
 
+- macOS file systems ignore case: never give two files in one folder names that differ only by
+  case (e.g. `Dialog.svelte` and `dialog.svelte.ts`); an import without extension may resolve to the
+  wrong one on a Mac while Linux and CI are fine.
+
 - Code behind `#[cfg(target_os = ...)]` is only compiled on that platform, so local checks on Linux
   miss macOS/Windows warnings. CI runs clippy and tests on all three; mark items that are unused on
   some platforms with `#[cfg_attr(target_os = "...", allow(dead_code))]`.
