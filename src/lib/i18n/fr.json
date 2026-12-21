@@ -1,6 +1,9 @@
 {
   "browser.openFolder": "Ouvrir un dossier…",
   "browser.openImages": "Ouvrir des images…",
+  "browser.contents": "Dossiers et images",
+  "browser.folderCount.one": "{count} dossier",
+  "browser.folderCount.other": "{count} dossiers",
   "browser.imageCount.one": "{count} image",
   "browser.imageCount.other": "{count} images",
   "browser.thumbSize": "Taille des vignettes",

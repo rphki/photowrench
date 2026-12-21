@@ -3,11 +3,10 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { message, open } from "@tauri-apps/plugin-dialog";
 import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
-import type { ImageEntry, ImageInfo, MessageAnswer, MessageOptions, Opened, Platform, SaveMode, SaveResult, SaveTarget } from "./types";
+import type { ImageInfo, MessageAnswer, MessageOptions, Opened, Platform, SaveMode, SaveResult, SaveTarget } from "./types";
 
 async function openFolder(path: string): Promise<Opened> {
-  const images = await invoke<ImageEntry[]>("open_folder", { path });
-  return { folder: path, images };
+  return invoke<Opened>("open_folder", { path });
 }
 
 export const platform: Platform = {

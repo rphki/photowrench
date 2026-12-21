@@ -33,7 +33,10 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 ## Browser (overview)
 
 - **⌘O / Ctrl+O** opens a folder. The last opened folder is restored on startup.
-- Only the images directly in that folder are listed (not recursive, hidden files skipped),
+- Desktop shows `..` (except at a root), then immediate subfolders, then images. Each group
+  uses natural order. Enter or double-click opens a folder. **⌘↑** on macOS and **Backspace**
+  on Windows/Linux go up, restoring the child selection and previous scroll position.
+- Only images directly in the folder are listed (not recursive, hidden entries skipped),
   sorted by file name in natural order (`IMG_2` before `IMG_10`).
 - Thumbnail grid with a slider for the thumbnail size.
 - Preview column on the right with an adjustable width (drag the splitter). It shows a larger

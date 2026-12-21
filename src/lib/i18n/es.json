@@ -1,6 +1,9 @@
 {
   "browser.openFolder": "Abrir carpeta…",
   "browser.openImages": "Abrir imágenes…",
+  "browser.contents": "Carpetas e imágenes",
+  "browser.folderCount.one": "{count} carpeta",
+  "browser.folderCount.other": "{count} carpetas",
   "browser.imageCount.one": "{count} imagen",
   "browser.imageCount.other": "{count} imágenes",
   "browser.thumbSize": "Tamaño de las miniaturas",

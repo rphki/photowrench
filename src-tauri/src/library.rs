@@ -35,14 +35,38 @@ pub fn is_image(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Lists all images of a folder (not recursive), sorted by file name.
-pub fn scan_folder(dir: &Path) -> std::io::Result<Vec<ImageEntry>> {
-    let mut entries = Vec::new();
+#[derive(Serialize)]
+pub struct Directory {
+    path: String,
+    name: String,
+}
+
+#[derive(Serialize)]
+pub struct Listing {
+    folder: String,
+    directories: Vec<Directory>,
+    pub images: Vec<ImageEntry>,
+}
+
+/// List immediate children only. The caller passes a canonical directory path.
+pub fn scan_folder(dir: &Path) -> std::io::Result<Listing> {
+    let mut directories = Vec::new();
+    let mut images = Vec::new();
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with('.') || !is_image(&path) {
+        if name.starts_with('.') {
+            continue;
+        }
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            directories.push(Directory {
+                path: path.to_string_lossy().into_owned(),
+                name,
+            });
+            continue;
+        }
+        if !is_image(&path) {
             continue;
         }
         let meta = match entry.metadata() {
@@ -55,15 +79,29 @@ pub fn scan_folder(dir: &Path) -> std::io::Result<Vec<ImageEntry>> {
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
-        entries.push(ImageEntry {
+        images.push(ImageEntry {
             path: path.to_string_lossy().to_string(),
             name,
             size: meta.len(),
             modified,
         });
     }
-    entries.sort_by_key(|e| natural_key(&e.name));
-    Ok(entries)
+    images.sort_by_key(|e| natural_key(&e.name));
+    directories.sort_by_key(|e| natural_key(&e.name));
+    if let Some(parent) = dir.parent() {
+        directories.insert(
+            0,
+            Directory {
+                path: parent.to_string_lossy().into_owned(),
+                name: "..".into(),
+            },
+        );
+    }
+    Ok(Listing {
+        folder: dir.to_string_lossy().into_owned(),
+        directories,
+        images,
+    })
 }
 
 /// Sort key that compares numbers numerically (IMG_2.jpg before IMG_10.jpg).
@@ -116,6 +154,45 @@ mod tests {
             names,
             vec!["Beach.png", "IMG_1.jpg", "img_2.jpg", "IMG_10.jpg"]
         );
+    }
+
+    #[test]
+    fn listing_separates_folders_and_images() {
+        let dir = std::env::temp_dir().join(format!("pw-listing-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        for name in ["Trip10", "Trip2", ".hidden", "folder.jpg"] {
+            std::fs::create_dir(dir.join(name)).unwrap();
+        }
+        for name in [
+            "10.jpg",
+            "2.png",
+            ".hidden.jpg",
+            "notes.txt",
+            "Trip2/nested.jpg",
+        ] {
+            File::create(dir.join(name)).unwrap();
+        }
+        let listing = scan_folder(&dir).unwrap();
+        let child = scan_folder(&dir.join("Trip10")).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            listing
+                .directories
+                .iter()
+                .map(|d| d.name.as_str())
+                .collect::<Vec<_>>(),
+            ["..", "folder.jpg", "Trip2", "Trip10"]
+        );
+        assert_eq!(
+            listing
+                .images
+                .iter()
+                .map(|i| i.name.as_str())
+                .collect::<Vec<_>>(),
+            ["2.png", "10.jpg"]
+        );
+        assert_eq!(child.directories[0].path, listing.folder);
+        assert!(child.images.is_empty());
     }
 
     #[test]
