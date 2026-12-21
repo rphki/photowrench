@@ -34,6 +34,7 @@ node_modules
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 /.idea/workspace.xml
+/.idea/shelf/
 
 # Claude Code personal settings
 .claude/settings.local.json
