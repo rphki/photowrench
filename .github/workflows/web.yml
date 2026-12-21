@@ -1,11 +1,6 @@
-name: Web app
+name: Deploy web
 
-# Builds the web app (PWA) on pull requests and deploys it to GitHub Pages on pushes to main.
-# Pages must be enabled once: Settings → Pages → Source: GitHub Actions.
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -45,7 +40,6 @@ jobs:
 
       - name: Pages base path
         id: pages
-        if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
 
       - name: Build
@@ -54,12 +48,10 @@ jobs:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
 
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
         with:
           path: build-web
 
   deploy:
-    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:

@@ -20,6 +20,7 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri",
     "task:start": "node scripts/task.mjs start",
+    "task:verify": "node scripts/task.mjs verify",
     "task:check": "node scripts/task.mjs check",
     "task:submit": "node scripts/task.mjs submit",
     "test:workflow": "node --test scripts/task.test.mjs",

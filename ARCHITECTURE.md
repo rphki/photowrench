@@ -187,14 +187,14 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
 - Checks: `scripts/checks.sh` runs the groups `frontend` (svelte-check and viewer zoom tests), `rust-lint` (rustfmt, clippy
   with `-D warnings`, plus clippy of the WASM crate for `wasm32-unknown-unknown`) and `rust-test` (`cargo test`); `npm run check:all` runs all. Git hooks in
   `.githooks/` (enabled by the `prepare` script via `core.hooksPath`): `pre-commit` runs the fast
-  groups for the staged files, `pre-push` runs everything. `.github/workflows/ci.yml` runs the same
-  checks plus `npm run build` on pull requests and pushes to main; the Rust checks run on Linux,
-  macOS and Windows, because `cfg(target_os)` code differs per platform.
+  groups for the staged files, `pre-push` runs everything.
+- `.github/workflows/ci.yml` accepts manual dispatch and reusable workflow calls. A
+  frontend job validates the requested SHA and computes the native matrix. Optional
+  Web and native jobs have read-only access. Ordinary pushes and PRs run no jobs.
 - Web app: `npm run build:web` (WASM core via `scripts/build-wasm.sh`, needs the wasm32 target
   and `wasm-bindgen-cli` in the crate's version, then `vite build --mode web` into `build-web/`);
-  `npm run dev:web` serves it on port 1430. `.github/workflows/web.yml` builds it on pull requests
-  (and checks that the committed `photowrench_wasm.d.ts` is current) and deploys it to GitHub Pages
-  on pushes to main.
+  `npm run dev:web` serves it on port 1430. `.github/workflows/web.yml` verifies declarations,
+  builds and deploys to Pages on manual dispatch only.
 - Config: `src-tauri/tauri.conf.json`, permissions in `src-tauri/capabilities/default.json`.
 - `.github/workflows/release.yml` (tauri-action) builds unsigned macOS universal, Windows and
   Linux bundles on a `v*` tag and creates a draft GitHub Release.
@@ -204,9 +204,10 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
 ## Development workflow
 
 - [WORKFLOW.md](WORKFLOW.md) describes the terminal and agent procedure. The npm scripts
-  `task:start`, `task:check` and `task:submit` dispatch to `scripts/task.mjs`. Git supplies
+  `task:start`, `task:check`, `task:verify` and `task:submit` dispatch to `scripts/task.mjs`. Git supplies
   the branch, index, diff and remote refs. GitHub CLI queries PRs and their check results
-  for the origin repository. Watching CI is explicit.
+  for the origin repository. `scripts/platform-checks.mjs` dispatches by remote branch,
+  correlates requests by UUID and checks the run ID and SHA during optional monitoring.
 - The checkout's Git directory holds `photowrench-tasks.json` with the repository, last task,
   branch provenance, local-only flag and verified PR number and SHA. Start uses these records
   and GitHub merge evidence for cleanup. Submit validates reviewed paths, runs local checks,
@@ -216,7 +217,7 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
   start arms one local reminder for that session and branch. Submission disarms it. Stop
   returns the client's continuation response without calling GitHub or submitting anything.
 - `npm run test:workflow` exercises the commands and hook adapters in disposable repositories
-  with simulated GitHub responses. The frontend CI job also runs these tests.
+  with simulated GitHub responses. The on-demand frontend job also runs these tests.
 
 ## Claude Code setup (`.claude/`)
 
