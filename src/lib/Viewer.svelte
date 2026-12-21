@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { FULL, PREVIEW, imageUrl, platform } from "#lib/api.ts";
-  import { layout, nextScale } from "#lib/viewerZoom.js";
+  import { layout, nextScale, pinch, scrollPixels } from "#lib/viewerZoom.js";
   import type { ZoomAction } from "#lib/platform/types.ts";
   import { app } from "#lib/state.svelte.ts";
   import { t } from "#lib/i18n/index.ts";
@@ -50,6 +50,40 @@
     if (dy && y.movable) center.y = Math.min(1, Math.max(0, y.center + dy / y.size));
   }
 
+  let gestureScale: number | null = null;
+
+  function magnify(factor: number, x = width / 2, y = height / 2) {
+    if (!frame || factor === 1 || factor <= 0 || !Number.isFinite(factor)) return;
+    const result = pinch(frame, factor, x - width / 2, y - height / 2);
+    zoom = result.scale;
+    center = result.center;
+  }
+
+  function wheel(e: WheelEvent) {
+    e.preventDefault();
+    if (gestureScale !== null || closing || paging) return;
+    const delta = scrollPixels(e, width, height);
+    // Chromium delivers trackpad pinch as Ctrl-wheel.
+    if (e.ctrlKey) magnify(Math.exp(-delta.y / 100), e.clientX, e.clientY);
+    else pan(delta.x, delta.y);
+  }
+
+  function gesture(e: Event) {
+    e.preventDefault();
+    // WebKit reports cumulative scale relative to gesturestart.
+    if (e.type === "gesturestart") {
+      gestureScale = 1;
+    } else if (e.type === "gestureend") {
+      gestureScale = null;
+    } else if (gestureScale !== null && !closing && !paging) {
+      const { scale, clientX, clientY } = e as MouseEvent & { scale: number };
+      if (scale > 0 && Number.isFinite(scale)) {
+        magnify(scale / gestureScale, clientX, clientY);
+        gestureScale = scale;
+      }
+    }
+  }
+
   function startDrag(e: PointerEvent) {
     if (!movable || e.button !== 0) return;
     dialog.setPointerCapture(e.pointerId);
@@ -85,6 +119,7 @@
   async function page(delta: number) {
     if (paging || closing) return;
     drag = null;
+    gestureScale = null;
     paging = true;
     try {
       if (app.view === "edit") await app.step(delta);
@@ -97,12 +132,6 @@
   function keydown(e: KeyboardEvent) {
     if (e.altKey) return;
     const modified = e.metaKey || e.ctrlKey;
-    if (modified && e.key.startsWith("Arrow")) {
-      e.preventDefault();
-      pan(e.key === "ArrowLeft" ? -64 : e.key === "ArrowRight" ? 64 : 0,
-          e.key === "ArrowUp" ? -64 : e.key === "ArrowDown" ? 64 : 0);
-      return;
-    }
     const actions: Record<string, ZoomAction> = { "+": "in", "-": "out", "1": "actual", "0": "fit" };
     const action = actions[e.key] ?? (modified && e.key === "=" ? "in" : null);
     if (action) {
@@ -127,7 +156,16 @@
       console.error(error);
       return async () => {};
     });
-    return () => clearTimeout(timer);
+    const listeners = new AbortController();
+    const options = { passive: false, signal: listeners.signal };
+    dialog.addEventListener("wheel", wheel, options);
+    for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+      dialog.addEventListener(type, gesture, options);
+    }
+    return () => {
+      listeners.abort();
+      clearTimeout(timer);
+    };
   });
 </script>
 
@@ -183,6 +221,7 @@
     background: black;
     color: var(--text);
     overflow: hidden;
+    overscroll-behavior: none;
     user-select: none;
   }
   dialog[open] {
