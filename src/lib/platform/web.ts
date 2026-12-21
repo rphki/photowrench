@@ -89,7 +89,8 @@ function pickFiles(): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/*,.heic,.heif";
+    // Only "image/*": iPhones then hand over HEIC photos as JPEG, which every browser can decode.
+    input.accept = "image/*";
     input.multiple = true;
     input.onchange = () => resolve(Array.from(input.files ?? []));
     input.oncancel = () => resolve([]);
@@ -123,16 +124,47 @@ function runQueue() {
   }
 }
 
+/** A decoded image that can be drawn on a canvas; `close` frees it. */
+interface Decoded {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  close(): void;
+}
+
+/**
+ * Decodes an image file with its EXIF orientation applied. `createImageBitmap` is fast but some
+ * browsers reject formats their `<img>` can show (e.g. HEIC in Safari), so it falls back to an
+ * image element.
+ */
+async function decode(file: Blob): Promise<Decoded> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+  } catch (error) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      if (!img.naturalWidth) throw error;
+      return { source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
+    } catch {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
+  }
+}
+
 async function scaled(file: File, size: number): Promise<Blob> {
-  // createImageBitmap applies the EXIF orientation ("from-image" is the default).
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await decode(file);
   const f = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * f));
   canvas.height = Math.max(1, Math.round(bitmap.height * f));
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap.source, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/jpeg", 0.88),
@@ -174,11 +206,11 @@ const FACE_DETECTION_SIZE = 1200;
 /** Full-resolution corrected file. HEIC (Safari only) is decoded by the browser and saved as JPEG. */
 async function renderFile(item: Item, settings: CorrectionSettings, maxSize = 0): Promise<{ bytes: Uint8Array; heic: boolean }> {
   if (isHeic(item.file.name) || maxSize > 0) {
-    const bitmap = await createImageBitmap(item.file);
+    const bitmap = await decode(item.file);
     const f = maxSize > 0 ? Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height)) : 1;
     const canvas = new OffscreenCanvas(Math.round(bitmap.width * f), Math.round(bitmap.height * f));
     const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap.source, 0, 0, canvas.width, canvas.height);
     bitmap.close();
     const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const bytes = await renderInWorker(
@@ -329,11 +361,11 @@ export const platform: Platform = {
   },
 
   async detectFaces(path) {
-    const bitmap = await createImageBitmap(item(path).file);
+    const bitmap = await decode(item(path).file);
     const f = Math.min(1, FACE_DETECTION_SIZE / Math.max(bitmap.width, bitmap.height));
     const canvas = new OffscreenCanvas(Math.round(bitmap.width * f), Math.round(bitmap.height * f));
     const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap.source, 0, 0, canvas.width, canvas.height);
     bitmap.close();
     const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const gray = new Uint8Array(canvas.width * canvas.height);
