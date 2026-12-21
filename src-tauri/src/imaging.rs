@@ -127,6 +127,27 @@ pub fn render(path: &Path, size: u32, cache_dir: &Path) -> Result<Vec<u8>, BoxEr
     Ok(data)
 }
 
+/// Fullscreen uses the source bytes for common browser formats. For other codecs
+/// preserve oriented pixels without another lossy JPEG encoding.
+fn viewer_image(path: &Path) -> Result<(&'static str, Vec<u8>), BoxError> {
+    if is_heif(path) {
+        return Ok(("image/jpeg", heif_to_jpeg(path)?));
+    }
+    let format = image::ImageReader::open(path)?
+        .with_guessed_format()?
+        .format();
+    match format {
+        Some(image::ImageFormat::Jpeg) => Ok(("image/jpeg", std::fs::read(path)?)),
+        Some(image::ImageFormat::Png) => Ok(("image/png", std::fs::read(path)?)),
+        Some(image::ImageFormat::WebP) => Ok(("image/webp", std::fs::read(path)?)),
+        _ => {
+            let mut out = Cursor::new(Vec::new());
+            load_oriented(path)?.write_to(&mut out, image::ImageFormat::Png)?;
+            Ok(("image/png", out.into_inner()))
+        }
+    }
+}
+
 /// Path and size from a URL like `pwimg://localhost/%2FUsers%2F...jpg?s=512`.
 fn parse_request(uri: &tauri::http::Uri) -> Option<(PathBuf, u32)> {
     let raw = uri.path().trim_start_matches('/');
@@ -199,10 +220,21 @@ pub fn handle<R: Runtime>(
             .unwrap_or_else(|_| std::env::temp_dir().join("photowrench-cache"));
 
         let _permit = decode_permits().acquire().await;
-        let result =
-            tauri::async_runtime::spawn_blocking(move || render(&path, size, &cache_dir)).await;
+        let original = size == 0
+            && request
+                .uri()
+                .query()
+                .is_some_and(|q| q.split('&').any(|kv| kv == "original=1"));
+        let result = tauri::async_runtime::spawn_blocking(move || {
+            if original {
+                viewer_image(&path)
+            } else {
+                render(&path, size, &cache_dir).map(|data| ("image/jpeg", data))
+            }
+        })
+        .await;
         let resp = match result {
-            Ok(Ok(data)) => response(StatusCode::OK, "image/jpeg", data),
+            Ok(Ok((mime, data))) => response(StatusCode::OK, mime, data),
             Ok(Err(e)) => response(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "text/plain",
@@ -230,6 +262,25 @@ mod tests {
         let (path, size) = parse_request(&uri).unwrap();
         assert_eq!(path, PathBuf::from("/Users/me/IMG 1.jpg"));
         assert_eq!(size, 2048);
+    }
+
+    #[test]
+    fn viewer_preserves_original_bytes_and_fallback_dimensions() {
+        let dir = std::env::temp_dir().join(format!("pw-view-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        for ext in ["jpg", "png", "webp", "bmp"] {
+            let file = dir.join(format!("photo.{ext}"));
+            DynamicImage::new_rgb8(123, 80).save(&file).unwrap();
+            let (mime, data) = viewer_image(&file).unwrap();
+            if ext == "bmp" {
+                assert_eq!(mime, "image/png");
+            } else {
+                assert_eq!(data, std::fs::read(file).unwrap());
+            }
+            let image = image::load_from_memory(&data).unwrap();
+            assert_eq!((image.width(), image.height()), (123, 80));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

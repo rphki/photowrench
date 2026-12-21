@@ -56,7 +56,9 @@ Two channels between frontend and backend:
    (`pwimg://localhost/<url-encoded path>?s=<size>`, size 512 = thumbnail, 2048 = preview,
    0 = full). Handled in `imaging.rs`, which decodes, applies EXIF orientation, resizes, encodes
    JPEG and caches the result in the app cache dir (`images/`, key = path + size + mtime + length).
-   A semaphore limits parallel decodes.
+   The desktop viewer requests `s=0&original=1` under the same access check. JPEG, PNG and
+   WebP pass through to the webview, HEIF uses the system conversion and other formats are
+   decoded, oriented and sent as PNG. A semaphore limits parallel decodes.
 
 **Security boundary:** the backend remembers the opened folder (`OpenFolder` state). Every command
 and every `pwimg://` request checks `imaging::is_allowed`: the canonical path must be an image file
@@ -127,6 +129,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/Browser.svelte` | Combined desktop grid with directory selection and scroll restoration, image-only paging indexes, size slider, resizable preview column, keyboard navigation. |
 | `lib/Preview.svelte` | Preview image and file/EXIF info of the selected image. |
 | `lib/ProgressiveImage.svelte` | Shows the small cached image first, fades in the large one. |
+| `lib/Viewer.svelte` | Original-only modal over the mounted grid or editor. Platform.enterViewer switches the desktop window and supplies its restore callback. |
 | `lib/Editor.svelte` | Editor view: correction panel, focal length from EXIF, guide line mode, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |
 | `lib/CorrectionCanvas.svelte` | WebGL2 canvas that renders the corrections live from a 2048 px texture; optional overlay snippet on top of the image. |
 | `lib/GuideLines.svelte` | SVG overlay to draw and move perspective guide lines (preview pixel coordinates). |

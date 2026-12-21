@@ -45,6 +45,16 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 - Thumbnail size and preview width are remembered.
 - Arrow keys move the selection; **Enter** or a double-click opens the image in the editor.
 
+## Fullscreen viewer (desktop)
+
+- **Option/Alt-click** a thumbnail, double-click the photo in the editor or press **Space**
+  with a photo selected. The viewer shows the original on black, without corrections or
+  controls. The pointer hides after inactivity. Double-click stays with the active face or
+  guide tool while editing overlays.
+- **← / →** page through images. From the editor, paging respects unsaved changes.
+- **Esc** or **Space** returns to the previous view and window mode on the last viewed image.
+  Viewing the same image preserves editor settings.
+
 ## Editor
 
 - Shows the selected image large. **← / →** page through the images of the folder,

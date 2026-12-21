@@ -109,7 +109,7 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (app.view !== "browse" || app.loading || !entries.length) return;
+    if (app.viewer || app.view !== "browse" || app.loading || !entries.length) return;
     if ((e.target as HTMLElement)?.tagName === "INPUT") return;
     const mac = navigator.platform.startsWith("Mac");
     if (parent && (mac ? e.metaKey && e.key === "ArrowUp" : e.key === "Backspace")) {
@@ -191,7 +191,13 @@
               role="option"
               aria-selected={i === selected}
               tabindex="-1"
-              onclick={() => (touchScreen && platform.kind === "web" ? open(i) : select(i))}
+              onclick={(e) => {
+                if (touchScreen && platform.kind === "web") open(i);
+                else {
+                  select(i);
+                  if (e.altKey) app.openViewer();
+                }
+              }}
               ondblclick={() => open(i)}
               onkeydown={() => {}}
               title={image.name}

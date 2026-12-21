@@ -3,6 +3,7 @@
   import { asset } from "$app/paths";
   import { platform } from "#lib/api.ts";
   import Browser from "#lib/Browser.svelte";
+  import Viewer from "#lib/Viewer.svelte";
   import Dialog from "#lib/Dialog.svelte";
   import Editor from "#lib/Editor.svelte";
   import { app } from "#lib/state.svelte.ts";
@@ -14,6 +15,13 @@
     const unlisten = platform.onCloseRequested({ dirty: () => app.dirty, confirm: () => app.confirmDiscard() });
 
     const onKeydown = (e: KeyboardEvent) => {
+      if (app.viewer || document.querySelector("dialog[open]")) return;
+      if (e.key === " " && platform.enterViewer && app.current && !e.metaKey && !e.ctrlKey && !e.altKey &&
+          !(e.target as HTMLElement)?.closest("input, button, textarea, select, [contenteditable]")) {
+        e.preventDefault();
+        if (!e.repeat) app.openViewer();
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "o") {
         e.preventDefault();
         app.chooseFolder();
@@ -43,6 +51,7 @@
 {#if app.view === "edit"}
   <div class="view"><Editor /></div>
 {/if}
+{#if app.viewer}<Viewer />{/if}
 <Dialog />
 
 <style>
