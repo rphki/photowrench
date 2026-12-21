@@ -277,6 +277,8 @@
   const saveShortcut = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘S" : "Ctrl+S";
 
   /** The corrected image is shown (not the original, not the guide line editor). */
+  /** Faces or guide lines are being edited: the preview shows the original, so sliders have no effect. */
+  const overlayMode = $derived(app.faceMode || app.lineMode !== null);
   const showCorrected = $derived(app.active && !app.showOriginal && app.lineMode === null && !app.faceMode);
 </script>
 
@@ -386,6 +388,7 @@
           <span>{t("edgeStretch.horizontal")} <output>{app.settings.edgeStretch.horizontal}</output></span>
           <input
             type="range"
+            disabled={overlayMode}
             min="0"
             max="200"
             bind:value={app.settings.edgeStretch.horizontal}
@@ -397,6 +400,7 @@
           <span>{t("edgeStretch.vertical")} <output>{app.settings.edgeStretch.vertical}</output></span>
           <input
             type="range"
+            disabled={overlayMode}
             min="0"
             max="100"
             bind:value={app.settings.edgeStretch.vertical}
@@ -409,6 +413,7 @@
           <span>{t("edgeStretch.intensity")} <output>{app.settings.edgeStretch.diagonal}</output></span>
           <input
             type="range"
+            disabled={overlayMode}
             min="0"
             max="200"
             bind:value={app.settings.edgeStretch.diagonal}
@@ -464,6 +469,7 @@
             </span>
             <input
               type="range"
+            disabled={overlayMode}
               min={-PERSPECTIVE_RANGES[slider.key]}
               max={PERSPECTIVE_RANGES[slider.key]}
               step={slider.step}
@@ -505,13 +511,14 @@
           </div>
           {#if app.faceMode}
             <p class="hint">{t("centerBloat.editHint")}</p>
-            <button class="small" onclick={() => (app.faceMode = false)}>{t("perspective.done")}</button>
+            <button class="done" onclick={() => (app.faceMode = false)}>{t("perspective.done")}</button>
           {/if}
         {/if}
         <label class="slider">
           <span>{t("centerBloat.strength")} <output>{app.settings.centerBloat.strength}</output></span>
           <input
             type="range"
+            disabled={overlayMode}
             min="0"
             max="200"
             bind:value={app.settings.centerBloat.strength}
@@ -532,6 +539,7 @@
           </span>
           <input
             type="range"
+            disabled={overlayMode}
             min={DISTANCE_RANGE.min}
             max={DISTANCE_RANGE.max}
             value={app.settings.centerBloat.distanceCm ??
@@ -553,7 +561,7 @@
       <label class="focal">
         <span>{t("correction.focalLength")}</span>
         <span class="row">
-          <input type="number" min="8" max="300" step="1" bind:value={app.settings.focalLength35mm} /> mm
+          <input type="number" min="8" max="300" step="1" bind:value={app.settings.focalLength35mm} disabled={overlayMode} /> mm
         </span>
         {#if focalFromExif === false}
           <small class="warn">{t("correction.focalMissing")}</small>
@@ -760,6 +768,17 @@
   .small {
     font-size: 11px;
     padding: 1px 8px;
+  }
+  .done {
+    display: block;
+    width: 100%;
+    padding: 6px 12px;
+    margin: 4px 0 20px;
+    border-color: var(--accent);
+  }
+  .slider:has(input:disabled),
+  .focal:has(input:disabled) {
+    opacity: 0.4;
   }
   .line-status {
     display: flex;
