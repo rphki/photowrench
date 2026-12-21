@@ -46,7 +46,7 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 
 - Shows the selected image large. **← / →** page through the images of the folder,
   **Esc** returns to the overview.
-- Correction panel with the sections Edge Stretch Correction, Perspective, Center Bloat Correction and General (focal
+- Correction panel with the sections Edge Stretch Correction, Perspective (currently hidden), Center Bloat Correction and General (focal
   length, auto crop), see below.
 - **C** toggles between the corrected image and the original (before/after comparison).
 - Double-clicking a slider resets it to its default value.
@@ -62,6 +62,9 @@ Modes (comparable to DxO ViewPoint):
 | Diagonal | Spherical/radial: works in all directions from the center. Meant for subjects stretched towards the corners. | *Intensity* 0–200 (default 150) |
 
 ## Perspective
+
+Currently switched off (feature flag `perspective` in `src/lib/features.json`): the section is not
+shown. When switched on:
 
 | Setting | Range | Default | Effect |
 | --- | --- | --- | --- |

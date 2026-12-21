@@ -20,7 +20,7 @@ when the table says so, instead of scanning the code:
   (tests sit in `#[cfg(test)] mod tests` inside each module)
 - WebAssembly crate: `cargo clippy -p photowrench-wasm --target wasm32-unknown-unknown`
   (needs `rustup target add wasm32-unknown-unknown`)
-- Run the app: `npm run tauri dev`; web app: `npm run build:wasm` once, then `npm run dev:web`
+- Run the app: `npm run tauri dev` (feature flags in `src/lib/features.json`; enable one for a run with e.g. `VITE_FEATURE_PERSPECTIVE=1 npm run tauri dev`); web app: `npm run build:wasm` once, then `npm run dev:web`
 - On Linux, `cargo test` needs `libwebkit2gtk-4.1-dev` and `libgtk-3-dev`.
 
 ## Rules
