@@ -22,6 +22,8 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - name: Workflow tests
+        run: npm run test:workflow
       - name: Type check
         run: npm run check
       - name: Build

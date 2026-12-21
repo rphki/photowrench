@@ -14,7 +14,16 @@ how it got there.
 ## Status
 
 `Proposed` → `Accepted` → `Implemented` (or `Rejected` / `Superseded by PW-nnnn`).
-Update the status in the spec's header when it changes.
+Update the status in the spec's header when it changes. Follow the [shared workflow](../WORKFLOW.md)
+when starting or resuming implementation. GitHub tracks PR submission and merge separately.
+
+| Status | Meaning |
+| --- | --- |
+| `Proposed` | Ready for review and discussion. |
+| `Accepted` | Approved for implementation. An explicit implementation request counts as approval. |
+| `Implemented` | Implemented and locally verified. |
+| `Rejected` | Declined. |
+| `Superseded by PW-nnnn` | Replaced by the referenced spec. |
 
 ## Template
 
@@ -38,6 +47,12 @@ What the user sees and does: UI, settings with ranges and defaults, shortcuts.
 
 ## Technical approach
 How it fits the architecture: modules, commands, math, data flow.
+
+## Implementation progress (optional)
+Completed steps, remaining work and blockers for the next person or agent.
+
+## Decisions (optional)
+Agreed choices and their rationale, especially when handing off between agents.
 
 ## Acceptance criteria
 Checkable statements that define "done".

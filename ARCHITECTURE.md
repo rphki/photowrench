@@ -192,9 +192,26 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
 - The version lives in three places: `tauri.conf.json`, the workspace `Cargo.toml`, `package.json`.
   The workspace root also holds `Cargo.lock`, the release profiles and `target/`.
 
+## Development workflow
+
+- [WORKFLOW.md](WORKFLOW.md) describes the terminal and agent procedure. The npm scripts
+  `task:start`, `task:check` and `task:submit` dispatch to `scripts/task.mjs`. Git supplies
+  the branch, index, diff and remote refs. GitHub CLI queries PRs and their check results
+  for the origin repository. Watching CI is explicit.
+- The checkout's Git directory holds `photowrench-tasks.json` with the repository, last task,
+  branch provenance, local-only flag and verified PR number and SHA. Start uses these records
+  and GitHub merge evidence for cleanup. Submit validates reviewed paths, runs local checks,
+  commits only those paths through Git's normal hooks and verifies the pushed PR head.
+- Codex, Claude Code and Cursor project hooks call `scripts/task-hook.mjs`. Prompt events
+  replace `photowrench-turn.json` in the Git directory with a session identifier. An explicit
+  start arms one local reminder for that session and branch. Submission disarms it. Stop
+  returns the client's continuation response without calling GitHub or submitting anything.
+- `npm run test:workflow` exercises the commands and hook adapters in disposable repositories
+  with simulated GitHub responses. The frontend CI job also runs these tests.
+
 ## Claude Code setup (`.claude/`)
 
-- `settings.json` registers two hooks:
+- In addition to the task adapters, `settings.json` registers two hooks:
   - `hooks/session-start.sh` (SessionStart, cloud sessions only): installs the Linux libraries
     for `cargo test`, runs `npm ci` and `cargo fetch`, each only when its manifests changed.
   - `hooks/stop-check.sh` (Stop): runs the `frontend` checks when frontend files changed and

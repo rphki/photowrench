@@ -19,6 +19,10 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc --noEmit -p src/service-worker/tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri",
+    "task:start": "node scripts/task.mjs start",
+    "task:check": "node scripts/task.mjs check",
+    "task:submit": "node scripts/task.mjs submit",
+    "test:workflow": "node --test scripts/task.test.mjs",
     "check:all": "bash scripts/checks.sh all"
   },
   "license": "Apache-2.0",

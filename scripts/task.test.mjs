@@ -1,0 +1,211 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const stem = 'PW-0001-example';
+const branch = 'feature/' + stem;
+const spec = 'change-specs/' + stem + '.md';
+const proposal = '# PW-0001: Example\n\n- **Status:** Implemented\n\n## Summary\nA test.\n\n## Motivation\nTest.\n';
+const jobs = ['frontend', 'rust (ubuntu-latest)', 'rust (macos-latest)', 'rust (windows-latest)', 'build'];
+
+// Use a file-only Git transport and a fake GitHub CLI. Never inherit a hook's
+// index, repository or working directory when pre-push runs these tests.
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'pw task '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cwd = join(dir, 'checkout');
+  mkdirSync(cwd);
+  const env = {
+    PATH: dir + ':' + process.env.PATH, HOME: dir, GIT_CONFIG_NOSYSTEM: '1',
+    GIT_ALLOW_PROTOCOL: 'file', CLAUDE_PROJECT_DIR: cwd, npm_config_offline: 'true',
+  };
+  const write = (file, content) => writeFileSync(join(cwd, file), content);
+  const run = (bin, argv, input = '', fail = false, extra = {}) => {
+    const r = spawnSync(bin, argv, { cwd, env: { ...env, ...extra }, encoding: 'utf8', input });
+    assert.equal(r.status === 0, !fail, [bin, ...argv, r.stdout, r.stderr, r.error].join(' '));
+    return (fail ? r.stdout + r.stderr : r.stdout).trim();
+  };
+  const git = (...args) => run('git', args);
+  const npm = (cmd, ...args) => run('npm', ['run', '--silent', 'task:' + cmd, '--', ...args]);
+  const head = () => git('rev-parse', 'HEAD');
+  const submit = (paths, fail = false, extra = {}) =>
+    run('node', ['scripts/task.mjs', 'submit', head(), 'fixture', ...paths], '', fail, extra);
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 'test@example.org');
+  git('config', 'user.name', 'Test');
+  git('init', '--bare', '-q', '../remote');
+  const url = 'https://github.com/example/test.git';
+  git('config', 'url.' + join(dir, 'remote') + '.insteadOf', url);
+  git('remote', 'add', 'origin', url);
+  mkdirSync(join(cwd, 'change-specs'));
+  mkdirSync(join(cwd, 'scripts'));
+  write('change-specs/README.md', 'Guide');
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+  write('package.json', JSON.stringify({ scripts: { ...scripts, 'check:all': 'test -z "$FAIL_CHECK"' } }));
+  for (const file of ['scripts/task.mjs', 'scripts/task-hook.mjs']) copyFileSync(file, join(cwd, file));
+  git('add', 'change-specs', 'scripts', 'package.json');
+  git('commit', '-qm', 'initial');
+  git('push', '-q', 'origin', 'main');
+  write('../gh', `#!/usr/bin/env node
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const args = process.argv.slice(2);
+if (process.env.NO_AUTH) process.exit(1);
+const name = args[args.indexOf('--head') + 1];
+const file = '.git/mock-pr';
+if (args[1] === 'create') {
+  if (fs.existsSync(file)) process.exit(2);
+  fs.writeFileSync(file, JSON.stringify({
+    number: 7, state: 'OPEN', url: 'https://example.test/7', headRefName: name,
+    headRefOid: execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim(),
+    baseRefName: 'main', statusCheckRollup: [{ name: 'frontend', status: 'QUEUED' }]
+  }));
+  if (process.env.INTERRUPT) process.exit(1);
+} else {
+  const pr = fs.existsSync(file) && JSON.parse(fs.readFileSync(file));
+  if (pr && process.env.SYNC_PR) {
+    pr.headRefOid = execFileSync('git', ['ls-remote','origin','refs/heads/' + name], {encoding:'utf8'}).split('\\t')[0];
+    fs.writeFileSync(file, JSON.stringify(pr));
+  }
+  console.log(JSON.stringify(pr && name === pr.headRefName ? [pr] : []));
+}`);
+  chmodSync(join(dir, 'gh'), 0o755);
+  const update = fields => {
+    const pr = JSON.parse(readFileSync(join(cwd, '.git/mock-pr')));
+    write('.git/mock-pr', JSON.stringify({ ...pr, ...fields }));
+  };
+  const start = () => {
+    write(spec, proposal);
+    npm('start', stem);
+    assert.equal(git('branch', '--show-current'), branch);
+    git('add', spec);
+  };
+  return { git, npm, start, submit, update, run, write, head };
+}
+
+test('reviewed selection, failed checks, interrupted creation, retry and stale PR', t => {
+  const { git, start, npm, submit, head, update, write } = fixture(t);
+  write('unrelated', 'staged');
+  git('add', 'unrelated');
+  write('unrelated', 'local');
+  start();
+  const base = head();
+  write(spec, proposal + 'other edits');
+  assert.match(submit([spec], true), /overlap/);
+  write(spec, proposal);
+  submit([spec], true, { NO_AUTH: '1' });
+  submit([spec], true, { FAIL_CHECK: '1' });
+  assert.equal(head(), base);
+  submit([spec], true, { INTERRUPT: '1' });
+  const commit = head();
+  assert.notEqual(commit, base);
+  assert.match(npm('submit', commit, 'fixture'), /Verified https:/);
+  assert.equal(head(), commit);
+  assert.equal(git('show', ':unrelated'), 'staged');
+  assert.equal(git('status', '--porcelain'), 'AM unrelated');
+  assert.equal(git('diff', '--name-only', 'origin/main...HEAD'), spec);
+  assert.match(npm('check'), /QUEUED/);
+  update({ statusCheckRollup: jobs.map(name => ({ name, conclusion: 'SUCCESS' })) });
+  assert.match(npm('check', '--watch'), /SUCCESS/);
+  update({ headRefOid: base });
+  assert.match(submit([], true), /disagree/);
+  update({ state: 'CLOSED' });
+  assert.match(submit([], true), /closed/);
+});
+
+for (const mode of ['merged', 'squash', 'dirty', 'advanced', 'open', 'unknown']) {
+  test('previous branch: ' + mode, t => {
+    const { git, start, npm, submit, head, update, write } = fixture(t);
+    start();
+    submit([spec]);
+    git('switch', 'main');
+    if (mode === 'squash') {
+      git('merge', '--squash', branch);
+      git('commit', '-qm', 'squashed');
+    } else if (mode !== 'open') git('merge', '--ff-only', branch);
+    git('push', 'origin', 'main');
+    update({
+      state: mode === 'open' ? 'OPEN' : 'MERGED', mergeCommit: { oid: head() },
+      statusCheckRollup: [{ name: 'frontend', conclusion: 'FAILURE' }],
+    });
+    git('push', 'origin', '--delete', branch);
+    if (mode === 'dirty') write('keep', 'untouched');
+    if (mode === 'advanced') {
+      git('switch', branch);
+      git('commit', '--allow-empty', '-qm', 'unpublished');
+    }
+    if (mode === 'unknown') write('.git/photowrench-tasks.json', '{}');
+    const result = npm('start', 'FIX-0001-example');
+    if (mode !== 'unknown') assert.match(result, /frontend FAILURE/);
+    assert.equal(git('branch', '--show-current'), 'fix/FIX-0001-example');
+    assert.equal(Boolean(git('branch', '--list', branch)), !['merged', 'squash'].includes(mode));
+  });
+}
+
+for (const client of ['codex', 'claude', 'cursor']) {
+  test(client + ' config: scope, single reminder, pause and local mode', t => {
+    const { run, npm, start } = fixture(t);
+    const file = '.' + client + (client === 'claude' ? '/settings.json' : '/hooks.json');
+    const { hooks } = JSON.parse(readFileSync(file));
+    const cursor = client === 'cursor';
+    function invoke(prompt, id = 'one') {
+      const evt = cursor ? (prompt ? 'beforeSubmitPrompt' : 'stop') : (prompt ? 'UserPromptSubmit' : 'Stop');
+      const entry = hooks[evt].at(-1);
+      const cmd = cursor ? entry.command : entry.hooks[0].command;
+      const input = JSON.stringify({ session_id: id, conversation_id: id, status: 'completed' });
+      return JSON.parse(run('sh', ['-c', cmd], input));
+    }
+    invoke(true);
+    assert.deepEqual(invoke(false), {});
+    start();
+    assert.deepEqual(invoke(false, 'other'), {});
+    const response = invoke(false);
+    if (cursor) assert.ok(response.followup_message);
+    else assert.equal(response.decision, 'block');
+    assert.deepEqual(invoke(false), {});
+    invoke(true);
+    npm('start', stem);
+    invoke(true);
+    assert.deepEqual(invoke(false), {});
+    npm('start', stem, '--local');
+    assert.deepEqual(invoke(false), {});
+  });
+}
+
+test('handoff across clients, rejected push, recovery and update of the same PR', t => {
+  const { git, start, npm, submit, head, write, run } = fixture(t);
+  const event = (client, phase) => JSON.parse(run('node', ['scripts/task-hook.mjs', client, phase],
+    JSON.stringify({ session_id: client, conversation_id: client, status: 'completed' })));
+  event('codex', 'prompt');
+  start();
+  event('claude', 'prompt');
+  assert.deepEqual(event('claude', 'stop'), {});
+  npm('start', stem);
+  git('config', 'remote.origin.pushurl', '../missing-remote');
+  assert.match(submit([spec], true), /git --literal-pathspecs push/);
+  const commit = head();
+  assert.deepEqual(event('claude', 'stop'), {});
+  git('config', '--unset', 'remote.origin.pushurl');
+  assert.match(submit([]), /Verified/);
+  assert.equal(head(), commit);
+  event('cursor', 'prompt');
+  npm('start', stem);
+  write('follow-up', 'reviewed');
+  git('add', 'follow-up');
+  assert.match(submit(['follow-up'], false, { SYNC_PR: '1' }), /Verified https:\/\/example.test\/7/);
+  assert.deepEqual(event('cursor', 'stop'), {});
+  assert.equal(git('rev-list', '--count', 'origin/main..HEAD'), '2');
+});
+
+test('local-only mode works offline and cannot submit, duplicate IDs are rejected', t => {
+  const { git, npm, run, submit, write } = fixture(t);
+  write(spec, proposal);
+  run('node', ['scripts/task.mjs', 'start', stem, '--local'], '', false, { NO_AUTH: '1' });
+  assert.match(npm('check'), /Local only/);
+  git('add', spec);
+  assert.match(submit([spec], true), /submission mode/);
+  assert.match(run('node', ['scripts/task.mjs', 'start', 'PW-0001-other'], '', true), /already used/);
+});

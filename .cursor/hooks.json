@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [{ "command": "node scripts/task-hook.mjs cursor prompt" }],
+    "stop": [{ "command": "node scripts/task-hook.mjs cursor stop" }]
+  }
+}
