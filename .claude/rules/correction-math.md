@@ -18,5 +18,5 @@ paths:
 - `Settings` and its parts (fields, ranges, defaults) must match `CorrectionSettings` in
   `src/lib/correction.ts`; the Rust `Mapping` struct must match `CorrectionMapping` there and the
   uniforms that `CorrectionCanvas.svelte` passes to the shader.
-- After a change: `cargo test -p photowrench-core` and `npm run check`, and update the defaults in
+- After a change, run `npm run check:changes` and update the defaults in
   SPEC.md if they changed.

@@ -62,6 +62,56 @@ npm run task:check
 a local proposal forward. Write the spec before implementing, then update the relevant
 guides listed in [AGENTS.md](AGENTS.md).
 
+### Local verification
+
+Run `npm run check:changes` to select checks and reuse successful results. Use the same
+command in a local-only task. `npm run check:all` forces every available check to run
+from scratch. Both commands work without installed Git hooks. Continue to test the
+acceptance criteria separately, including manual behaviour that automated tests miss.
+
+| Change | Selected checks |
+| --- | --- |
+| Regular lowercase `.md` files anywhere and root `.gitignore` | None |
+| `src/`, `static/` | Svelte and TypeScript, viewer tests |
+| `src-tauri/` | Native formatting, Clippy and Rust tests |
+| `crates/core/` | Native checks plus WASM formatting and Clippy |
+| `crates/wasm/` | WASM formatting and Clippy |
+| `src/lib/wasm/photowrench_wasm.d.ts` | Frontend and WASM |
+| Shared `src/lib/i18n/*.json`, manifests, lockfiles, build and tool configuration, hooks, workflows, unknown paths | All of the above plus `npm run test:workflow` |
+
+Combine rows for mixed changes. Specific overrides precede directory defaults.
+Unknown bases select all checks. A missing wasm32 target is reported as unavailable.
+Use `rustup target add wasm32-unknown-unknown` to enable that check. The automatic
+suite requires no local installer or Pages build. For release logic changes also run
+the [offline release fixtures](#release-verification-and-pages).
+
+- Review and Claude Stop checks include the branch diff from the cached `origin/main`
+  merge base, index, working edits and non-ignored untracked files. Git uses both sides
+  of moves and includes deleted inputs.
+- Pre-commit checks staged files for applicable types, formatting and lint. Submission
+  considers the complete pending branch plus the reviewed selection. Pre-push combines
+  the branch and outgoing differences for each ref, including new branches. Both require
+  all selected tests. A documentation follow-up cannot bypass earlier code changes.
+- Checks execute in this checkout. If other edits affect the same inputs as a commit,
+  submission or push, the command names the mismatch and stops. Review the index,
+  working tree and pushed tip. Preserve unrelated edits and resolve ownership before
+  retrying. No command automatically stashes or discards changes.
+
+#### Reuse and recovery
+
+Inside the Git directory, `photowrench-checks/` holds local per-check fingerprints.
+Each binds relevant file contents, shared definitions, dependency locks, platform,
+tool versions and environment settings. The same content can survive staging and
+commit. Fast checks cannot satisfy unrun tests. Missing or invalid records cause
+fresh verification. Failed or interrupted checks leave no reusable success for that
+attempt. If inputs changed during execution, review them and rerun.
+
+Read the summary for checks that ran, were reused, were unavailable or were outside
+the selection. Report these distinctions in the handoff. To refresh after an external
+environment change or suspected stale result, run `npm run check:all`. To locate the
+disposable cache use `git rev-parse --git-path photowrench-checks`. Leave the separate
+task and reminder records intact.
+
 ### Review and submit
 
 Inspect the whole change, including commits already pushed. Test the acceptance criteria,
@@ -69,7 +119,7 @@ run local checks and mark the spec `Implemented`. Stage only reviewed files. Ins
 files as well as tracked edits. Include both paths of a rename.
 
 ```bash
-npm run check:all
+npm run check:changes
 git diff origin/main...HEAD
 git add -- change-specs/PW-1234-example.md src/lib/Editor.svelte
 git diff --cached -- change-specs/PW-1234-example.md src/lib/Editor.svelte
@@ -92,7 +142,7 @@ user before submission. The command refuses mixed staged and unstaged edits in s
 files. Other staged files stay in the index. Checks run in the current checkout, so inspect
 unrelated local changes for effects on the results.
 
-Submission runs `npm run check:all` again, commits the selected paths through the normal
+Submission verifies the selected checks with reuse, commits the selected paths through the normal
 Git hooks, pushes without force and creates or reuses the PR. Its initial title and summary
 come from the spec. Existing descriptions are preserved. Verify the printed URL and SHA.
 Report the link and local results immediately. Submission never requests platform checks.
@@ -140,11 +190,12 @@ and tests. Web verifies WASM lint and generated declarations. Build mode adds na
 application builds without bundles and a web production build for the selected targets.
 No test publishes assets, creates tags or deploys a site.
 
-- `all` includes Web. `others` selects desktop systems. On a developer machine, after
-  verifying that exact clean revision locally, use `others --verified-local <full SHA>`
-  to attest the current OS passed. Include `web` separately if needed. This is a manual
-  assertion until local verification records are available. Never assert it from a cloud
-  session. Without evidence all desktop systems run. Explicit selections always win.
+- `all` includes Web. `others` selects desktop systems and automatically omits this OS
+  only for a clean, matching pushed checkout with verified native format, lint and
+  test inputs. Without evidence all desktop systems run. Include `web` separately.
+  Explicit selections always win. The manual option `--verified-local <full SHA>`
+  remains available for an independently verified local revision. Never attest from
+  a cloud session. Release verification always includes all platforms.
 - The default target is the current pushed branch. Push reviewed work separately first.
   A mismatched local HEAD blocks dispatch. Uncommitted edits are excluded. Use
   `--branch <name>` to target another remote branch. Local-only tasks stay offline.
