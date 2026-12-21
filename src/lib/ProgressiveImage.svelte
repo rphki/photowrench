@@ -35,18 +35,19 @@
   {#if failed}
     <div class="failed">{t("image.cannotDisplay")}</div>
   {:else}
+    <!-- An empty URL means the image is still being prepared (web app): show nothing yet. -->
     {#key low}
-      <img class="low" src={low} {alt} draggable="false" onerror={() => (lowFailed = true)} />
+      {#if low}<img class="low" src={low} {alt} draggable="false" onerror={() => (lowFailed = true)} />{/if}
     {/key}
     {#key high}
-      <img
+      {#if high}<img
         class={["high", { loaded }]}
         src={high}
         alt=""
         draggable="false"
         onload={() => (loaded = true)}
         onerror={() => (highFailed = true)}
-      />
+      />{/if}
     {/key}
   {/if}
 </div>

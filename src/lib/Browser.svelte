@@ -95,6 +95,11 @@
   }
 </script>
 
+{#snippet thumb(src: string, name: string)}
+  <!-- An empty URL means the thumbnail is still being made (web app): keep the space empty. -->
+  {#if src}<img {src} alt={name} loading="lazy" decoding="async" draggable="false" />{/if}
+{/snippet}
+
 <svelte:window onkeydown={onKeydown} onresize={() => (previewWidth = clampPreview(previewWidth))} />
 
 <div class={["browser", { dragging }]}>
@@ -146,7 +151,7 @@
               title={image.name}
             >
               <div class="thumb">
-                <img src={imageUrl(image, THUMB)} alt={image.name} loading="lazy" decoding="async" draggable="false" />
+                {@render thumb(imageUrl(image, THUMB), image.name)}
               </div>
               <div class="name">{image.name}</div>
             </div>
