@@ -1,4 +1,3 @@
-mod edge_stretch;
 mod i18n;
 mod imaging;
 mod library;
@@ -6,9 +5,10 @@ mod save;
 
 use std::path::PathBuf;
 
-use edge_stretch::{EdgeStretchSettings, Mapping};
 use i18n::{Msg, tr, tr_with};
-use library::{ImageEntry, ImageInfo, OpenFolder};
+use library::{ImageEntry, OpenFolder};
+use photowrench_core::edge_stretch::{self, EdgeStretchSettings, Mapping};
+use photowrench_core::metadata::ImageInfo;
 use tauri::State;
 
 /// Opens a folder: remembers it as the allowed source and lists its images.
@@ -74,7 +74,7 @@ async fn render_corrected(
             img
         };
         let corrected = edge_stretch::apply(&img, &settings);
-        imaging::encode_jpeg(&corrected, 92).map_err(|e| e.to_string())
+        photowrench_core::codec::encode_jpeg(&corrected, 92).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())??;

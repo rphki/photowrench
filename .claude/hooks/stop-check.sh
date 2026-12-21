@@ -39,7 +39,8 @@ if [ -d node_modules ]; then
 fi
 
 if command -v cargo >/dev/null; then
-  run_if_changed src-tauri/target/.stop-check.sha256 "rust-lint rust-test" -- src-tauri
+  run_if_changed target/.stop-check.sha256 "rust-lint rust-test" -- \
+    src-tauri crates Cargo.toml Cargo.lock src/lib/i18n
 fi
 
 [ $failed -eq 0 ] || exit 2

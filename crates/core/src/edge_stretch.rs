@@ -256,30 +256,27 @@ where
     let channels = P::CHANNEL_COUNT as usize;
     let row_len = w as usize * channels;
 
-    use rayon::prelude::*;
-    out.par_chunks_mut(row_len)
-        .enumerate()
-        .for_each(|(row, dst)| {
-            // Pixel center, normalised to half the diagonal.
-            let y = (row as f64 + 0.5 - cy) / half;
-            for col in 0..w as usize {
-                let x = (col as f64 + 0.5 - cx) / half;
-                let Some((sx, sy)) = mapping.source_of(x, y) else {
-                    continue;
-                };
-                // Back to pixel coordinates; interpolate_bilinear expects origins, not centers.
-                let px = sx * half + cx - 0.5;
-                let py = sy * half + cy - 0.5;
-                if px < -0.5 || py < -0.5 || px > w as f64 - 0.5 || py > h as f64 - 0.5 {
-                    continue;
-                }
-                let px = px.clamp(0.0, (w - 1) as f64) as f32;
-                let py = py.clamp(0.0, (h - 1) as f64) as f32;
-                if let Some(p) = image::imageops::interpolate_bilinear(src, px, py) {
-                    dst[col * channels..(col + 1) * channels].copy_from_slice(p.channels());
-                }
+    crate::for_each_row(&mut out, row_len, |row, dst| {
+        // Pixel center, normalised to half the diagonal.
+        let y = (row as f64 + 0.5 - cy) / half;
+        for col in 0..w as usize {
+            let x = (col as f64 + 0.5 - cx) / half;
+            let Some((sx, sy)) = mapping.source_of(x, y) else {
+                continue;
+            };
+            // Back to pixel coordinates; interpolate_bilinear expects origins, not centers.
+            let px = sx * half + cx - 0.5;
+            let py = sy * half + cy - 0.5;
+            if px < -0.5 || py < -0.5 || px > w as f64 - 0.5 || py > h as f64 - 0.5 {
+                continue;
             }
-        });
+            let px = px.clamp(0.0, (w - 1) as f64) as f32;
+            let py = py.clamp(0.0, (h - 1) as f64) as f32;
+            if let Some(p) = image::imageops::interpolate_bilinear(src, px, py) {
+                dst[col * channels..(col + 1) * channels].copy_from_slice(p.channels());
+            }
+        }
+    });
     out
 }
 

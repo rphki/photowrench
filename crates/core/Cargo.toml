@@ -1,0 +1,23 @@
+[package]
+name = "photowrench-core"
+description = "PhotoWrench correction math, codecs and metadata, shared by the desktop and the web app"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+
+[features]
+default = ["parallel"]
+# Multi-threaded warp with rayon. Off in the WebAssembly build.
+parallel = ["dep:rayon"]
+# Test helpers for the desktop app's tests.
+test-util = []
+
+[dependencies]
+image.workspace = true
+kamadak-exif.workspace = true
+serde.workspace = true
+rayon = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true

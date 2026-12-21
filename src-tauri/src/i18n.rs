@@ -1,10 +1,14 @@
 //! UI language: detected once from the system, used for backend messages and the native menu.
 //! The frontend asks for the same language through the `ui_language` command, so webview and
 //! backend always agree. English is the base language and the fallback.
+//!
+//! The texts are not defined here: frontend and backend share the dictionaries in
+//! `src/lib/i18n/<lang>.json`. Backend keys start with `backend.`, `menu.` or `about.`.
 
 // The menu and the HEIC messages are only used on macOS.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use tauri::menu::{
@@ -63,7 +67,7 @@ pub fn lang() -> Lang {
     })
 }
 
-/// Messages the backend shows to the user. `{e}` is replaced with a detail by `tr_with`.
+/// Messages the backend shows to the user. `{detail}` is replaced by `tr_with`.
 #[derive(Clone, Copy, Debug)]
 pub enum Msg {
     FolderNotFound,
@@ -89,233 +93,76 @@ pub enum Msg {
     AboutLicense,
 }
 
+impl Msg {
+    /// Key of the message in the shared dictionaries (`src/lib/i18n/<lang>.json`).
+    fn key(self) -> &'static str {
+        use Msg::*;
+        match self {
+            FolderNotFound => "backend.folderNotFound",
+            NotAFolder => "backend.notAFolder",
+            FolderUnreadable => "backend.folderUnreadable",
+            ImageNotInFolder => "backend.imageNotInFolder",
+            NoFolderOpen => "backend.noFolderOpen",
+            SaveFailed => "backend.saveFailed",
+            TargetFolderMissing => "backend.targetFolderMissing",
+            HeicConvertFailed => "backend.heicConvertFailed",
+            HeicOpenUnsupported => "backend.heicOpenUnsupported",
+            HeicSaveFailed => "backend.heicSaveFailed",
+            HeicSaveUnsupported => "backend.heicSaveUnsupported",
+            MenuFile => "menu.file",
+            MenuEdit => "menu.edit",
+            MenuView => "menu.view",
+            MenuWindow => "menu.window",
+            MenuHelp => "menu.help",
+            AboutLicense => "about.license",
+        }
+    }
+}
+
+type Dictionary = HashMap<String, String>;
+
+/// The UI texts, shared with the frontend: one JSON file per language, compiled into the binary.
+fn source(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => include_str!("../../src/lib/i18n/en.json"),
+        Lang::De => include_str!("../../src/lib/i18n/de.json"),
+        Lang::Es => include_str!("../../src/lib/i18n/es.json"),
+        Lang::It => include_str!("../../src/lib/i18n/it.json"),
+        Lang::Fr => include_str!("../../src/lib/i18n/fr.json"),
+    }
+}
+
+fn parse(lang: Lang) -> Dictionary {
+    // The files are checked by the tests below, so a parse error cannot reach a release.
+    serde_json::from_str(source(lang)).unwrap_or_default()
+}
+
+fn dictionary(lang: Lang) -> &'static Dictionary {
+    static EN: OnceLock<Dictionary> = OnceLock::new();
+    static ACTIVE: OnceLock<Dictionary> = OnceLock::new();
+    if lang == Lang::En {
+        EN.get_or_init(|| parse(Lang::En))
+    } else {
+        ACTIVE.get_or_init(|| parse(lang))
+    }
+}
+
+/// Text for `key` in the UI language, English if the key is missing, the key itself as last resort.
+fn t(key: &'static str) -> &'static str {
+    [lang(), Lang::En]
+        .into_iter()
+        .find_map(|l| dictionary(l).get(key))
+        .map(String::as_str)
+        .unwrap_or(key)
+}
+
 pub fn tr(msg: Msg) -> &'static str {
-    text(lang(), msg)
+    t(msg.key())
 }
 
+/// Like [`tr`], with the `{detail}` placeholder filled in.
 pub fn tr_with(msg: Msg, detail: impl std::fmt::Display) -> String {
-    tr(msg).replace("{e}", &detail.to_string())
-}
-
-fn text(lang: Lang, msg: Msg) -> &'static str {
-    use Msg::*;
-    match lang {
-        Lang::En => match msg {
-            FolderNotFound => "Folder not found: {e}",
-            NotAFolder => "This is not a folder.",
-            FolderUnreadable => "The folder could not be read: {e}",
-            ImageNotInFolder => "The image is not in the opened folder.",
-            NoFolderOpen => "No folder is open.",
-            SaveFailed => "Saving failed: {e}",
-            TargetFolderMissing => "The target folder is missing.",
-            HeicConvertFailed => "sips could not convert the HEIC image.",
-            HeicOpenUnsupported => "HEIC is not supported on this platform yet.",
-            HeicSaveFailed => "sips could not save the image as HEIC.",
-            HeicSaveUnsupported => "HEIC cannot be saved on this platform yet.",
-            MenuFile => "File",
-            MenuEdit => "Edit",
-            MenuView => "View",
-            MenuWindow => "Window",
-            MenuHelp => "Help",
-            AboutLicense => "Code: Apache-2.0, icon: all rights reserved",
-        },
-        Lang::De => match msg {
-            FolderNotFound => "Ordner nicht gefunden: {e}",
-            NotAFolder => "Das ist kein Ordner.",
-            FolderUnreadable => "Der Ordner konnte nicht gelesen werden: {e}",
-            ImageNotInFolder => "Das Bild liegt nicht im geöffneten Ordner.",
-            NoFolderOpen => "Kein Ordner geöffnet.",
-            SaveFailed => "Speichern fehlgeschlagen: {e}",
-            TargetFolderMissing => "Der Zielordner fehlt.",
-            HeicConvertFailed => "sips konnte das HEIC-Bild nicht umwandeln.",
-            HeicOpenUnsupported => "HEIC wird auf dieser Plattform noch nicht unterstützt.",
-            HeicSaveFailed => "sips konnte das Bild nicht als HEIC speichern.",
-            HeicSaveUnsupported => "HEIC kann auf dieser Plattform noch nicht gespeichert werden.",
-            MenuFile => "Ablage",
-            MenuEdit => "Bearbeiten",
-            MenuView => "Darstellung",
-            MenuWindow => "Fenster",
-            MenuHelp => "Hilfe",
-            AboutLicense => "Code: Apache-2.0, Icon: alle Rechte vorbehalten",
-        },
-        Lang::Es => match msg {
-            FolderNotFound => "No se encontró la carpeta: {e}",
-            NotAFolder => "Esto no es una carpeta.",
-            FolderUnreadable => "No se pudo leer la carpeta: {e}",
-            ImageNotInFolder => "La imagen no está en la carpeta abierta.",
-            NoFolderOpen => "No hay ninguna carpeta abierta.",
-            SaveFailed => "No se pudo guardar: {e}",
-            TargetFolderMissing => "Falta la carpeta de destino.",
-            HeicConvertFailed => "sips no pudo convertir la imagen HEIC.",
-            HeicOpenUnsupported => "HEIC todavía no es compatible en esta plataforma.",
-            HeicSaveFailed => "sips no pudo guardar la imagen como HEIC.",
-            HeicSaveUnsupported => "Todavía no se puede guardar en HEIC en esta plataforma.",
-            MenuFile => "Archivo",
-            MenuEdit => "Edición",
-            MenuView => "Visualización",
-            MenuWindow => "Ventana",
-            MenuHelp => "Ayuda",
-            AboutLicense => "Código: Apache-2.0, icono: todos los derechos reservados",
-        },
-        Lang::It => match msg {
-            FolderNotFound => "Cartella non trovata: {e}",
-            NotAFolder => "Questa non è una cartella.",
-            FolderUnreadable => "Impossibile leggere la cartella: {e}",
-            ImageNotInFolder => "L'immagine non si trova nella cartella aperta.",
-            NoFolderOpen => "Nessuna cartella aperta.",
-            SaveFailed => "Salvataggio non riuscito: {e}",
-            TargetFolderMissing => "La cartella di destinazione non esiste.",
-            HeicConvertFailed => "sips non è riuscito a convertire l'immagine HEIC.",
-            HeicOpenUnsupported => "HEIC non è ancora supportato su questa piattaforma.",
-            HeicSaveFailed => "sips non è riuscito a salvare l'immagine in HEIC.",
-            HeicSaveUnsupported => "Su questa piattaforma non è ancora possibile salvare in HEIC.",
-            MenuFile => "File",
-            MenuEdit => "Modifica",
-            MenuView => "Vista",
-            MenuWindow => "Finestra",
-            MenuHelp => "Aiuto",
-            AboutLicense => "Codice: Apache-2.0, icona: tutti i diritti riservati",
-        },
-        Lang::Fr => match msg {
-            FolderNotFound => "Dossier introuvable : {e}",
-            NotAFolder => "Ce n'est pas un dossier.",
-            FolderUnreadable => "Impossible de lire le dossier : {e}",
-            ImageNotInFolder => "L'image ne se trouve pas dans le dossier ouvert.",
-            NoFolderOpen => "Aucun dossier n'est ouvert.",
-            SaveFailed => "Échec de l'enregistrement : {e}",
-            TargetFolderMissing => "Le dossier de destination est introuvable.",
-            HeicConvertFailed => "sips n'a pas pu convertir l'image HEIC.",
-            HeicOpenUnsupported => {
-                "Le format HEIC n'est pas encore pris en charge sur cette plateforme."
-            }
-            HeicSaveFailed => "sips n'a pas pu enregistrer l'image au format HEIC.",
-            HeicSaveUnsupported => {
-                "Le format HEIC ne peut pas encore être enregistré sur cette plateforme."
-            }
-            MenuFile => "Fichier",
-            MenuEdit => "Édition",
-            MenuView => "Présentation",
-            MenuWindow => "Fenêtre",
-            MenuHelp => "Aide",
-            AboutLicense => "Code : Apache-2.0, icône : tous droits réservés",
-        },
-    }
-}
-
-/// Texts of the predefined menu items, in the order of `MenuItems`.
-struct MenuItems {
-    about: &'static str,
-    services: &'static str,
-    hide: &'static str,
-    hide_others: &'static str,
-    show_all: &'static str,
-    quit: &'static str,
-    close_window: &'static str,
-    undo: &'static str,
-    redo: &'static str,
-    cut: &'static str,
-    copy: &'static str,
-    paste: &'static str,
-    select_all: &'static str,
-    fullscreen: &'static str,
-    minimize: &'static str,
-    zoom: &'static str,
-}
-
-/// `{app}` is replaced with the app name.
-fn menu_items(lang: Lang) -> MenuItems {
-    match lang {
-        Lang::En => MenuItems {
-            about: "About {app}",
-            services: "Services",
-            hide: "Hide {app}",
-            hide_others: "Hide Others",
-            show_all: "Show All",
-            quit: "Quit {app}",
-            close_window: "Close Window",
-            undo: "Undo",
-            redo: "Redo",
-            cut: "Cut",
-            copy: "Copy",
-            paste: "Paste",
-            select_all: "Select All",
-            fullscreen: "Enter Full Screen",
-            minimize: "Minimize",
-            zoom: "Zoom",
-        },
-        Lang::De => MenuItems {
-            about: "Über {app}",
-            services: "Dienste",
-            hide: "{app} ausblenden",
-            hide_others: "Andere ausblenden",
-            show_all: "Alle einblenden",
-            quit: "{app} beenden",
-            close_window: "Fenster schließen",
-            undo: "Widerrufen",
-            redo: "Wiederholen",
-            cut: "Ausschneiden",
-            copy: "Kopieren",
-            paste: "Einsetzen",
-            select_all: "Alles auswählen",
-            fullscreen: "Vollbildmodus aktivieren",
-            minimize: "Im Dock ablegen",
-            zoom: "Zoomen",
-        },
-        Lang::Es => MenuItems {
-            about: "Acerca de {app}",
-            services: "Servicios",
-            hide: "Ocultar {app}",
-            hide_others: "Ocultar otros",
-            show_all: "Mostrar todo",
-            quit: "Salir de {app}",
-            close_window: "Cerrar ventana",
-            undo: "Deshacer",
-            redo: "Rehacer",
-            cut: "Cortar",
-            copy: "Copiar",
-            paste: "Pegar",
-            select_all: "Seleccionar todo",
-            fullscreen: "Pantalla completa",
-            minimize: "Minimizar",
-            zoom: "Zoom",
-        },
-        Lang::It => MenuItems {
-            about: "Informazioni su {app}",
-            services: "Servizi",
-            hide: "Nascondi {app}",
-            hide_others: "Nascondi altre",
-            show_all: "Mostra tutte",
-            quit: "Esci da {app}",
-            close_window: "Chiudi finestra",
-            undo: "Annulla",
-            redo: "Ripristina",
-            cut: "Taglia",
-            copy: "Copia",
-            paste: "Incolla",
-            select_all: "Seleziona tutto",
-            fullscreen: "Attiva modalità a tutto schermo",
-            minimize: "Contrai",
-            zoom: "Ridimensiona",
-        },
-        Lang::Fr => MenuItems {
-            about: "À propos de {app}",
-            services: "Services",
-            hide: "Masquer {app}",
-            hide_others: "Masquer les autres",
-            show_all: "Tout afficher",
-            quit: "Quitter {app}",
-            close_window: "Fermer la fenêtre",
-            undo: "Annuler",
-            redo: "Rétablir",
-            cut: "Couper",
-            copy: "Copier",
-            paste: "Coller",
-            select_all: "Tout sélectionner",
-            fullscreen: "Passer en mode plein écran",
-            minimize: "Placer dans le Dock",
-            zoom: "Réduire/agrandir",
-        },
-    }
+    tr(msg).replace("{detail}", &detail.to_string())
 }
 
 const COPYRIGHT: &str = "Copyright 2026 Raphael Kirchner";
@@ -324,8 +171,7 @@ const COPYRIGHT: &str = "Copyright 2026 Raphael Kirchner";
 pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let pkg = app.package_info();
     let name = pkg.name.clone();
-    let m = menu_items(lang());
-    let named = |s: &str| s.replace("{app}", &name);
+    let named = |key: &'static str| t(key).replace("{app}", &name);
     let about_metadata = AboutMetadata {
         name: Some(name.clone()),
         version: Some(pkg.version.to_string()),
@@ -343,11 +189,11 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         tr(Msg::MenuWindow),
         true,
         &[
-            &PredefinedMenuItem::minimize(app, Some(m.minimize))?,
-            &PredefinedMenuItem::maximize(app, Some(m.zoom))?,
+            &PredefinedMenuItem::minimize(app, Some(t("menu.minimize")))?,
+            &PredefinedMenuItem::maximize(app, Some(t("menu.zoom")))?,
             #[cfg(target_os = "macos")]
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::close_window(app, Some(m.close_window))?,
+            &PredefinedMenuItem::close_window(app, Some(t("menu.closeWindow")))?,
         ],
     )?;
 
@@ -358,7 +204,11 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         true,
         &[
             #[cfg(not(target_os = "macos"))]
-            &PredefinedMenuItem::about(app, Some(&named(m.about)), Some(about_metadata.clone()))?,
+            &PredefinedMenuItem::about(
+                app,
+                Some(&named("menu.about")),
+                Some(about_metadata.clone()),
+            )?,
         ],
     )?;
 
@@ -371,15 +221,19 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 name.clone(),
                 true,
                 &[
-                    &PredefinedMenuItem::about(app, Some(&named(m.about)), Some(about_metadata))?,
+                    &PredefinedMenuItem::about(
+                        app,
+                        Some(&named("menu.about")),
+                        Some(about_metadata),
+                    )?,
                     &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::services(app, Some(m.services))?,
+                    &PredefinedMenuItem::services(app, Some(t("menu.services")))?,
                     &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::hide(app, Some(&named(m.hide)))?,
-                    &PredefinedMenuItem::hide_others(app, Some(m.hide_others))?,
-                    &PredefinedMenuItem::show_all(app, Some(m.show_all))?,
+                    &PredefinedMenuItem::hide(app, Some(&named("menu.hide")))?,
+                    &PredefinedMenuItem::hide_others(app, Some(t("menu.hideOthers")))?,
+                    &PredefinedMenuItem::show_all(app, Some(t("menu.showAll")))?,
                     &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::quit(app, Some(&named(m.quit)))?,
+                    &PredefinedMenuItem::quit(app, Some(&named("menu.quit")))?,
                 ],
             )?,
             #[cfg(not(any(
@@ -394,9 +248,9 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 tr(Msg::MenuFile),
                 true,
                 &[
-                    &PredefinedMenuItem::close_window(app, Some(m.close_window))?,
+                    &PredefinedMenuItem::close_window(app, Some(t("menu.closeWindow")))?,
                     #[cfg(not(target_os = "macos"))]
-                    &PredefinedMenuItem::quit(app, Some(&named(m.quit)))?,
+                    &PredefinedMenuItem::quit(app, Some(&named("menu.quit")))?,
                 ],
             )?,
             &Submenu::with_items(
@@ -404,13 +258,13 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 tr(Msg::MenuEdit),
                 true,
                 &[
-                    &PredefinedMenuItem::undo(app, Some(m.undo))?,
-                    &PredefinedMenuItem::redo(app, Some(m.redo))?,
+                    &PredefinedMenuItem::undo(app, Some(t("menu.undo")))?,
+                    &PredefinedMenuItem::redo(app, Some(t("menu.redo")))?,
                     &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::cut(app, Some(m.cut))?,
-                    &PredefinedMenuItem::copy(app, Some(m.copy))?,
-                    &PredefinedMenuItem::paste(app, Some(m.paste))?,
-                    &PredefinedMenuItem::select_all(app, Some(m.select_all))?,
+                    &PredefinedMenuItem::cut(app, Some(t("menu.cut")))?,
+                    &PredefinedMenuItem::copy(app, Some(t("menu.copy")))?,
+                    &PredefinedMenuItem::paste(app, Some(t("menu.paste")))?,
+                    &PredefinedMenuItem::select_all(app, Some(t("menu.selectAll")))?,
                 ],
             )?,
             #[cfg(target_os = "macos")]
@@ -418,7 +272,10 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 app,
                 tr(Msg::MenuView),
                 true,
-                &[&PredefinedMenuItem::fullscreen(app, Some(m.fullscreen))?],
+                &[&PredefinedMenuItem::fullscreen(
+                    app,
+                    Some(t("menu.fullscreen")),
+                )?],
             )?,
             &window_menu,
             &help_menu,
@@ -446,9 +303,51 @@ mod tests {
         assert_eq!(Lang::pick(["C"]), Lang::En);
     }
 
+    const ALL: [Lang; 5] = [Lang::En, Lang::De, Lang::Es, Lang::It, Lang::Fr];
+
     #[test]
     fn fills_detail() {
-        let s = text(Lang::En, Msg::SaveFailed).replace("{e}", "disk full");
+        let s = parse(Lang::En)[Msg::SaveFailed.key()].replace("{detail}", "disk full");
         assert_eq!(s, "Saving failed: disk full");
+    }
+
+    #[test]
+    fn dictionaries_parse_and_have_the_same_keys() {
+        let mut en: Vec<String> = parse(Lang::En).into_keys().collect();
+        en.sort();
+        assert!(en.len() > 50);
+        for lang in ALL {
+            let dict: Dictionary = serde_json::from_str(source(lang)).expect("valid JSON");
+            let mut keys: Vec<String> = dict.into_keys().collect();
+            keys.sort();
+            assert_eq!(keys, en, "{lang:?} has other keys than en.json");
+        }
+    }
+
+    #[test]
+    fn backend_keys_exist() {
+        use Msg::*;
+        let en = parse(Lang::En);
+        for msg in [
+            FolderNotFound,
+            NotAFolder,
+            FolderUnreadable,
+            ImageNotInFolder,
+            NoFolderOpen,
+            SaveFailed,
+            TargetFolderMissing,
+            HeicConvertFailed,
+            HeicOpenUnsupported,
+            HeicSaveFailed,
+            HeicSaveUnsupported,
+            MenuFile,
+            MenuEdit,
+            MenuView,
+            MenuWindow,
+            MenuHelp,
+            AboutLicense,
+        ] {
+            assert!(en.contains_key(msg.key()), "{msg:?}");
+        }
     }
 }

@@ -1,7 +1,4 @@
-import type { Messages } from "./en";
-
-// French typography: a narrow no-break space (U+202F) before ? and :, and inside « ».
-export const fr: Messages = {
+{
   "browser.openFolder": "Ouvrir un dossier…",
   "browser.imageCount.one": "{count} image",
   "browser.imageCount.other": "{count} images",
@@ -12,7 +9,6 @@ export const fr: Messages = {
   "browser.images": "Images",
   "browser.resizePreview": "Faire glisser pour redimensionner l'aperçu",
   "browser.noSelection": "Aucune sélection",
-
   "info.file": "Fichier",
   "info.size": "Taille",
   "info.dimensions": "Dimensions",
@@ -22,9 +18,7 @@ export const fr: Messages = {
   "info.focalLength": "Focale",
   "info.equiv35": "équiv. {mm} mm",
   "info.exposure": "Exposition",
-
   "image.cannotDisplay": "Impossible d'afficher cette image.",
-
   "editor.back": "‹ Vue d'ensemble",
   "editor.backTitle": "Retour à la vue d'ensemble (Échap)",
   "editor.previous": "Image précédente (←)",
@@ -39,19 +33,16 @@ export const fr: Messages = {
   "editor.computing": "Calcul…",
   "editor.savingFull": "Enregistrement en pleine résolution…",
   "editor.noWebgl": "WebGL2 n'est pas disponible, l'aperçu est calculé par le processeur.",
-
   "edgeStretch.title": "Edge Stretch Correction",
   "edgeStretch.modeGroup": "Type de correction",
   "edgeStretch.mode.off": "Désactivée",
   "edgeStretch.mode.offTitle": "Aucune correction",
   "edgeStretch.mode.hv": "Horizontal/Vertical",
-  "edgeStretch.mode.hvTitle":
-    "Pour les personnes et les objets ronds sur les bords gauche et droit, par ex. les photos de groupe",
+  "edgeStretch.mode.hvTitle": "Pour les personnes et les objets ronds sur les bords gauche et droit, par ex. les photos de groupe",
   "edgeStretch.mode.diagonal": "Diagonal",
   "edgeStretch.mode.diagonalTitle": "Pour les sujets étirés vers les coins",
   "edgeStretch.horizontal": "Horizontal",
-  "edgeStretch.horizontalTitle":
-    "100 conserve les proportions. Moins étire vers le bord, plus comprime vers le centre. Double-clic : réinitialiser",
+  "edgeStretch.horizontalTitle": "100 conserve les proportions. Moins étire vers le bord, plus comprime vers le centre. Double-clic : réinitialiser",
   "edgeStretch.vertical": "Vertical",
   "edgeStretch.verticalTitle": "Comprime verticalement le contenu des bords. Double-clic : réinitialiser",
   "edgeStretch.intensity": "Intensité",
@@ -60,9 +51,7 @@ export const fr: Messages = {
   "edgeStretch.focalLength": "Focale (équivalent 35 mm)",
   "edgeStretch.focalMissing": "Absente des données EXIF, valeur estimée. Veuillez vérifier.",
   "edgeStretch.focalFromExif": "d'après les données EXIF",
-  "edgeStretch.hint":
-    "Corrige la distorsion du grand-angle : les visages et les objets ronds sur les bords de l'image ne paraissent plus étirés. Double-cliquez sur un curseur pour le réinitialiser.",
-
+  "edgeStretch.hint": "Corrige la distorsion du grand-angle : les visages et les objets ronds sur les bords de l'image ne paraissent plus étirés. Double-cliquez sur un curseur pour le réinitialiser.",
   "dialog.cancel": "Annuler",
   "unsaved.title": "Modifications non enregistrées",
   "unsaved.message": "L'image actuelle comporte des modifications non enregistrées.",
@@ -77,4 +66,37 @@ export const fr: Messages = {
   "save.overwrite": "Écraser l'original",
   "save.done": "Enregistrée : {name}",
   "save.failed": "Échec de l'enregistrement",
-};
+  "backend.folderNotFound": "Dossier introuvable : {detail}",
+  "backend.notAFolder": "Ce n'est pas un dossier.",
+  "backend.folderUnreadable": "Impossible de lire le dossier : {detail}",
+  "backend.imageNotInFolder": "L'image ne se trouve pas dans le dossier ouvert.",
+  "backend.noFolderOpen": "Aucun dossier n'est ouvert.",
+  "backend.saveFailed": "Échec de l'enregistrement : {detail}",
+  "backend.targetFolderMissing": "Le dossier de destination est introuvable.",
+  "backend.heicConvertFailed": "sips n'a pas pu convertir l'image HEIC.",
+  "backend.heicOpenUnsupported": "Le format HEIC n'est pas encore pris en charge sur cette plateforme.",
+  "backend.heicSaveFailed": "sips n'a pas pu enregistrer l'image au format HEIC.",
+  "backend.heicSaveUnsupported": "Le format HEIC ne peut pas encore être enregistré sur cette plateforme.",
+  "menu.file": "Fichier",
+  "menu.edit": "Édition",
+  "menu.view": "Présentation",
+  "menu.window": "Fenêtre",
+  "menu.help": "Aide",
+  "about.license": "Code : Apache-2.0, icône : tous droits réservés",
+  "menu.about": "À propos de {app}",
+  "menu.services": "Services",
+  "menu.hide": "Masquer {app}",
+  "menu.hideOthers": "Masquer les autres",
+  "menu.showAll": "Tout afficher",
+  "menu.quit": "Quitter {app}",
+  "menu.closeWindow": "Fermer la fenêtre",
+  "menu.undo": "Annuler",
+  "menu.redo": "Rétablir",
+  "menu.cut": "Couper",
+  "menu.copy": "Copier",
+  "menu.paste": "Coller",
+  "menu.selectAll": "Tout sélectionner",
+  "menu.fullscreen": "Passer en mode plein écran",
+  "menu.minimize": "Placer dans le Dock",
+  "menu.zoom": "Réduire/agrandir"
+}

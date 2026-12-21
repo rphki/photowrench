@@ -1,10 +1,10 @@
 [package]
 name = "photowrench"
-version = "0.1.0"
+version.workspace = true
 description = "Correct photos taken with a phone"
-authors = ["rphki"]
-license = "Apache-2.0"
-edition = "2024"
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -20,25 +20,15 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "tiff", "webp", "gif", "bmp"] }
+serde.workspace = true
+serde_json.workspace = true
+image.workspace = true
+photowrench-core = { path = "../crates/core" }
 tauri-plugin-dialog = "2"
-kamadak-exif = "0.6.2"
 tokio = { version = "1", features = ["sync"] }
 percent-encoding = "2.3.2"
-rayon = "1.10"
 sys-locale = "0.3.2"
 
 
-# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
-[profile.release]
-codegen-units = 1
-lto = true
-opt-level = 3
-panic = "abort"
-strip = true
-
-# Optimise the image libraries in debug builds too, otherwise decoding is very slow.
-[profile.dev.package."*"]
-opt-level = 3
+[dev-dependencies]
+photowrench-core = { path = "../crates/core", features = ["test-util"] }

@@ -1,6 +1,4 @@
-import type { Messages } from "./en";
-
-export const de: Messages = {
+{
   "browser.openFolder": "Ordner öffnen …",
   "browser.imageCount.one": "{count} Bild",
   "browser.imageCount.other": "{count} Bilder",
@@ -11,7 +9,6 @@ export const de: Messages = {
   "browser.images": "Bilder",
   "browser.resizePreview": "Breite der Vorschau ändern",
   "browser.noSelection": "Keine Auswahl",
-
   "info.file": "Datei",
   "info.size": "Größe",
   "info.dimensions": "Abmessungen",
@@ -21,9 +18,7 @@ export const de: Messages = {
   "info.focalLength": "Brennweite",
   "info.equiv35": "{mm} mm KB",
   "info.exposure": "Belichtung",
-
   "image.cannotDisplay": "Bild kann nicht angezeigt werden.",
-
   "editor.back": "‹ Übersicht",
   "editor.backTitle": "Zurück zur Übersicht (Esc)",
   "editor.previous": "Vorheriges Bild (←)",
@@ -38,7 +33,6 @@ export const de: Messages = {
   "editor.computing": "Rechne …",
   "editor.savingFull": "Speichere in voller Auflösung …",
   "editor.noWebgl": "WebGL2 ist nicht verfügbar, die Vorschau wird auf der CPU gerechnet.",
-
   "edgeStretch.title": "Edge Stretch Correction",
   "edgeStretch.modeGroup": "Korrekturart",
   "edgeStretch.mode.off": "Aus",
@@ -48,8 +42,7 @@ export const de: Messages = {
   "edgeStretch.mode.diagonal": "Diagonal",
   "edgeStretch.mode.diagonalTitle": "Für Motive, die zu den Ecken hin gestreckt sind",
   "edgeStretch.horizontal": "Horizontal",
-  "edgeStretch.horizontalTitle":
-    "100 erhält die Proportionen. Weniger streckt zum Rand hin, mehr staucht zur Mitte. Doppelklick: zurücksetzen",
+  "edgeStretch.horizontalTitle": "100 erhält die Proportionen. Weniger streckt zum Rand hin, mehr staucht zur Mitte. Doppelklick: zurücksetzen",
   "edgeStretch.vertical": "Vertikal",
   "edgeStretch.verticalTitle": "Staucht den Inhalt am Rand vertikal. Doppelklick: zurücksetzen",
   "edgeStretch.intensity": "Intensität",
@@ -58,9 +51,7 @@ export const de: Messages = {
   "edgeStretch.focalLength": "Brennweite (KB-äquivalent)",
   "edgeStretch.focalMissing": "Keine Angabe in den EXIF-Daten, Wert geschätzt. Bitte prüfen.",
   "edgeStretch.focalFromExif": "aus den EXIF-Daten",
-  "edgeStretch.hint":
-    "Korrigiert Weitwinkel-Verzerrungen: Gesichter und runde Objekte am Bildrand wirken nicht mehr in die Breite gezogen. Doppelklick auf einen Regler setzt ihn zurück.",
-
+  "edgeStretch.hint": "Korrigiert Weitwinkel-Verzerrungen: Gesichter und runde Objekte am Bildrand wirken nicht mehr in die Breite gezogen. Doppelklick auf einen Regler setzt ihn zurück.",
   "dialog.cancel": "Abbrechen",
   "unsaved.title": "Ungesicherte Änderungen",
   "unsaved.message": "Das aktuelle Bild hat ungesicherte Änderungen.",
@@ -75,4 +66,37 @@ export const de: Messages = {
   "save.overwrite": "Original überschreiben",
   "save.done": "Gespeichert: {name}",
   "save.failed": "Speichern fehlgeschlagen",
-};
+  "backend.folderNotFound": "Ordner nicht gefunden: {detail}",
+  "backend.notAFolder": "Das ist kein Ordner.",
+  "backend.folderUnreadable": "Der Ordner konnte nicht gelesen werden: {detail}",
+  "backend.imageNotInFolder": "Das Bild liegt nicht im geöffneten Ordner.",
+  "backend.noFolderOpen": "Kein Ordner geöffnet.",
+  "backend.saveFailed": "Speichern fehlgeschlagen: {detail}",
+  "backend.targetFolderMissing": "Der Zielordner fehlt.",
+  "backend.heicConvertFailed": "sips konnte das HEIC-Bild nicht umwandeln.",
+  "backend.heicOpenUnsupported": "HEIC wird auf dieser Plattform noch nicht unterstützt.",
+  "backend.heicSaveFailed": "sips konnte das Bild nicht als HEIC speichern.",
+  "backend.heicSaveUnsupported": "HEIC kann auf dieser Plattform noch nicht gespeichert werden.",
+  "menu.file": "Ablage",
+  "menu.edit": "Bearbeiten",
+  "menu.view": "Darstellung",
+  "menu.window": "Fenster",
+  "menu.help": "Hilfe",
+  "about.license": "Code: Apache-2.0, Icon: alle Rechte vorbehalten",
+  "menu.about": "Über {app}",
+  "menu.services": "Dienste",
+  "menu.hide": "{app} ausblenden",
+  "menu.hideOthers": "Andere ausblenden",
+  "menu.showAll": "Alle einblenden",
+  "menu.quit": "{app} beenden",
+  "menu.closeWindow": "Fenster schließen",
+  "menu.undo": "Widerrufen",
+  "menu.redo": "Wiederholen",
+  "menu.cut": "Ausschneiden",
+  "menu.copy": "Kopieren",
+  "menu.paste": "Einsetzen",
+  "menu.selectAll": "Alles auswählen",
+  "menu.fullscreen": "Vollbildmodus aktivieren",
+  "menu.minimize": "Im Dock ablegen",
+  "menu.zoom": "Zoomen"
+}

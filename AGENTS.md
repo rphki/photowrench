@@ -14,10 +14,12 @@ when the table says so, instead of scanning the code:
 
 - Frontend type check: `npm run check`
 - Everything (type check, rustfmt, clippy, tests): `npm run check:all`; also runs in the git
-  `pre-push` hook and in CI. Fix formatting with `cd src-tauri && cargo fmt`.
-- All Rust tests: `cd src-tauri && cargo test`
-- One module or test: `cd src-tauri && cargo test edge_stretch::` or `cargo test <test_name>`
+  `pre-push` hook and in CI. Fix formatting with `cargo fmt --all`.
+- All Rust tests (from the repo root, a Cargo workspace): `cargo test`
+- One crate, module or test: `cargo test -p photowrench-core edge_stretch::` or `cargo test <test_name>`
   (tests sit in `#[cfg(test)] mod tests` inside each module)
+- WebAssembly crate: `cargo clippy -p photowrench-wasm --target wasm32-unknown-unknown`
+  (needs `rustup target add wasm32-unknown-unknown`)
 - Run the app: `npm run tauri dev`
 - On Linux, `cargo test` needs `libwebkit2gtk-4.1-dev` and `libgtk-3-dev`.
 
@@ -31,10 +33,11 @@ when the table says so, instead of scanning the code:
   as little as possible, often a single sentence. No history, dates or spec numbers in SPEC.md.
   When the structure changed (new module, command, data flow), update ARCHITECTURE.md as well.
 - Language: repo docs and code comments are in English. Never hardcode UI text: add it to
-  `src/lib/i18n/en.ts` and translate it in `de.ts`, `es.ts`, `it.ts` and `fr.ts`; backend texts shown
-  to the user go into `src-tauri/src/i18n.rs` (all five languages). Feature names
-  ("Edge Stretch Correction", "Center Bloat Correction") stay English in every language.
-- The correction math lives in `src-tauri/src/edge_stretch.rs` and is mirrored in
+  `src/lib/i18n/en.json` and translate it in `de.json`, `es.json`, `it.json` and `fr.json`. Backend
+  texts live in the same files (`backend.*`, `menu.*` keys) and are looked up by `src-tauri/src/i18n.rs`.
+  Feature names ("Edge Stretch Correction", "Center Bloat Correction") stay English in every language.
+- Code shared by desktop and web (math, codecs, EXIF) belongs in `crates/core`, never in `src-tauri`.
+- The correction math lives in `crates/core/src/edge_stretch.rs` and is mirrored in
   `src/lib/edgeStretchShader.ts`; `EdgeStretchSettings` must match in `edge_stretch.rs` and `src/lib/edgeStretch.ts`.
   Change them together (details in `.claude/rules/edge-stretch-math.md`).
 - Before committing: `npm run check:all` (the git hooks and the Stop hook enforce it).

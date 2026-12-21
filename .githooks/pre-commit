@@ -10,7 +10,7 @@ groups=()
 if grep -qE '^(src/|static/|package(-lock)?\.json$|tsconfig\.json$|vite\.config\.js$)' <<<"$staged"; then
   groups+=(frontend)
 fi
-if grep -qE '^src-tauri/' <<<"$staged"; then
+if grep -qE '^(src-tauri/|crates/|Cargo\.(toml|lock)$|src/lib/i18n/.*\.json$)' <<<"$staged"; then
   groups+=(rust-lint)
 fi
 

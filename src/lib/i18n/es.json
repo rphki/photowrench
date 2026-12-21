@@ -1,6 +1,4 @@
-import type { Messages } from "./en";
-
-export const es: Messages = {
+{
   "browser.openFolder": "Abrir carpeta…",
   "browser.imageCount.one": "{count} imagen",
   "browser.imageCount.other": "{count} imágenes",
@@ -11,7 +9,6 @@ export const es: Messages = {
   "browser.images": "Imágenes",
   "browser.resizePreview": "Arrastra para cambiar el ancho de la vista previa",
   "browser.noSelection": "Nada seleccionado",
-
   "info.file": "Archivo",
   "info.size": "Tamaño",
   "info.dimensions": "Dimensiones",
@@ -21,9 +18,7 @@ export const es: Messages = {
   "info.focalLength": "Distancia focal",
   "info.equiv35": "equiv. {mm} mm",
   "info.exposure": "Exposición",
-
   "image.cannotDisplay": "No se puede mostrar esta imagen.",
-
   "editor.back": "‹ Vista general",
   "editor.backTitle": "Volver a la vista general (Esc)",
   "editor.previous": "Imagen anterior (←)",
@@ -38,19 +33,16 @@ export const es: Messages = {
   "editor.computing": "Calculando…",
   "editor.savingFull": "Guardando a resolución completa…",
   "editor.noWebgl": "WebGL2 no está disponible; la vista previa se calcula en la CPU.",
-
   "edgeStretch.title": "Edge Stretch Correction",
   "edgeStretch.modeGroup": "Tipo de corrección",
   "edgeStretch.mode.off": "Desactivada",
   "edgeStretch.mode.offTitle": "Sin corrección",
   "edgeStretch.mode.hv": "Horizontal/Vertical",
-  "edgeStretch.mode.hvTitle":
-    "Para personas y objetos redondos en los bordes izquierdo y derecho, p. ej. fotos de grupo",
+  "edgeStretch.mode.hvTitle": "Para personas y objetos redondos en los bordes izquierdo y derecho, p. ej. fotos de grupo",
   "edgeStretch.mode.diagonal": "Diagonal",
   "edgeStretch.mode.diagonalTitle": "Para motivos estirados hacia las esquinas",
   "edgeStretch.horizontal": "Horizontal",
-  "edgeStretch.horizontalTitle":
-    "100 mantiene las proporciones. Menos estira hacia el borde, más comprime hacia el centro. Doble clic: restablecer",
+  "edgeStretch.horizontalTitle": "100 mantiene las proporciones. Menos estira hacia el borde, más comprime hacia el centro. Doble clic: restablecer",
   "edgeStretch.vertical": "Vertical",
   "edgeStretch.verticalTitle": "Comprime verticalmente el contenido de los bordes. Doble clic: restablecer",
   "edgeStretch.intensity": "Intensidad",
@@ -59,9 +51,7 @@ export const es: Messages = {
   "edgeStretch.focalLength": "Distancia focal (equivalente a 35 mm)",
   "edgeStretch.focalMissing": "No figura en los datos EXIF; valor estimado. Compruébalo.",
   "edgeStretch.focalFromExif": "de los datos EXIF",
-  "edgeStretch.hint":
-    "Corrige la distorsión del gran angular: las caras y los objetos redondos en los bordes de la imagen ya no parecen estirados. Haz doble clic en un control deslizante para restablecerlo.",
-
+  "edgeStretch.hint": "Corrige la distorsión del gran angular: las caras y los objetos redondos en los bordes de la imagen ya no parecen estirados. Haz doble clic en un control deslizante para restablecerlo.",
   "dialog.cancel": "Cancelar",
   "unsaved.title": "Cambios sin guardar",
   "unsaved.message": "La imagen actual tiene cambios sin guardar.",
@@ -76,4 +66,37 @@ export const es: Messages = {
   "save.overwrite": "Sobrescribir original",
   "save.done": "Guardado: {name}",
   "save.failed": "No se pudo guardar",
-};
+  "backend.folderNotFound": "No se encontró la carpeta: {detail}",
+  "backend.notAFolder": "Esto no es una carpeta.",
+  "backend.folderUnreadable": "No se pudo leer la carpeta: {detail}",
+  "backend.imageNotInFolder": "La imagen no está en la carpeta abierta.",
+  "backend.noFolderOpen": "No hay ninguna carpeta abierta.",
+  "backend.saveFailed": "No se pudo guardar: {detail}",
+  "backend.targetFolderMissing": "Falta la carpeta de destino.",
+  "backend.heicConvertFailed": "sips no pudo convertir la imagen HEIC.",
+  "backend.heicOpenUnsupported": "HEIC todavía no es compatible en esta plataforma.",
+  "backend.heicSaveFailed": "sips no pudo guardar la imagen como HEIC.",
+  "backend.heicSaveUnsupported": "Todavía no se puede guardar en HEIC en esta plataforma.",
+  "menu.file": "Archivo",
+  "menu.edit": "Edición",
+  "menu.view": "Visualización",
+  "menu.window": "Ventana",
+  "menu.help": "Ayuda",
+  "about.license": "Código: Apache-2.0, icono: todos los derechos reservados",
+  "menu.about": "Acerca de {app}",
+  "menu.services": "Servicios",
+  "menu.hide": "Ocultar {app}",
+  "menu.hideOthers": "Ocultar otros",
+  "menu.showAll": "Mostrar todo",
+  "menu.quit": "Salir de {app}",
+  "menu.closeWindow": "Cerrar ventana",
+  "menu.undo": "Deshacer",
+  "menu.redo": "Rehacer",
+  "menu.cut": "Cortar",
+  "menu.copy": "Copiar",
+  "menu.paste": "Pegar",
+  "menu.selectAll": "Seleccionar todo",
+  "menu.fullscreen": "Pantalla completa",
+  "menu.minimize": "Minimizar",
+  "menu.zoom": "Zoom"
+}

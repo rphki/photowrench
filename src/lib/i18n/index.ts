@@ -1,9 +1,24 @@
 import { invoke } from "@tauri-apps/api/core";
-import { de } from "./de";
-import { en, type MessageKey, type Messages } from "./en";
-import { es } from "./es";
-import { fr } from "./fr";
-import { it } from "./it";
+/**
+ * UI texts. `en.json` is the base language and defines the keys; every other dictionary must have
+ * exactly the same keys (missing keys fail `npm run check`, a Rust test in `i18n.rs` also catches
+ * extra ones). The Rust backend reads the same files for its messages and the native menu
+ * (`backend.*`, `menu.*`, `about.*`). `{name}` is a placeholder filled by `t()`; keys ending in
+ * `.one` / `.other` are plural forms. Feature names stay English in every language.
+ */
+import deJson from "./de.json";
+import en from "./en.json";
+import esJson from "./es.json";
+import frJson from "./fr.json";
+import itJson from "./it.json";
+
+export type MessageKey = keyof typeof en;
+export type Messages = Record<MessageKey, string>;
+
+const de: Messages = deJson;
+const es: Messages = esJson;
+const fr: Messages = frJson;
+const it: Messages = itJson;
 
 export type Lang = "en" | "de" | "es" | "it" | "fr";
 

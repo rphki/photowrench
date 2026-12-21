@@ -70,7 +70,7 @@ npm run check:all      # type check, rustfmt, clippy and Rust tests
 
 ### Publishing a new version
 
-1. Bump the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
+1. Bump the version in `src-tauri/tauri.conf.json`, `Cargo.toml` (workspace root) and `package.json`.
 2. Commit and push a matching tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`.
 3. The workflow `.github/workflows/release.yml` builds for macOS, Windows and Linux (takes about 15–20 minutes)
    and creates a draft release with all files.
