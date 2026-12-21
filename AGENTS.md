@@ -24,8 +24,10 @@ when the table says so, instead of scanning the code:
   [WORKFLOW.md](WORKFLOW.md). Return the verified ready-for-review PR URL and local results.
   Ordinary PRs have no automatic CI. Only dispatch `npm run task:verify -- <targets>` or
   watch a specific run on request. Report its SHA and URL. Never attest local verification
-  from a cloud session. For an authorized release, follow the full manual verification
-  procedure in WORKFLOW.md before packaging. Never merge without explicit authorization.
+  from a cloud session. For authorized releases follow the mandatory
+  Release workflow in WORKFLOW.md. Verify the run SHA and assets, preserve the proof
+  comment and leave publication to the user. Never dispatch a release or Pages deployment
+  as a test. Never merge without explicit authorization.
   These rules apply with or without hooks. Report blockers and a safe resume point.
 - Keep developer docs current. Update README for setup or command changes, WORKFLOW for
   process, Git or CI, AGENTS for agent duties, ARCHITECTURE for structural changes and

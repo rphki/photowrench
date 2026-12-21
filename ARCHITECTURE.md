@@ -189,15 +189,24 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
   `.githooks/` (enabled by the `prepare` script via `core.hooksPath`): `pre-commit` runs the fast
   groups for the staged files, `pre-push` runs everything.
 - `.github/workflows/ci.yml` accepts manual dispatch and reusable workflow calls. A
-  frontend job validates the requested SHA and computes the native matrix. Optional
-  Web and native jobs have read-only access. Ordinary pushes and PRs run no jobs.
+  frontend job validates the requested SHA and computes the native matrix. Only the
+  reusable call exposes packaging. Each OS checks and packages in the same job. The
+  frontend SHA and distinct artifact IDs flow back to the caller. Platform jobs have
+  read-only access. Ordinary pushes and PRs run no jobs.
 - Web app: `npm run build:web` (WASM core via `scripts/build-wasm.sh`, needs the wasm32 target
   and `wasm-bindgen-cli` in the crate's version, then `vite build --mode web` into `build-web/`);
-  `npm run dev:web` serves it on port 1430. `.github/workflows/web.yml` verifies declarations,
-  builds and deploys to Pages on manual dispatch only.
+  `npm run dev:web` serves it on port 1430. `.github/actions/build-web` shares WASM lint,
+  declaration verification and the Pages build. `.github/workflows/web.yml` forwards
+  release publication to a main-branch dispatch pinned to the published SHA. Manual
+  dispatch rebuilds main or a verified release. Only the final job has Pages write
+  access. The workflow serializes deployments and rejects stale requests.
 - Config: `src-tauri/tauri.conf.json`, permissions in `src-tauri/capabilities/default.json`.
-- `.github/workflows/release.yml` (tauri-action) builds unsigned macOS universal, Windows and
-  Linux bundles on a `v*` tag and creates a draft GitHub Release.
+- `.github/workflows/release.yml` requires the full reusable suite on a version tag
+  or manual request. `scripts/release.py` validates versions, tag identity and artifacts,
+  verifies installer digests after upload and binds the site digest, commit and run ID
+  to the draft via an HTML comment. Only the final draft job writes release contents.
+  Pages restores the matching site or verifies and rebuilds the exact commit on expiry.
+  `scripts/test_release.py` uses isolated fixtures for both paths.
 - The version lives in three places: `tauri.conf.json`, the workspace `Cargo.toml`, `package.json`.
   The workspace root also holds `Cargo.lock`, the release profiles and `target/`.
 

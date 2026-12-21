@@ -26,6 +26,17 @@ on:
         description: Optional commit guard for CLI requests
         type: string
   workflow_call:
+    outputs:
+      frontend:
+        value: ${{ jobs.frontend.outputs.built }}
+      linux:
+        value: ${{ jobs.native.outputs.linux }}
+      macos:
+        value: ${{ jobs.native.outputs.macos }}
+      windows:
+        value: ${{ jobs.native.outputs.windows }}
+      web:
+        value: ${{ jobs.web.outputs.site }}
     inputs:
       linux:
         type: boolean
@@ -37,6 +48,8 @@ on:
         type: boolean
       build:
         type: boolean
+      package:
+        type: boolean
 
 permissions:
   contents: read
@@ -46,6 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       runners: ${{ steps.plan.outputs.runners }}
+      built: ${{ steps.production.outputs.built }}
     steps:
       - name: Validate revision and select native runners
         id: plan
@@ -58,7 +72,9 @@ jobs:
             throw new Error('Branch changed before dispatch');
           const runners = ['ubuntu', 'macos', 'windows']
             .filter(os => options[os === 'ubuntu' ? 'linux' : os])
-            .map(os => os + '-latest');
+            .map(os => options.package && os === 'ubuntu' ? 'ubuntu-22.04' : os + '-latest');
+          if (options.package && (runners.length !== 3 || !options.web || !options.build))
+            throw new Error('Packaging requires the complete release plan');
           if (!runners.length && !options.web) throw new Error('Select at least one target');
           console.log('runners=' + JSON.stringify(runners));
           JS
@@ -73,9 +89,18 @@ jobs:
       - run: npm run test:workflow
       - run: node --test scripts/viewer-zoom.test.mjs
       - run: npm run check
+      - if: inputs.package
+        id: production
+        run: |
+          npm run build
+          echo "built=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
   native:
     needs: frontend
+    outputs:
+      linux: ${{ steps.receipt.outputs.Linux }}
+      macos: ${{ steps.receipt.outputs.macOS }}
+      windows: ${{ steps.receipt.outputs.Windows }}
     if: inputs.linux || inputs.macos || inputs.windows
     strategy:
       fail-fast: false
@@ -95,7 +120,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev
-      - run: cargo fmt --all --check
+      - if: inputs.package && runner.os == 'Linux'
+        run: sudo apt-get install -y libappindicator3-dev patchelf xdg-utils
+      - if: inputs.package && runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - if: ${{ !inputs.package || runner.os == 'Linux' }}
+        run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       - uses: actions/setup-node@v4
@@ -105,34 +135,61 @@ jobs:
           cache: npm
       - if: inputs.build
         run: npm ci
-      - if: inputs.build
+      - if: inputs.build && !inputs.package
         run: npm run tauri build -- --no-bundle
+      - name: Bundle checked desktop target
+        if: inputs.package
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) npm run tauri build -- --bundles appimage,deb ;;
+            macOS)
+              npm run tauri build -- --target universal-apple-darwin --bundles dmg
+              lipo target/universal-apple-darwin/release/photowrench -verify_arch arm64 x86_64
+              ;;
+            Windows) npm run tauri build -- --bundles msi,nsis ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        id: artifact
+        if: inputs.package
+        with:
+          name: release-${{ github.sha }}-${{ runner.os }}
+          if-no-files-found: error
+          overwrite: true
+          path: |
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/msi/*.msi
+            target/release/bundle/nsis/*.exe
+            target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+      - if: inputs.package
+        id: receipt
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
+        run: echo "$RUNNER_OS=$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
 
   web:
     needs: frontend
+    outputs:
+      site: ${{ steps.artifact.outputs.artifact-id }}
     if: inputs.web
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/build-web
         with:
-          components: clippy
-          targets: wasm32-unknown-unknown
-      - uses: swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
+          build: ${{ inputs.build }}
+      - uses: actions/upload-artifact@v4
+        id: artifact
+        if: inputs.package
         with:
-          tool: wasm-bindgen@0.2.130
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: npm
-      - run: npm ci
-      - run: cargo clippy -p photowrench-wasm --target wasm32-unknown-unknown -- -D warnings
-      - run: npm run build:wasm
-      - run: git diff --exit-code HEAD -- src/lib/wasm/photowrench_wasm.d.ts
-      - if: inputs.build
-        run: npx vite build --mode web
-        env:
-          BASE_PATH: /${{ github.event.repository.name }}
+          name: release-${{ github.sha }}-web
+          path: build-web/
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true

@@ -287,6 +287,11 @@ test('ordinary events allocate no runners and the platform planner validates its
   assert.equal(plan({ windows: true, linux: true }).stdout.trim(), 'runners=["ubuntu-latest","windows-latest"]');
   assert.equal(plan({ web: true }).stdout.trim(), 'runners=[]');
   assert.equal(plan({ macos: true }).stdout.trim(), 'runners=["macos-latest"]');
+  const full = { package: true, build: true, linux: true, macos: true, windows: true, web: true };
+  assert.equal(plan(full).stdout.trim(), 'runners=["ubuntu-22.04","macos-latest","windows-latest"]');
+  for (const key of ['build', 'linux', 'macos', 'windows', 'web']) {
+    assert.notEqual(plan({ ...full, [key]: false }).status, 0);
+  }
   assert.notEqual(plan({}).status, 0);
   assert.notEqual(plan({ web: true, expected_sha: 'other' }).status, 0);
 });

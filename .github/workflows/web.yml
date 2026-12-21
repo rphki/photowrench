@@ -1,52 +1,74 @@
 name: Deploy web
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Published version tag for retry or rollback (blank for main)
+        type: string
+      published_sha:
+        description: Commit guard supplied by the publication event (leave blank manually)
+        type: string
 
+# The github-pages environment accepts deployments from main only. Serialize the
+# entire build and deployment, independently of the short tag-to-main handoff.
 concurrency:
-  group: web-${{ github.ref }}
-  cancel-in-progress: true
+  group: pages-${{ github.event_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  publication:
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - uses: swatinem/rust-cache@v2
-        with:
-          key: wasm
-
-      # Must match the wasm-bindgen crate version in crates/wasm/Cargo.toml.
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-bindgen@0.2.130
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: npm
-
-      - run: npm ci
-
-      - name: WebAssembly core
-        run: npm run build:wasm
-      - name: Committed TypeScript types of the core are up to date
-        run: git diff --exit-code src/lib/wasm/photowrench_wasm.d.ts
-
-      - name: Pages base path
-        id: pages
-        uses: actions/configure-pages@v5
-
-      - name: Build
-        run: npx vite build --mode web
+      - name: Request deployment on main for the published revision
         env:
-          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh workflow run web.yml --ref main -f "release=$TAG" -f "published_sha=$GITHUB_SHA"
 
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - name: Require the protected deployment branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Select main as the workflow branch. Use the release input to roll back."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select revision and retrieve verified site when available
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release }}
+          PUBLISHED_SHA: ${{ inputs.published_sha }}
+        run: python3 scripts/release.py pages
+      - uses: actions/checkout@v4
+        if: steps.source.outputs.restored == 'false'
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/build-web
+        if: steps.source.outputs.restored == 'false'
+        with:
+          build: 'true'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build-web
@@ -63,3 +85,8 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Report deployment
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}
+          REVISION: ${{ needs.build.outputs.sha }}
+        run: echo "Deployed $REVISION to $URL" >> "$GITHUB_STEP_SUMMARY"
