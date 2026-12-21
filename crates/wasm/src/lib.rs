@@ -6,6 +6,7 @@
 
 use std::io::Cursor;
 
+use photowrench_core::center_bloat;
 use photowrench_core::codec;
 use photowrench_core::correction::{self, Mapping, Settings};
 use photowrench_core::metadata;
@@ -94,4 +95,10 @@ pub fn render_rgba(
     codec::write_jpeg(&corrected, codec::JPEG_QUALITY, None, None, &mut out)
         .map_err(|e| JsError::new(&e.to_string()))?;
     Ok(out)
+}
+
+/// Finds faces in a grayscale image (one byte per pixel, about 1200 px), as on the desktop.
+#[wasm_bindgen(js_name = detectFaces)]
+pub fn detect_faces(gray: &[u8], width: u32, height: u32) -> Result<JsValue, JsError> {
+    to_js(&center_bloat::detect_faces(gray, width, height))
 }

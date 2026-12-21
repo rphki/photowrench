@@ -1,8 +1,11 @@
 /**
  * Fragment shader of the GPU preview. It computes the same inverse mapping as
- * `Mapping::source_of` in `crates/core/src/correction.rs` (with the edge stretch step from
- * `edge_stretch.rs`); mirror changes made there.
+ * `Mapping::source_of` in `crates/core/src/correction.rs` (with the steps from `edge_stretch.rs`,
+ * `perspective.rs` and `center_bloat.rs`); mirror changes made there.
  */
+
+/** Face slots of the shader, same as `MAX_FACES` in center_bloat.rs. */
+export const SHADER_FACES = 8;
 export const VERTEX_SHADER = `#version 300 es
 in vec2 position;
 out vec2 vUv;
@@ -24,6 +27,9 @@ uniform float scale;     // zoom for the auto crop
 uniform vec2 aspect;     // aspect factors (x, y)
 uniform mat3 homography; // inverse perspective homography (corrected -> original)
 uniform vec2 halfSize;   // half width/height in half image diagonals
+uniform int faceCount;
+uniform vec4 faceEllipse[8]; // cx, cy, rx, ry
+uniform vec4 faceParams[8];  // cos, sin, k, e
 in vec2 vUv;
 out vec4 color;
 
@@ -65,6 +71,36 @@ bool edgeStretch(inout vec2 p) {
   return true;
 }
 
+// Inverse of the Center Bloat Correction of one face (FaceMapping::source_of).
+vec2 faceSource(vec2 p, vec4 ell, vec4 par) {
+  vec2 d = p - ell.xy;
+  vec2 local = vec2(d.x * par.x + d.y * par.y, -d.x * par.y + d.y * par.x) / ell.zw;
+  float rhoOut = length(local);
+  if (rhoOut >= 1.0 || rhoOut < 1e-9) return p;
+  float k = par.z;
+  float e = par.w;
+  float rho = rhoOut;
+  for (int i = 0; i < 6; i++) {
+    float base = 1.0 - k * (1.0 - rho * rho);
+    float s = pow(base, e);
+    float ds = e * pow(base, e - 1.0) * 2.0 * k * rho;
+    rho = clamp(rho - (rho * s - rhoOut) / (s + rho * ds), rhoOut, 1.0);
+  }
+  vec2 u = local * (rho / rhoOut) * ell.zw;
+  return ell.xy + vec2(u.x * par.x - u.y * par.y, u.x * par.y + u.y * par.x);
+}
+
+vec2 facesSource(vec2 p) {
+  for (int i = 0; i < 8; i++) {
+    if (i >= faceCount) break;
+    vec2 d = p - faceEllipse[i].xy;
+    vec4 par = faceParams[i];
+    vec2 local = vec2(d.x * par.x + d.y * par.y, -d.x * par.y + d.y * par.x) / faceEllipse[i].zw;
+    if (length(local) < 1.0) return faceSource(p, faceEllipse[i], par);
+  }
+  return p;
+}
+
 void main() {
   vec2 p = (vUv - 0.5) * 2.0 * halfSize;
   if (corrected) {
@@ -72,7 +108,7 @@ void main() {
     if (!edgeStretch(p)) { color = vec4(0.0); return; }
     vec3 h = homography * vec3(p, 1.0);
     if (h.z <= 1e-9) { color = vec4(0.0); return; }
-    p = h.xy / h.z;
+    p = facesSource(h.xy / h.z);
   }
   vec2 uv = p / (2.0 * halfSize) + 0.5;
   if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { color = vec4(0.0); return; }

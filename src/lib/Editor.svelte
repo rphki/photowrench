@@ -4,13 +4,17 @@
   import ProgressiveImage from "./ProgressiveImage.svelte";
   import CorrectionCanvas from "./CorrectionCanvas.svelte";
   import GuideLines from "./GuideLines.svelte";
+  import FaceEditor from "./FaceEditor.svelte";
   import { t, tn } from "./i18n";
   import {
     DEFAULT_FOCAL_LENGTH,
     EDGE_STRETCH_DEFAULTS,
     PERSPECTIVE_DEFAULTS,
     PERSPECTIVE_RANGES,
+    DISTANCE_RANGE,
+    STRENGTH_DEFAULT,
     correctionMapping,
+    detectFaces,
     renderCorrected,
     sanitized,
     solvePerspective,
@@ -139,8 +143,48 @@
 
   function toggleLineMode(kind: LineKind) {
     app.lineMode = app.lineMode === kind ? null : kind;
+    app.faceMode = false;
     app.showOriginal = false;
   }
+
+  // Center Bloat Correction: detect faces the first time it is switched on for an image.
+  let detecting = $state(false);
+  let detectError = $state<string | null>(null);
+
+  async function runDetection() {
+    const entry = app.current;
+    if (!entry) return;
+    detecting = true;
+    detectError = null;
+    try {
+      const faces = await detectFaces(entry.path);
+      if (app.current?.path !== entry.path) return;
+      app.settings.centerBloat.faces = faces;
+      app.facesDetected = true;
+      app.faceMode = true;
+      app.lineMode = null;
+    } catch (e) {
+      detectError = e instanceof Error ? e.message : String(e);
+    } finally {
+      detecting = false;
+    }
+  }
+
+  function toggleCenterBloat(enabled: boolean) {
+    app.settings.centerBloat.enabled = enabled;
+    app.showOriginal = false;
+    if (enabled && !app.facesDetected) runDetection();
+    if (!enabled) app.faceMode = false;
+  }
+
+  function toggleFaceMode() {
+    app.faceMode = !app.faceMode;
+    app.lineMode = null;
+    app.showOriginal = false;
+  }
+
+  /** Distance shown on the slider: the set value, or the estimate for the first face. */
+  const estimatedDistance = $derived(mapping?.faces[0]?.distanceCm);
 
   let guideLines = $state<{ cancel: () => boolean } | null>(null);
 
@@ -179,6 +223,11 @@
       if (!guideLines?.cancel()) app.lineMode = null;
       return;
     }
+    if (e.key === "Escape" && app.faceMode) {
+      e.preventDefault();
+      app.faceMode = false;
+      return;
+    }
     if (e.key.toLowerCase() === "c" && app.active && !(target?.tagName === "INPUT" && (target as HTMLInputElement).type === "number")) {
       e.preventDefault();
       app.showOriginal = !app.showOriginal;
@@ -201,7 +250,7 @@
   const saveShortcut = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘S" : "Ctrl+S";
 
   /** The corrected image is shown (not the original, not the guide line editor). */
-  const showCorrected = $derived(app.active && !app.showOriginal && app.lineMode === null);
+  const showCorrected = $derived(app.active && !app.showOriginal && app.lineMode === null && !app.faceMode);
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -251,7 +300,9 @@
               onunsupported={() => (gpu = false)}
             >
               {#snippet overlay()}
-                {#if app.lineMode && size}
+                {#if app.faceMode && size}
+                  <FaceEditor width={size.width} height={size.height} bind:faces={app.settings.centerBloat.faces} />
+                {:else if app.lineMode && size}
                   <GuideLines
                     bind:this={guideLines}
                     width={size.width}
@@ -391,6 +442,73 @@
         </label>
       {/each}
       <p class="hint">{t("perspective.hint")}</p>
+
+      <h2>{t("centerBloat.title")}</h2>
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={app.settings.centerBloat.enabled}
+          onchange={(e) => toggleCenterBloat(e.currentTarget.checked)}
+        />
+        {t("centerBloat.enable")}
+      </label>
+      {#if app.settings.centerBloat.enabled}
+        {#if detecting}
+          <p class="line-status">{t("centerBloat.detecting")}</p>
+        {:else if detectError}
+          <p class="line-status warn">{t("centerBloat.detectFailed", { error: detectError })}</p>
+        {:else if app.settings.centerBloat.faces.length === 0}
+          <p class="line-status warn">{t("centerBloat.noFaces")}</p>
+        {:else}
+          <p class="line-status">{tn("centerBloat.faceCount", app.settings.centerBloat.faces.length)}</p>
+        {/if}
+        {#if gpu}
+          <div class="lines">
+            <button class={{ selected: app.faceMode }} aria-pressed={app.faceMode} onclick={toggleFaceMode}
+              >{t("centerBloat.editFaces")}</button
+            >
+            <button onclick={runDetection} disabled={detecting}>{t("centerBloat.detectAgain")}</button>
+          </div>
+          {#if app.faceMode}
+            <p class="hint">{t("centerBloat.editHint")}</p>
+            <button class="small" onclick={() => (app.faceMode = false)}>{t("perspective.done")}</button>
+          {/if}
+        {/if}
+        <label class="slider">
+          <span>{t("centerBloat.strength")} <output>{app.settings.centerBloat.strength}</output></span>
+          <input
+            type="range"
+            min="0"
+            max="200"
+            bind:value={app.settings.centerBloat.strength}
+            ondblclick={() => (app.settings.centerBloat.strength = STRENGTH_DEFAULT)}
+            title={t("centerBloat.strengthTitle")}
+          />
+        </label>
+        <label class="slider">
+          <span>
+            {t("centerBloat.distance")}
+            <output>
+              {#if app.settings.centerBloat.distanceCm === null}
+                {estimatedDistance ? t("centerBloat.autoDistance", { cm: Math.round(estimatedDistance) }) : "–"}
+              {:else}
+                {app.settings.centerBloat.distanceCm} cm
+              {/if}
+            </output>
+          </span>
+          <input
+            type="range"
+            min={DISTANCE_RANGE.min}
+            max={DISTANCE_RANGE.max}
+            value={app.settings.centerBloat.distanceCm ??
+              Math.min(DISTANCE_RANGE.max, Math.max(DISTANCE_RANGE.min, Math.round(estimatedDistance ?? 40)))}
+            oninput={(e) => (app.settings.centerBloat.distanceCm = Number(e.currentTarget.value))}
+            ondblclick={() => (app.settings.centerBloat.distanceCm = null)}
+            title={t("centerBloat.distanceTitle")}
+          />
+        </label>
+      {/if}
+      <p class="hint">{t("centerBloat.hint")}</p>
 
       <h2>{t("correction.common")}</h2>
       <label class="check">

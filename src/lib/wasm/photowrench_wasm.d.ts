@@ -7,6 +7,11 @@
 export function correctionMapping(settings: any, width: number, height: number): any;
 
 /**
+ * Finds faces in a grayscale image (one byte per pixel, about 1200 px), as on the desktop.
+ */
+export function detectFaces(gray: Uint8Array | number[], width: number, height: number): any;
+
+/**
  * Image size and EXIF data (same as the `image_info` command).
  */
 export function imageInfo(bytes: Uint8Array | number[]): any;
@@ -33,6 +38,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly correctionMapping: (a: any, b: number, c: number) => [number, number, number];
+    readonly detectFaces: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly imageInfo: (a: number, b: number) => [number, number, number];
     readonly render: (a: number, b: number, c: any) => [number, number, number, number];
     readonly renderRgba: (a: number, b: number, c: number, d: number, e: any) => [number, number, number, number];

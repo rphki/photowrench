@@ -4,7 +4,7 @@
  * (web build, alias in vite.config.js). Components never import a platform directly; they use
  * `api.ts` and `correction.ts`, which call through this interface.
  */
-import type { CorrectionMapping, CorrectionSettings, GuideLine, PerspectiveSettings } from "../correction";
+import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
 
 export interface ImageEntry {
   /** Unique id: the file path on the desktop, an id of the picked file in the browser. */
@@ -93,6 +93,8 @@ export interface Platform {
     height: number,
     settings: CorrectionSettings,
   ): Promise<PerspectiveSettings>;
+  /** Face ellipses for Center Bloat Correction. */
+  detectFaces(path: string): Promise<Face[]>;
   /** Corrected image as JPEG, computed on the CPU (preview fallback without WebGL2). */
   renderCorrected(path: string, settings: CorrectionSettings, size: number): Promise<Blob>;
 

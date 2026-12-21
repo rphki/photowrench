@@ -1,12 +1,13 @@
 /**
- * Web Worker for the full-resolution export in the web app, so the page stays responsive.
- * Runs its own instance of the WebAssembly core (`crates/wasm`).
+ * Web Worker for the heavy work in the web app (full-resolution export, face detection), so the
+ * page stays responsive. Runs its own instance of the WebAssembly core (`crates/wasm`).
  */
-import init, { render, renderRgba } from "../wasm/photowrench_wasm.js";
+import init, { detectFaces, render, renderRgba } from "../wasm/photowrench_wasm.js";
 
 type Job =
   | { id: number; kind: "file"; data: Uint8Array; settings: unknown }
-  | { id: number; kind: "rgba"; rgba: Uint8ClampedArray; width: number; height: number; settings: unknown };
+  | { id: number; kind: "rgba"; rgba: Uint8ClampedArray; width: number; height: number; settings: unknown }
+  | { id: number; kind: "faces"; gray: Uint8Array; width: number; height: number };
 
 const ready = init();
 const scope = self as unknown as {
@@ -18,11 +19,15 @@ scope.onmessage = async (e) => {
   const job = e.data;
   try {
     await ready;
+    if (job.kind === "faces") {
+      scope.postMessage({ id: job.id, result: detectFaces(job.gray, job.width, job.height) });
+      return;
+    }
     const bytes =
       job.kind === "file"
         ? render(job.data, job.settings)
         : renderRgba(new Uint8Array(job.rgba.buffer), job.width, job.height, job.settings);
-    scope.postMessage({ id: job.id, bytes }, [bytes.buffer]);
+    scope.postMessage({ id: job.id, result: bytes }, [bytes.buffer]);
   } catch (err) {
     scope.postMessage({ id: job.id, error: err instanceof Error ? err.message : String(err) });
   }

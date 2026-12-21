@@ -5,7 +5,7 @@
  * computed in the browser, the export in a Web Worker (`renderWorker.ts`).
  */
 import { SvelteMap } from "svelte/reactivity";
-import type { CorrectionMapping, CorrectionSettings, GuideLine, PerspectiveSettings } from "../correction";
+import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
 import { dialogs } from "../dialog.svelte";
 import { t, tn } from "../i18n";
 import init, * as core from "../wasm/photowrench_wasm.js";
@@ -129,24 +129,32 @@ async function scaled(file: File, size: number): Promise<Blob> {
 
 let worker: Worker | null = null;
 let jobId = 0;
-const jobs = new Map<number, { resolve: (bytes: Uint8Array) => void; reject: (e: Error) => void }>();
+const jobs = new Map<number, { resolve: (result: unknown) => void; reject: (e: Error) => void }>();
 
-function renderInWorker(message: Record<string, unknown>, transfer: Transferable[] = []): Promise<Uint8Array> {
+/** Runs a job in the worker (`renderWorker.ts`); resolves with its `result`. */
+function inWorker<T>(message: Record<string, unknown>, transfer: Transferable[] = []): Promise<T> {
   if (!worker) {
     worker = new Worker(new URL("./renderWorker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (e: MessageEvent<{ id: number; bytes?: Uint8Array; error?: string }>) => {
+    worker.onmessage = (e: MessageEvent<{ id: number; result?: unknown; error?: string }>) => {
       const job = jobs.get(e.data.id);
       jobs.delete(e.data.id);
-      if (e.data.bytes) job?.resolve(e.data.bytes);
-      else job?.reject(new Error(e.data.error ?? "render failed"));
+      if (e.data.error === undefined) job?.resolve(e.data.result);
+      else job?.reject(new Error(e.data.error));
     };
   }
   const id = ++jobId;
-  return new Promise((resolve, reject) => {
-    jobs.set(id, { resolve, reject });
+  return new Promise<T>((resolve, reject) => {
+    jobs.set(id, { resolve: resolve as (r: unknown) => void, reject });
     worker!.postMessage({ ...message, id }, transfer);
   });
 }
+
+function renderInWorker(message: Record<string, unknown>, transfer: Transferable[] = []): Promise<Uint8Array> {
+  return inWorker<Uint8Array>(message, transfer);
+}
+
+/** Edge length of the image face detection runs on (same as the desktop app). */
+const FACE_DETECTION_SIZE = 1200;
 
 /** Full-resolution corrected file. HEIC (Safari only) is decoded by the browser and saved as JPEG. */
 async function renderFile(item: Item, settings: CorrectionSettings, maxSize = 0): Promise<{ bytes: Uint8Array; heic: boolean }> {
@@ -282,6 +290,21 @@ export const platform: Platform = {
 
   async solvePerspective(lines: GuideLine[], width: number, height: number, settings: CorrectionSettings) {
     return (await wasm()).solvePerspective(lines, width, height, settings) as PerspectiveSettings;
+  },
+
+  async detectFaces(path) {
+    const bitmap = await createImageBitmap(item(path).file);
+    const f = Math.min(1, FACE_DETECTION_SIZE / Math.max(bitmap.width, bitmap.height));
+    const canvas = new OffscreenCanvas(Math.round(bitmap.width * f), Math.round(bitmap.height * f));
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const gray = new Uint8Array(canvas.width * canvas.height);
+    for (let i = 0, j = 0; j < gray.length; i += 4, j++) {
+      gray[j] = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8;
+    }
+    return inWorker<Face[]>({ kind: "faces", gray, width: canvas.width, height: canvas.height }, [gray.buffer]);
   },
 
   async renderCorrected(path, settings, size) {

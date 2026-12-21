@@ -28,6 +28,10 @@ class AppState {
   linesApplied = $state(true);
   /** Guide line drawing mode; while set, the editor shows the uncorrected image with the lines. */
   lineMode = $state<LineKind | null>(null);
+  /** Face editing mode of Center Bloat Correction (uncorrected image with the face ellipses). */
+  faceMode = $state(false);
+  /** Face detection ran for the opened image (it runs once, when the correction is switched on). */
+  facesDetected = $state(false);
   /** True if any correction changes the opened image. */
   active = $derived(isActive(this.settings));
   /** Comparison: true shows the original instead of the correction. */
@@ -185,6 +189,8 @@ class AppState {
     this.lines = [];
     this.linesApplied = true;
     this.lineMode = null;
+    this.faceMode = false;
+    this.facesDetected = false;
     this.showOriginal = false;
     this.savedKey = null;
   }

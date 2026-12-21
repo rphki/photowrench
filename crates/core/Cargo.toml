@@ -18,6 +18,7 @@ image.workspace = true
 kamadak-exif.workspace = true
 serde.workspace = true
 rayon = { workspace = true, optional = true }
+rustface = { version = "0.1.7", default-features = false }
 
 [dev-dependencies]
 serde_json.workspace = true

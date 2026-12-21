@@ -11,7 +11,7 @@ For what the app does, see [SPEC.md](SPEC.md).
 - **Tauri 2** desktop shell. Backend in **Rust** (`src-tauri/`), frontend in **SvelteKit 3 + Svelte 5
   (runes) + TypeScript** (`src/`), built as a static SPA (`adapter-static`, no SSR). SvelteKit is
   configured in `vite.config.js`; `src/lib` is imported as `#lib/...` (subpath import in `package.json`).
-- Rust crates: `image` (decode/encode), `kamadak-exif` (EXIF), `rayon` (parallel warp, core feature
+- Rust crates: `image` (decode/encode), `kamadak-exif` (EXIF), `rustface` (face detection), `rayon` (parallel warp, core feature
   `parallel`, off in WASM), `tokio` (semaphore), `tauri-plugin-dialog` (folder picker and native
   dialogs), `wasm-bindgen` + `serde-wasm-bindgen` (WASM crate).
 - HEIC/HEIF goes through the macOS system tool `sips` (decode to JPEG, encode back); other
@@ -76,9 +76,10 @@ directly inside that folder.
 | `correction.rs` | `Settings` (focal length, auto crop, one struct per correction), `Mapping` (per-image constants of the whole chain, `source_of` inverse mapping, auto crop), `apply` (CPU warp, parallel with the `parallel` feature). |
 | `edge_stretch.rs` | `EdgeStretchSettings`, `EdgeMapping` (constants and inverse of the edge stretch step). Contains the math docs. |
 | `perspective.rs` | `PerspectiveSettings`, homographies of the virtual camera rotation, `solve` (guide lines → settings). Contains the math docs. |
+| `center_bloat.rs` | `CenterBloatSettings`, face ellipses, `FaceMapping` (paraboloid face model, inverse with Newton steps), distance estimate, `detect_faces` (`rustface` with the embedded SeetaFace model in `crates/core/models/`). Contains the math docs. |
 | `codec.rs` | `decode` (pixels + EXIF orientation + EXIF block + ICC + format), `decode_oriented`, `encode` in the source format with metadata (JPEG q95, PNG), `encode_jpeg`. |
 | `metadata.rs` | `ImageInfo` and `read_info` (EXIF values for the UI), `fix_exif` (orientation, pixel size, drop thumbnail). |
-| `crates/wasm` | `correctionMapping`, `solvePerspective`, `imageInfo`, `render` (full-res correction, encoded in the source format) for JavaScript. |
+| `crates/wasm` | `correctionMapping`, `solvePerspective`, `detectFaces`, `imageInfo`, `render` (full-res correction, encoded in the source format) for JavaScript. |
 
 Unit tests sit in `#[cfg(test)]` blocks inside each module (`cargo test` at the repo root).
 
@@ -101,24 +102,27 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/Editor.svelte` | Editor view: correction panel, focal length from EXIF, guide line mode, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |
 | `lib/CorrectionCanvas.svelte` | WebGL2 canvas that renders the corrections live from a 2048 px texture; optional overlay snippet on top of the image. |
 | `lib/GuideLines.svelte` | SVG overlay to draw and move perspective guide lines (preview pixel coordinates). |
+| `lib/FaceEditor.svelte` | SVG overlay to move, resize, rotate, add and remove the Center Bloat face ellipses. |
 | `lib/correctionShader.ts` | GLSL shaders for the GPU preview. |
 | `lib/i18n/` | `en.json` (base dictionary, defines the keys), `de/es/it/fr.json`, `index.ts` with `initI18n`, `t`, `tn` (plurals) and `Intl` formatters. |
 
 ## Correction pipeline
 
-- **One mapping:** forward order perspective → edge stretch → aspect → auto crop zoom; the warp
-  runs it backwards per output pixel (`output → ÷zoom → ÷aspect → edge⁻¹ → H⁻¹ → original`), so
+- **One mapping:** forward order center bloat (faces) → perspective → edge stretch → aspect → auto crop zoom; the warp
+  runs it backwards per output pixel (`output → ÷zoom → ÷aspect → edge⁻¹ → H⁻¹ → faces⁻¹ → original`), so
   the image is resampled once.
 - **Preview (GPU):** Editor asks Rust for `correction_mapping` (constants derived from settings and
   image size), `CorrectionCanvas` feeds them to the fragment shader, which does the inverse mapping
   per pixel. Without WebGL2 the Editor falls back to `render_corrected` (CPU in Rust, JPEG back).
 - **Guide lines:** `GuideLines` edits them over the uncorrected preview; after each change the
   Editor calls `solve_perspective` and writes the result into the perspective settings.
+- **Faces:** switching Center Bloat on calls `detect_faces` (1200 px grayscale, `rustface`);
+  `FaceEditor` edits the ellipses, which are stored in original image coordinates.
 - **Save (CPU):** `save_corrected` → `save.rs` loads the original at full resolution, runs
   `correction::apply`, encodes in the source format, writes atomically, then re-scans the folder.
 
-**Invariant:** `crates/core/src/correction.rs`, `edge_stretch.rs` and `perspective.rs` are the
-source of truth for the math. `src/lib/correctionShader.ts` must implement the same formulas, and the
+**Invariant:** `crates/core/src/correction.rs`, `edge_stretch.rs`, `perspective.rs` and
+`center_bloat.rs` are the source of truth for the math. `src/lib/correctionShader.ts` must implement the same formulas, and the
 settings and mapping types must match `src/lib/correction.ts`. Change them together.
 
 ## UI languages

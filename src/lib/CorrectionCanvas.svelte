@@ -7,7 +7,7 @@
    */
   import type { Snippet } from "svelte";
   import type { CorrectionMapping } from "./correction";
-  import { FRAGMENT_SHADER, VERTEX_SHADER } from "./correctionShader";
+  import { FRAGMENT_SHADER, SHADER_FACES, VERTEX_SHADER } from "./correctionShader";
 
   let {
     src,
@@ -71,7 +71,7 @@
     const position = gl.getAttribLocation(program, "position");
     gl.enableVertexAttribArray(position);
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ["image", "corrected", "mode", "k", "q", "focal", "scale", "aspect", "homography", "halfSize"]) {
+    for (const name of ["image", "corrected", "mode", "k", "q", "focal", "scale", "aspect", "homography", "halfSize", "faceCount", "faceEllipse", "faceParams"]) {
       uniforms[name] = gl.getUniformLocation(program, name);
     }
     texture = gl.createTexture();
@@ -170,6 +170,12 @@
     gl.uniform2f(uniforms.aspect, m?.aspect[0] ?? 1, m?.aspect[1] ?? 1);
     // The core sends the matrix row-major; WebGL2 can transpose it on upload.
     gl.uniformMatrix3fv(uniforms.homography, true, m?.homography ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    const faces = (m?.faces ?? []).slice(0, SHADER_FACES);
+    gl.uniform1i(uniforms.faceCount, faces.length);
+    if (faces.length > 0) {
+      gl.uniform4fv(uniforms.faceEllipse, faces.flatMap((f) => [f.cx, f.cy, f.rx, f.ry]));
+      gl.uniform4fv(uniforms.faceParams, faces.flatMap((f) => [f.cos, f.sin, f.k, f.e]));
+    }
     gl.uniform2f(uniforms.halfSize, size.width / diag, size.height / diag);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);

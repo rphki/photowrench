@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use i18n::{Msg, tr, tr_with};
 use library::{ImageEntry, OpenFolder};
+use photowrench_core::center_bloat::{self, Face};
 use photowrench_core::correction::{self, Mapping, Settings};
 use photowrench_core::metadata::ImageInfo;
 use photowrench_core::perspective::{self, GuideLine, PerspectiveSettings};
@@ -68,6 +69,35 @@ fn solve_perspective(
         settings.focal(),
         settings.perspective,
     )
+}
+
+/// Edge length of the image face detection runs on (faces in selfies are large).
+const FACE_DETECTION_SIZE: u32 = 1200;
+
+/// Finds faces for Center Bloat Correction (ellipses in normalised coordinates).
+#[tauri::command]
+async fn detect_faces(path: String, app: tauri::AppHandle) -> Result<Vec<Face>, String> {
+    let path = PathBuf::from(path);
+    if !imaging::is_allowed(&app, &path) {
+        return Err(tr(Msg::ImageNotInFolder).into());
+    }
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<Face>, String> {
+        let img = imaging::load_oriented(&path).map_err(|e| e.to_string())?;
+        let gray = img
+            .resize(
+                FACE_DETECTION_SIZE,
+                FACE_DETECTION_SIZE,
+                image::imageops::FilterType::Triangle,
+            )
+            .to_luma8();
+        Ok(center_bloat::detect_faces(
+            gray.as_raw(),
+            gray.width(),
+            gray.height(),
+        ))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Computes the correction on the CPU and returns the result as JPEG.
@@ -172,6 +202,7 @@ pub fn run() {
             image_info,
             correction_mapping,
             solve_perspective,
+            detect_faces,
             render_corrected,
             save_target,
             save_corrected,

@@ -1,12 +1,14 @@
 //! PhotoWrench core: everything the desktop app (`src-tauri`) and the web app (`crates/wasm`)
 //! share. No Tauri, file system or OS dependency, so it compiles to WebAssembly.
 //!
+//! * [`center_bloat`]: Center Bloat Correction (face model, face detection).
 //! * [`correction`]: all corrections chained into one mapping, auto crop, CPU warp.
 //! * [`edge_stretch`]: Edge Stretch Correction (math).
 //! * [`perspective`]: perspective correction (virtual camera rotation, guide line solver).
 //! * [`codec`]: decoding with EXIF orientation and metadata, encoding in the source format.
 //! * [`metadata`]: EXIF info for the UI and the EXIF fix-up after saving.
 
+pub mod center_bloat;
 pub mod codec;
 pub mod correction;
 pub mod edge_stretch;

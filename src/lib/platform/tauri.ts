@@ -2,7 +2,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { message, open } from "@tauri-apps/plugin-dialog";
-import type { CorrectionMapping, CorrectionSettings, GuideLine, PerspectiveSettings } from "../correction";
+import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
 import type { ImageEntry, ImageInfo, MessageAnswer, MessageOptions, Opened, Platform, SaveMode, SaveResult, SaveTarget } from "./types";
 
 async function openFolder(path: string): Promise<Opened> {
@@ -41,6 +41,10 @@ export const platform: Platform = {
 
   solvePerspective(lines: GuideLine[], width: number, height: number, settings: CorrectionSettings) {
     return invoke<PerspectiveSettings>("solve_perspective", { lines, width, height, settings });
+  },
+
+  detectFaces(path) {
+    return invoke<Face[]>("detect_faces", { path });
   },
 
   async renderCorrected(path, settings, size) {

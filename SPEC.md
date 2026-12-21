@@ -13,6 +13,8 @@ Windows and Linux. Corrections:
   egg-shaped, round objects become ellipses).
 - **Perspective**: straightens converging lines (buildings leaning back), guided by lines drawn on
   real edges, like Upright in Lightroom.
+- **Center Bloat Correction**: flattens faces that look bulged in selfies taken at arm's length with
+  the wide-angle front camera, as if photographed from further away.
 
 All corrections are combined and computed in one pass.
 
@@ -43,7 +45,7 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 
 - Shows the selected image large. **← / →** page through the images of the folder,
   **Esc** returns to the overview.
-- Correction panel with the sections Edge Stretch Correction, Perspective and General (focal
+- Correction panel with the sections Edge Stretch Correction, Perspective, Center Bloat Correction and General (focal
   length, auto crop), see below.
 - **C** toggles between the corrected image and the original (before/after comparison).
 - Double-clicking a slider resets it to its default value.
@@ -79,6 +81,21 @@ rotation, two also the perspective. Moving one of these sliders by hand marks th
 sliders. **Esc** cancels the line being drawn, or leaves the drawing mode. The lines are kept while
 the image is open and dropped when paging. Guide lines need the GPU preview (WebGL2).
 
+## Center Bloat Correction
+
+Off by default. *Correct faces* detects the faces (up to 8) and shows an ellipse over each in a
+face edit mode: drag inside to move, handles to resize or rotate, × to remove, drag on an empty
+spot to add a face; **Esc** or *Done* leaves the mode. *Edit faces* and *Detect again* return to it.
+Faces are kept while the image is open and dropped when paging.
+
+| Setting | Range | Default | Effect |
+| --- | --- | --- | --- |
+| Strength | 0…200 | 100 | 100 corrects for the camera distance; more flattens further. |
+| Camera distance | 20…100 cm | estimated | Estimated per face from its size (the estimate is shown); double-click returns to it. |
+
+The face center shrinks towards the outline; the outline and everything outside the ellipses stay
+unchanged.
+
 ## General settings
 
 - **Focal length** (35 mm equivalent): taken from EXIF `FocalLengthIn35mmFilm`; if missing,
@@ -86,7 +103,7 @@ the image is open and dropped when paging. Guide lines need the GPU preview (Web
   The field can be edited. All corrections use it.
 - **Auto crop** (on by default): enlarges the result so no empty borders remain.
 
-Order of the corrections: perspective, then Edge Stretch Correction, then aspect and auto crop.
+Order of the corrections: Center Bloat Correction, then perspective, then Edge Stretch Correction, then aspect and auto crop.
 
 ## Saving
 

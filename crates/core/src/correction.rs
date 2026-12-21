@@ -1,10 +1,11 @@
 //! All corrections combined into one mapping, so the image is resampled only once.
 //!
-//! Forward order (what happens to the photo): perspective (virtual camera rotation) →
-//! Edge Stretch Correction → aspect → auto crop zoom. The warp needs the inverse, so
-//! [`Mapping::source_of`] runs the steps backwards for every output pixel:
+//! Forward order (what happens to the photo): Center Bloat Correction (in the coordinates of the
+//! photo) → perspective (virtual camera rotation) → Edge Stretch Correction → aspect → auto crop
+//! zoom. The warp needs the inverse, so [`Mapping::source_of`] runs the steps backwards for every
+//! output pixel:
 //!
-//! `output → ÷ zoom → ÷ aspect → edge_stretch⁻¹ → H⁻¹ → original`
+//! `output → ÷ zoom → ÷ aspect → edge_stretch⁻¹ → H⁻¹ → faces⁻¹ → original`
 //!
 //! Coordinates are normalised to half the image diagonal and relative to the image center
 //! (x right, y down), which makes everything independent of the resolution.
@@ -14,6 +15,7 @@
 use image::{DynamicImage, ImageBuffer, Pixel};
 use serde::{Deserialize, Serialize};
 
+use crate::center_bloat::{self, CenterBloatSettings, FaceMapping};
 use crate::edge_stretch::{EdgeMapping, EdgeStretchSettings};
 use crate::perspective::{self, Mat3, PerspectiveSettings};
 
@@ -32,6 +34,7 @@ pub struct Settings {
     pub auto_crop: bool,
     pub edge_stretch: EdgeStretchSettings,
     pub perspective: PerspectiveSettings,
+    pub center_bloat: CenterBloatSettings,
 }
 
 impl Default for Settings {
@@ -41,6 +44,7 @@ impl Default for Settings {
             auto_crop: true,
             edge_stretch: EdgeStretchSettings::default(),
             perspective: PerspectiveSettings::default(),
+            center_bloat: CenterBloatSettings::default(),
         }
     }
 }
@@ -48,7 +52,9 @@ impl Default for Settings {
 impl Settings {
     /// True if at least one correction changes the image.
     pub fn is_active(&self) -> bool {
-        EdgeMapping::new(&self.edge_stretch).mode != 0 || !self.perspective.is_identity()
+        EdgeMapping::new(&self.edge_stretch).mode != 0
+            || !self.perspective.is_identity()
+            || self.center_bloat.is_active()
     }
 
     /// Focal length in units of half the image diagonal.
@@ -58,7 +64,7 @@ impl Settings {
 }
 
 /// Constants derived from the settings and the image size, used by both CPU and GPU.
-#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Mapping {
     /// False if nothing is corrected (the original is shown).
@@ -75,6 +81,8 @@ pub struct Mapping {
     pub edge: EdgeMapping,
     /// Inverse perspective homography (corrected → original), row-major.
     pub homography: Mat3,
+    /// Center Bloat Correction, one entry per face (at most `center_bloat::MAX_FACES`).
+    pub faces: Vec<FaceMapping>,
 }
 
 impl Mapping {
@@ -95,6 +103,7 @@ impl Mapping {
             } else {
                 settings.perspective.inverse(focal)
             },
+            faces: center_bloat::mappings(&settings.center_bloat, focal),
         };
         if mapping.active && settings.auto_crop {
             mapping.scale = mapping.fill_scale();
@@ -113,7 +122,8 @@ impl Mapping {
             y * self.scale / self.aspect[1],
         );
         let (x, y) = self.edge.source_of(self.focal, x, y)?;
-        perspective::apply(&self.homography, x, y)
+        let (x, y) = perspective::apply(&self.homography, x, y)?;
+        Some(center_bloat::source_of(&self.faces, x, y))
     }
 
     fn inside_source(&self, x: f64, y: f64) -> bool {
@@ -136,7 +146,7 @@ impl Mapping {
                     && m.inside_source(-m.half_w, y)
             })
         };
-        let mut probe = *self;
+        let mut probe = self.clone();
         let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
         probe.scale = 1.0;
         if edge_inside(&probe) {
@@ -398,10 +408,37 @@ mod tests {
     }
 
     #[test]
+    fn faces_are_corrected_in_photo_coordinates_and_keep_the_border() {
+        let s = Settings {
+            center_bloat: CenterBloatSettings {
+                enabled: true,
+                faces: vec![center_bloat::Face {
+                    cx: 0.0,
+                    cy: 0.0,
+                    rx: 0.2,
+                    ry: 0.25,
+                    angle: 0.0,
+                }],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let m = Mapping::new(&s, 4000, 3000);
+        assert!(m.active);
+        // Nothing outside the face moves, so no zoom is needed.
+        assert_eq!(m.scale, 1.0);
+        assert_eq!(m.source_of(0.5, 0.4), Some((0.5, 0.4)));
+        // Inside, the output point comes from further out (the center was shrunk).
+        let (sx, _) = m.source_of(0.1, 0.0).unwrap();
+        assert!(sx > 0.1);
+    }
+
+    #[test]
     fn settings_json_shape() {
         let json = r#"{"focalLength35mm":13,"autoCrop":false,
             "edgeStretch":{"mode":"diagonal","horizontal":100,"vertical":0,"diagonal":150},
-            "perspective":{"vertical":10,"horizontal":0,"rotation":-1.5,"aspect":0}}"#;
+            "perspective":{"vertical":10,"horizontal":0,"rotation":-1.5,"aspect":0},
+            "centerBloat":{"enabled":false,"strength":100,"distanceCm":null,"faces":[]}}"#;
         let s: Settings = serde_json::from_str(json).unwrap();
         assert_eq!(s.focal_length_35mm, 13.0);
         assert_eq!(s.perspective.rotation, -1.5);
