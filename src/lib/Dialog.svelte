@@ -1,6 +1,6 @@
 <script lang="ts">
   /** Renders the in-app dialog of `dialogs` (web app; the desktop app uses native dialogs). */
-  import { dialogs } from "./dialog.svelte";
+  import { dialogs } from "./dialogs.svelte";
   import { t } from "./i18n";
 
   let dialog: HTMLDialogElement | undefined = $state();

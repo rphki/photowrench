@@ -8,7 +8,7 @@ import { SvelteMap } from "svelte/reactivity";
 import { dev } from "$app/env";
 import { resolve } from "$app/paths";
 import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
-import { dialogs } from "../dialog.svelte";
+import { dialogs } from "../dialogs.svelte";
 import { t, tn } from "../i18n";
 import init, * as core from "../wasm/photowrench_wasm.js";
 // One copy of the .wasm file for the page and the worker (the glue has no default URL, see
