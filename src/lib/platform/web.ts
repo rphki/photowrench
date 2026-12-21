@@ -84,6 +84,11 @@ async function scanFolder(dir: FileSystemDirectoryHandle): Promise<ImageEntry[]>
 type DirectoryPicker = (options?: { mode?: "read" | "readwrite"; id?: string }) => Promise<FileSystemDirectoryHandle>;
 const showDirectoryPicker = (window as unknown as { showDirectoryPicker?: DirectoryPicker }).showDirectoryPicker;
 
+/** The picker of the current image list; kept in the page so its files stay readable. */
+let picker: HTMLInputElement | null = null;
+/** Up to this total size, picked files are copied into memory (see `pickFiles`). */
+const COPY_LIMIT = 400 * 1024 * 1024;
+
 /** Opens a native file picker; resolves with the picked files (empty if cancelled). */
 function pickFiles(): Promise<File[]> {
   return new Promise((resolve) => {
@@ -92,8 +97,30 @@ function pickFiles(): Promise<File[]> {
     // Only "image/*": iPhones then hand over HEIC photos as JPEG, which every browser can decode.
     input.accept = "image/*";
     input.multiple = true;
-    input.onchange = () => resolve(Array.from(input.files ?? []));
-    input.oncancel = () => resolve([]);
+    input.hidden = true;
+    document.body.append(input);
+    input.onchange = async () => {
+      picker?.remove();
+      picker = input;
+      const files = Array.from(input.files ?? []);
+      // On Android the picked files point to the photo app's storage, and reading them can fail
+      // once the picker is gone. A copy in memory stays readable.
+      const total = files.reduce((sum, f) => sum + f.size, 0);
+      if (total > COPY_LIMIT) return resolve(files);
+      try {
+        resolve(
+          await Promise.all(
+            files.map(async (f) => new File([await f.arrayBuffer()], f.name, { type: f.type, lastModified: f.lastModified })),
+          ),
+        );
+      } catch {
+        resolve(files);
+      }
+    };
+    input.oncancel = () => {
+      input.remove();
+      resolve([]);
+    };
     input.click();
   });
 }
