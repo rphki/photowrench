@@ -7,8 +7,9 @@
 use std::io::Cursor;
 
 use photowrench_core::codec;
-use photowrench_core::edge_stretch::{self, EdgeStretchSettings, Mapping};
+use photowrench_core::correction::{self, Mapping, Settings};
 use photowrench_core::metadata;
+use photowrench_core::perspective::{self, GuideLine};
 use wasm_bindgen::prelude::*;
 
 fn to_js<T: serde::Serialize>(value: &T) -> Result<JsValue, JsError> {
@@ -21,15 +22,30 @@ fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsError>
     serde_wasm_bindgen::from_value(value).map_err(|e| JsError::new(&e.to_string()))
 }
 
-/// Shader constants for the GPU preview (same as the `edge_stretch_mapping` command).
-#[wasm_bindgen(js_name = edgeStretchMapping)]
-pub fn edge_stretch_mapping(
-    settings: JsValue,
+/// Shader constants for the GPU preview (same as the `correction_mapping` command).
+#[wasm_bindgen(js_name = correctionMapping)]
+pub fn correction_mapping(settings: JsValue, width: u32, height: u32) -> Result<JsValue, JsError> {
+    let settings: Settings = from_js(settings)?;
+    to_js(&Mapping::new(&settings, width, height))
+}
+
+/// Perspective settings for guide lines (same as the `solve_perspective` command).
+#[wasm_bindgen(js_name = solvePerspective)]
+pub fn solve_perspective(
+    lines: JsValue,
     width: u32,
     height: u32,
+    settings: JsValue,
 ) -> Result<JsValue, JsError> {
-    let settings: EdgeStretchSettings = from_js(settings)?;
-    to_js(&Mapping::new(&settings, width, height))
+    let lines: Vec<GuideLine> = from_js(lines)?;
+    let settings: Settings = from_js(settings)?;
+    to_js(&perspective::solve(
+        &lines,
+        width,
+        height,
+        settings.focal(),
+        settings.perspective,
+    ))
 }
 
 /// Image size and EXIF data (same as the `image_info` command).
@@ -42,12 +58,12 @@ pub fn image_info(bytes: &[u8]) -> Result<JsValue, JsError> {
 /// keeping EXIF data (fixed up like on the desktop) and the color profile.
 #[wasm_bindgen]
 pub fn render(bytes: &[u8], settings: JsValue) -> Result<Vec<u8>, JsError> {
-    let settings: EdgeStretchSettings = from_js(settings)?;
+    let settings: Settings = from_js(settings)?;
     let decoded = codec::decode_bytes(bytes).map_err(|e| JsError::new(&e.to_string()))?;
     let format = decoded
         .format
         .ok_or_else(|| JsError::new("unknown image format"))?;
-    let corrected = edge_stretch::apply(&decoded.image, &settings);
+    let corrected = correction::apply(&decoded.image, &settings);
     drop(decoded.image);
     let exif = decoded.exif.map(|mut e| {
         metadata::fix_exif(&mut e, corrected.width(), corrected.height());

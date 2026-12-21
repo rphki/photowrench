@@ -25,13 +25,16 @@ For what the app does, see [SPEC.md](SPEC.md).
 Frontend (webview, src/)                         Backend (Rust, src-tauri/src/)
   routes/+page.svelte   root view switch           lib.rs       Tauri commands, app setup
   lib/Browser.svelte    grid + Preview.svelte      library.rs   folder scan
-  lib/Editor.svelte     editor + EdgeStretchCanvas imaging.rs   files, HEIC, cache, pwimg:// protocol
-  lib/state.svelte.ts   AppState store             save.rs      save paths, atomic write, HEIC
-  lib/api.ts, edgeStretch.ts invoke wrappers       i18n.rs      UI language, backend texts, macOS menu
-  lib/edgeStretchShader.ts   WebGL2 GPU preview         │
+  lib/Editor.svelte     editor, CorrectionCanvas,  imaging.rs   files, HEIC, cache, pwimg:// protocol
+                        GuideLines                 save.rs      save paths, atomic write, HEIC
+  lib/state.svelte.ts   AppState store             i18n.rs      UI language, backend texts, macOS menu
+  lib/api.ts, correction.ts  invoke wrappers            │
+  lib/correctionShader.ts    WebGL2 GPU preview         │
   lib/i18n/*.json       UI strings (also read           ▼
                         by i18n.rs)                Core (Rust, crates/core/src/), also built as WASM
-                                                   edge_stretch.rs  correction math (source of truth)
+                                                   correction.rs    settings, chained mapping, warp
+                                                   edge_stretch.rs  edge stretch math
+                                                   perspective.rs   camera rotation, line solver
                                                    codec.rs         decode + orientation, encode
                                                    metadata.rs      EXIF info, EXIF fix-up
 
@@ -42,9 +45,9 @@ Frontend (webview, src/)                         Backend (Rust, src-tauri/src/)
 Two channels between frontend and backend:
 
 1. **Tauri commands** (`invoke`), all defined in `src-tauri/src/lib.rs`:
-   `open_folder`, `image_info`, `edge_stretch_mapping`, `render_corrected`, `save_target`, `save_corrected`,
-   `ui_language`.
-   Frontend wrappers live in `src/lib/api.ts` and `src/lib/edgeStretch.ts`.
+   `open_folder`, `image_info`, `correction_mapping`, `solve_perspective`, `render_corrected`,
+   `save_target`, `save_corrected`, `ui_language`.
+   Frontend wrappers live in `src/lib/api.ts` and `src/lib/correction.ts`.
 2. **Custom URI protocol `pwimg://`** for all image pixels shown in the UI
    (`pwimg://localhost/<url-encoded path>?s=<size>`, size 512 = thumbnail, 2048 = preview,
    0 = full). Handled in `imaging.rs`, which decodes, applies EXIF orientation, resizes, encodes
@@ -70,10 +73,12 @@ directly inside that folder.
 
 | File | Responsibility |
 | --- | --- |
-| `edge_stretch.rs` | `EdgeStretchSettings`, `Mapping` (per-image constants, `source_of` inverse mapping), `apply` (CPU warp, parallel with the `parallel` feature). Contains the math docs. |
+| `correction.rs` | `Settings` (focal length, auto crop, one struct per correction), `Mapping` (per-image constants of the whole chain, `source_of` inverse mapping, auto crop), `apply` (CPU warp, parallel with the `parallel` feature). |
+| `edge_stretch.rs` | `EdgeStretchSettings`, `EdgeMapping` (constants and inverse of the edge stretch step). Contains the math docs. |
+| `perspective.rs` | `PerspectiveSettings`, homographies of the virtual camera rotation, `solve` (guide lines → settings). Contains the math docs. |
 | `codec.rs` | `decode` (pixels + EXIF orientation + EXIF block + ICC + format), `decode_oriented`, `encode` in the source format with metadata (JPEG q95, PNG), `encode_jpeg`. |
 | `metadata.rs` | `ImageInfo` and `read_info` (EXIF values for the UI), `fix_exif` (orientation, pixel size, drop thumbnail). |
-| `crates/wasm` | `edgeStretchMapping`, `imageInfo`, `render` (full-res correction, encoded in the source format) for JavaScript. |
+| `crates/wasm` | `correctionMapping`, `solvePerspective`, `imageInfo`, `render` (full-res correction, encoded in the source format) for JavaScript. |
 
 Unit tests sit in `#[cfg(test)]` blocks inside each module (`cargo test` at the repo root).
 
@@ -87,28 +92,34 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | --- | --- |
 | `routes/+layout.ts` | SPA mode; awaits `initI18n()` so the language is set before the first render. |
 | `routes/+page.svelte` | Root: switches between Browser and Editor (Browser stays mounted to keep scroll and thumbnails), global ⌘O, close-window guard, global CSS variables. |
-| `lib/state.svelte.ts` | `AppState` singleton `app`: folder, images, selection, view (`browse`/`edit`), edge stretch settings, dirty tracking, save flow and dialogs, paging. Persists last folder in `localStorage`. |
+| `lib/state.svelte.ts` | `AppState` singleton `app`: folder, images, selection, view (`browse`/`edit`), correction settings, guide lines, dirty tracking, save flow and dialogs, paging. Persists last folder in `localStorage`. |
 | `lib/api.ts` | Types (`ImageEntry`, `ImageInfo`, `SaveTarget` …), size constants, `imageUrl()` for `pwimg://`. |
-| `lib/edgeStretch.ts` | `EdgeStretchSettings` type (mirrors Rust), defaults, `edgeStretchMapping`, `renderCorrected`, `saveCorrected`, `edgeStretchKey` for dirty checks. |
+| `lib/correction.ts` | `CorrectionSettings` and `CorrectionMapping` types (mirror Rust), defaults and ranges, `correctionMapping`, `solvePerspective`, `renderCorrected`, `saveCorrected`, `correctionKey` for dirty checks. |
 | `lib/Browser.svelte` | Thumbnail grid, size slider, resizable preview column, keyboard navigation. |
 | `lib/Preview.svelte` | Preview image and file/EXIF info of the selected image. |
 | `lib/ProgressiveImage.svelte` | Shows the small cached image first, fades in the large one. |
-| `lib/Editor.svelte` | Editor view: correction panel, focal length from EXIF, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |
-| `lib/EdgeStretchCanvas.svelte` | WebGL2 canvas that renders the correction live from a 2048 px texture. |
-| `lib/edgeStretchShader.ts` | GLSL shaders for the GPU preview. |
+| `lib/Editor.svelte` | Editor view: correction panel, focal length from EXIF, guide line mode, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |
+| `lib/CorrectionCanvas.svelte` | WebGL2 canvas that renders the corrections live from a 2048 px texture; optional overlay snippet on top of the image. |
+| `lib/GuideLines.svelte` | SVG overlay to draw and move perspective guide lines (preview pixel coordinates). |
+| `lib/correctionShader.ts` | GLSL shaders for the GPU preview. |
 | `lib/i18n/` | `en.json` (base dictionary, defines the keys), `de/es/it/fr.json`, `index.ts` with `initI18n`, `t`, `tn` (plurals) and `Intl` formatters. |
 
 ## Correction pipeline
 
-- **Preview (GPU):** Editor asks Rust for `edge_stretch_mapping` (constants derived from settings and
-  image size), `EdgeStretchCanvas` feeds them to the fragment shader, which does the inverse mapping
+- **One mapping:** forward order perspective → edge stretch → aspect → auto crop zoom; the warp
+  runs it backwards per output pixel (`output → ÷zoom → ÷aspect → edge⁻¹ → H⁻¹ → original`), so
+  the image is resampled once.
+- **Preview (GPU):** Editor asks Rust for `correction_mapping` (constants derived from settings and
+  image size), `CorrectionCanvas` feeds them to the fragment shader, which does the inverse mapping
   per pixel. Without WebGL2 the Editor falls back to `render_corrected` (CPU in Rust, JPEG back).
+- **Guide lines:** `GuideLines` edits them over the uncorrected preview; after each change the
+  Editor calls `solve_perspective` and writes the result into the perspective settings.
 - **Save (CPU):** `save_corrected` → `save.rs` loads the original at full resolution, runs
-  `edge_stretch::apply`, encodes in the source format, writes atomically, then re-scans the folder.
+  `correction::apply`, encodes in the source format, writes atomically, then re-scans the folder.
 
-**Invariant:** `crates/core/src/edge_stretch.rs` is the source of truth for the math.
-`src/lib/edgeStretchShader.ts` must implement the same formulas, and `EdgeStretchSettings` must match in
-`edge_stretch.rs` and `edgeStretch.ts`. Change them together.
+**Invariant:** `crates/core/src/correction.rs`, `edge_stretch.rs` and `perspective.rs` are the
+source of truth for the math. `src/lib/correctionShader.ts` must implement the same formulas, and the
+settings and mapping types must match `src/lib/correction.ts`. Change them together.
 
 ## UI languages
 
@@ -151,4 +162,4 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
   - `hooks/stop-check.sh` (Stop): runs the `frontend` checks when frontend files changed and
     `rust-lint` + `rust-test` when Rust code or the dictionaries changed, each since its last passing run, and sends
     Claude back to fix failures.
-- `rules/edge-stretch-math.md`: path-scoped rule that loads when the correction math files are touched.
+- `rules/correction-math.md`: path-scoped rule that loads when the correction math files are touched.

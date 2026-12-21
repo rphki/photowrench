@@ -6,9 +6,15 @@ For how it is built, see [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Purpose
 
 PhotoWrench corrects photos taken with a phone. It is a desktop app for macOS (primary target),
-Windows and Linux. The first and currently only correction is **Edge Stretch Correction**, similar in
-purpose to the volume deformation tool of DxO ViewPoint: it removes the stretching that wide-angle lenses cause at the edges of the image
-(faces become egg-shaped, round objects become ellipses).
+Windows and Linux. Corrections:
+
+- **Edge Stretch Correction**, similar in purpose to the volume deformation tool of DxO ViewPoint:
+  removes the stretching that wide-angle lenses cause at the edges of the image (faces become
+  egg-shaped, round objects become ellipses).
+- **Perspective**: straightens converging lines (buildings leaning back), guided by lines drawn on
+  real edges, like Upright in Lightroom.
+
+All corrections are combined and computed in one pass.
 
 The UI, native dialogs, error messages and the macOS menu bar are in English, German, Spanish, Italian
 or French, chosen from the system's preferred languages; any other system language gives English.
@@ -37,7 +43,8 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 
 - Shows the selected image large. **← / →** page through the images of the folder,
   **Esc** returns to the overview.
-- Correction panel with the Edge Stretch Correction settings (below).
+- Correction panel with the sections Edge Stretch Correction, Perspective and General (focal
+  length, auto crop), see below.
 - **C** toggles between the corrected image and the original (before/after comparison).
 - Double-clicking a slider resets it to its default value.
 
@@ -51,12 +58,35 @@ Modes (comparable to DxO ViewPoint):
 | Horizontal/Vertical | Cylindrical: works along the horizontal axis only, vertical lines stay straight. Meant for group photos with people at the left and right edges. | *Horizontal* 0–200 (default 100: proportions at the edge preserved), *Vertical* 0–100 (default 0: squeezes content at the left/right edges vertically) |
 | Diagonal | Spherical/radial: works in all directions from the center. Meant for subjects stretched towards the corners. | *Intensity* 0–200 (default 150) |
 
-Further settings:
+## Perspective
+
+| Setting | Range | Default | Effect |
+| --- | --- | --- | --- |
+| Vertical | −100…100 | 0 | Tilts a virtual camera (0.4° per step); positive corrects a camera tilted up. |
+| Horizontal | −100…100 | 0 | Turns the virtual camera sideways; corrects converging horizontals. |
+| Rotation | −20°…20° | 0 | Rotates the image (positive = clockwise). |
+| Aspect | −50…50 | 0 | Stretches vertically (positive) or horizontally (negative), up to a factor of 1.5. |
+
+Because the correction rotates a virtual camera with the photo's focal length, proportions stay
+right; *Aspect* is for photos with a wrong focal length.
+
+**Guide lines:** *Vertical lines* / *Horizontal lines* switch to a drawing mode that shows the
+uncorrected image. Dragging along an edge draws a line (up to two per direction; a third replaces
+the oldest); endpoints can be dragged. After each change the app computes Vertical, Horizontal and
+Rotation so the lines become exactly vertical or horizontal: one line of a direction only sets the
+rotation, two also the perspective. Moving one of these sliders by hand marks the lines as
+"not applied" (*Apply lines* re-applies them); *Reset* removes the lines and resets the three
+sliders. **Esc** cancels the line being drawn, or leaves the drawing mode. The lines are kept while
+the image is open and dropped when paging. Guide lines need the GPU preview (WebGL2).
+
+## General settings
 
 - **Focal length** (35 mm equivalent): taken from EXIF `FocalLengthIn35mmFilm`; if missing,
   26 mm (main camera of current phones) is used. The UI shows whether the value came from EXIF.
-  The field can be edited.
+  The field can be edited. All corrections use it.
 - **Auto crop** (on by default): enlarges the result so no empty borders remain.
+
+Order of the corrections: perspective, then Edge Stretch Correction, then aspect and auto crop.
 
 ## Saving
 
@@ -81,7 +111,7 @@ Further settings:
 
 An image has unsaved changes when a correction is active and was not saved with exactly these
 settings. Before paging to another image, leaving the editor or closing the window, the app asks:
-**Save …**, **Discard** or **Cancel**. Opening another image resets the correction to *Off*
+**Save …**, **Discard** or **Cancel**. Opening another image resets all corrections
 (the focal length is re-read from that image).
 
 ## Distribution

@@ -1,7 +1,16 @@
 import { message, open } from "@tauri-apps/plugin-dialog";
 import { openFolder, saveTarget, type ImageEntry, type SaveMode } from "./api";
 import { t } from "./i18n";
-import { defaultEdgeStretch, sanitized, saveCorrected, edgeStretchKey, type EdgeStretchSettings } from "./edgeStretch";
+import {
+  correctionKey,
+  defaultSettings,
+  isActive,
+  sanitized,
+  saveCorrected,
+  type CorrectionSettings,
+  type GuideLine,
+  type LineKind,
+} from "./correction";
 
 const LAST_FOLDER = "photowrench.lastFolder";
 
@@ -11,14 +20,22 @@ class AppState {
   images = $state<ImageEntry[]>([]);
   selected = $state(0);
   view = $state<"browse" | "edit">("browse");
-  /** Edge Stretch Correction settings for the opened image. */
-  edgeStretch = $state<EdgeStretchSettings>(defaultEdgeStretch());
+  /** Correction settings for the opened image. */
+  settings = $state<CorrectionSettings>(defaultSettings());
+  /** Perspective guide lines of the opened image (preview pixel coordinates), kept in memory only. */
+  lines = $state<GuideLine[]>([]);
+  /** False once a perspective slider was moved by hand after the lines were applied. */
+  linesApplied = $state(true);
+  /** Guide line drawing mode; while set, the editor shows the uncorrected image with the lines. */
+  lineMode = $state<LineKind | null>(null);
+  /** True if any correction changes the opened image. */
+  active = $derived(isActive(this.settings));
   /** Comparison: true shows the original instead of the correction. */
   showOriginal = $state(false);
   /** Settings with which the opened image was last saved as a copy. */
   savedKey = $state<string | null>(null);
   /** True as soon as the opened image has changes that are not saved yet. */
-  dirty = $derived(this.edgeStretch.mode !== "off" && edgeStretchKey(this.edgeStretch) !== this.savedKey);
+  dirty = $derived(this.active && correctionKey(this.settings) !== this.savedKey);
   /** Saving in progress; no paging meanwhile. */
   saving = $state(false);
   /** Short feedback after saving. */
@@ -57,8 +74,8 @@ class AppState {
    */
   async save(): Promise<boolean> {
     const entry = this.current;
-    if (!entry || this.saving || this.edgeStretch.mode === "off") return false;
-    const settings = sanitized($state.snapshot(this.edgeStretch));
+    if (!entry || this.saving || !this.active) return false;
+    const settings = sanitized($state.snapshot(this.settings));
 
     let mode: SaveMode;
     try {
@@ -94,7 +111,7 @@ class AppState {
         // The file now contains the correction; applying it again would double it.
         this.resetEdits();
       } else {
-        this.savedKey = edgeStretchKey(settings);
+        this.savedKey = correctionKey(settings);
       }
       this.showNotice(t("save.done", { name: result.path.split(/[\\/]/).pop() ?? result.path }));
       return true;
@@ -163,7 +180,10 @@ class AppState {
 
   /** Discards all corrections of the opened image (the focal length stays). */
   resetEdits() {
-    this.edgeStretch = { ...defaultEdgeStretch(), focalLength35mm: this.edgeStretch.focalLength35mm };
+    this.settings = defaultSettings(this.settings.focalLength35mm);
+    this.lines = [];
+    this.linesApplied = true;
+    this.lineMode = null;
     this.showOriginal = false;
     this.savedKey = null;
   }

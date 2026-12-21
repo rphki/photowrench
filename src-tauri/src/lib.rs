@@ -7,8 +7,9 @@ use std::path::PathBuf;
 
 use i18n::{Msg, tr, tr_with};
 use library::{ImageEntry, OpenFolder};
-use photowrench_core::edge_stretch::{self, EdgeStretchSettings, Mapping};
+use photowrench_core::correction::{self, Mapping, Settings};
 use photowrench_core::metadata::ImageInfo;
+use photowrench_core::perspective::{self, GuideLine, PerspectiveSettings};
 use tauri::State;
 
 /// Opens a folder: remembers it as the allowed source and lists its images.
@@ -46,10 +47,27 @@ async fn image_info(path: String, app: tauri::AppHandle) -> Result<ImageInfo, St
         .map_err(|e| e.to_string())
 }
 
-/// Edge Stretch Correction constants for the GPU preview shader.
+/// Correction constants for the GPU preview shader.
 #[tauri::command]
-fn edge_stretch_mapping(settings: EdgeStretchSettings, width: u32, height: u32) -> Mapping {
+fn correction_mapping(settings: Settings, width: u32, height: u32) -> Mapping {
     Mapping::new(&settings, width, height)
+}
+
+/// Perspective settings that make the guide lines vertical/horizontal.
+#[tauri::command]
+fn solve_perspective(
+    lines: Vec<GuideLine>,
+    width: u32,
+    height: u32,
+    settings: Settings,
+) -> PerspectiveSettings {
+    perspective::solve(
+        &lines,
+        width,
+        height,
+        settings.focal(),
+        settings.perspective,
+    )
 }
 
 /// Computes the correction on the CPU and returns the result as JPEG.
@@ -58,7 +76,7 @@ fn edge_stretch_mapping(settings: EdgeStretchSettings, width: u32, height: u32) 
 #[tauri::command]
 async fn render_corrected(
     path: String,
-    settings: EdgeStretchSettings,
+    settings: Settings,
     size: u32,
     app: tauri::AppHandle,
 ) -> Result<tauri::ipc::Response, String> {
@@ -73,7 +91,7 @@ async fn render_corrected(
         } else {
             img
         };
-        let corrected = edge_stretch::apply(&img, &settings);
+        let corrected = correction::apply(&img, &settings);
         photowrench_core::codec::encode_jpeg(&corrected, 92).map_err(|e| e.to_string())
     })
     .await
@@ -104,7 +122,7 @@ struct SaveResult {
 #[tauri::command]
 async fn save_corrected(
     path: String,
-    settings: EdgeStretchSettings,
+    settings: Settings,
     mode: save::SaveMode,
     app: tauri::AppHandle,
     folder: State<'_, OpenFolder>,
@@ -152,7 +170,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_folder,
             image_info,
-            edge_stretch_mapping,
+            correction_mapping,
+            solve_perspective,
             render_corrected,
             save_target,
             save_corrected,

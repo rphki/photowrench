@@ -16,7 +16,7 @@ when the table says so, instead of scanning the code:
 - Everything (type check, rustfmt, clippy, tests): `npm run check:all`; also runs in the git
   `pre-push` hook and in CI. Fix formatting with `cargo fmt --all`.
 - All Rust tests (from the repo root, a Cargo workspace): `cargo test`
-- One crate, module or test: `cargo test -p photowrench-core edge_stretch::` or `cargo test <test_name>`
+- One crate, module or test: `cargo test -p photowrench-core perspective::` or `cargo test <test_name>`
   (tests sit in `#[cfg(test)] mod tests` inside each module)
 - WebAssembly crate: `cargo clippy -p photowrench-wasm --target wasm32-unknown-unknown`
   (needs `rustup target add wasm32-unknown-unknown`)
@@ -37,9 +37,10 @@ when the table says so, instead of scanning the code:
   texts live in the same files (`backend.*`, `menu.*` keys) and are looked up by `src-tauri/src/i18n.rs`.
   Feature names ("Edge Stretch Correction", "Center Bloat Correction") stay English in every language.
 - Code shared by desktop and web (math, codecs, EXIF) belongs in `crates/core`, never in `src-tauri`.
-- The correction math lives in `crates/core/src/edge_stretch.rs` and is mirrored in
-  `src/lib/edgeStretchShader.ts`; `EdgeStretchSettings` must match in `edge_stretch.rs` and `src/lib/edgeStretch.ts`.
-  Change them together (details in `.claude/rules/edge-stretch-math.md`).
+- The correction math lives in `crates/core/src/` (`correction.rs` chains the steps,
+  `edge_stretch.rs`, `perspective.rs`) and is mirrored in `src/lib/correctionShader.ts`; the
+  settings types must match `src/lib/correction.ts`. Change them together (details in
+  `.claude/rules/correction-math.md`).
 - Before committing: `npm run check:all` (the git hooks and the Stop hook enforce it).
 - Import from `src/lib` as `#lib/<file with extension>`, e.g. `#lib/state.svelte.ts` (SvelteKit 3
   has no `$lib`).

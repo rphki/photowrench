@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use image::{DynamicImage, ImageFormat};
 use photowrench_core::codec::{self, Decoded};
-use photowrench_core::edge_stretch::{self, EdgeStretchSettings};
+use photowrench_core::correction::{self, Settings};
 use photowrench_core::metadata::fix_exif;
 use serde::{Deserialize, Serialize};
 
@@ -61,11 +61,7 @@ pub fn target(path: &Path) -> SaveTarget {
 }
 
 /// Computes the correction at full resolution and writes the result. Returns the target path.
-pub fn save(
-    path: &Path,
-    settings: &EdgeStretchSettings,
-    mode: SaveMode,
-) -> Result<PathBuf, BoxError> {
+pub fn save(path: &Path, settings: &Settings, mode: SaveMode) -> Result<PathBuf, BoxError> {
     let dest = match mode {
         SaveMode::Overwrite => path.to_path_buf(),
         SaveMode::Copy => copy_path(path),
@@ -73,7 +69,7 @@ pub fn save(
     let Decoded {
         image, exif, icc, ..
     } = imaging::load_for_save(path)?;
-    let corrected = edge_stretch::apply(&image, settings);
+    let corrected = correction::apply(&image, settings);
     // The pixels are already rotated: reset the orientation, update the dimensions,
     // drop the embedded (uncorrected) thumbnail.
     let exif = exif.map(|mut e| {
@@ -169,7 +165,7 @@ mod tests {
     use super::*;
     use image::ImageEncoder;
     use image::codecs::jpeg::JpegEncoder;
-    use photowrench_core::edge_stretch::EdgeStretchMode;
+    use photowrench_core::edge_stretch::{EdgeStretchMode, EdgeStretchSettings};
     use photowrench_core::metadata::test_util::sample_exif;
 
     #[test]
@@ -184,9 +180,12 @@ mod tests {
         );
     }
 
-    fn settings() -> EdgeStretchSettings {
-        EdgeStretchSettings {
-            mode: EdgeStretchMode::Diagonal,
+    fn settings() -> Settings {
+        Settings {
+            edge_stretch: EdgeStretchSettings {
+                mode: EdgeStretchMode::Diagonal,
+                ..Default::default()
+            },
             ..Default::default()
         }
     }
