@@ -15,7 +15,7 @@ void main() {
 export const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 uniform sampler2D image;
-uniform bool active;     // false: show the original
+uniform bool corrected;  // false: show the original
 uniform int mode;        // edge stretch: 0 = off, 1 = horizontal/vertical, 2 = diagonal
 uniform float k;         // parameter of the projection family
 uniform float q;         // exponent of the vertical squeeze
@@ -67,7 +67,7 @@ bool edgeStretch(inout vec2 p) {
 
 void main() {
   vec2 p = (vUv - 0.5) * 2.0 * halfSize;
-  if (active) {
+  if (corrected) {
     p = p * scale / aspect;
     if (!edgeStretch(p)) { color = vec4(0.0); return; }
     vec3 h = homography * vec3(p, 1.0);

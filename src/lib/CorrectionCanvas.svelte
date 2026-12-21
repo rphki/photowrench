@@ -71,7 +71,7 @@
     const position = gl.getAttribLocation(program, "position");
     gl.enableVertexAttribArray(position);
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ["image", "active", "mode", "k", "q", "focal", "scale", "aspect", "homography", "halfSize"]) {
+    for (const name of ["image", "corrected", "mode", "k", "q", "focal", "scale", "aspect", "homography", "halfSize"]) {
       uniforms[name] = gl.getUniformLocation(program, name);
     }
     texture = gl.createTexture();
@@ -161,7 +161,7 @@
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform1i(uniforms.image, 0);
-    gl.uniform1i(uniforms.active, m?.active ? 1 : 0);
+    gl.uniform1i(uniforms.corrected, m?.active ? 1 : 0);
     gl.uniform1i(uniforms.mode, m?.edge.mode ?? 0);
     gl.uniform1f(uniforms.k, m?.edge.k ?? 1);
     gl.uniform1f(uniforms.q, m?.edge.q ?? 0);

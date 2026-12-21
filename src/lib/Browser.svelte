@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { THUMB, imageUrl } from "./api";
+  import { THUMB, imageUrl, platform } from "./api";
+  import type { OpenMode } from "./platform/types";
   import { app, storedNumber } from "./state.svelte";
   import Preview from "./Preview.svelte";
   import { t, tn } from "./i18n";
@@ -51,6 +52,10 @@
     handle.addEventListener("pointercancel", up);
   }
 
+  function openLabel(mode: OpenMode): string {
+    return mode === "folder" ? t("browser.openFolder") : t("browser.openImages");
+  }
+
   /** Number of columns in the grid, for arrow up/down. */
   function columns(): number {
     const cells = grid?.querySelectorAll<HTMLElement>(".cell");
@@ -94,7 +99,9 @@
 
 <div class={["browser", { dragging }]}>
   <header class="toolbar">
-    <button onclick={() => app.chooseFolder()}>{t("browser.openFolder")}</button>
+    {#each platform.openModes as mode (mode)}
+      <button onclick={() => app.chooseFolder(mode)}>{openLabel(mode)}</button>
+    {/each}
     {#if app.folder}
       <span class="folder" title={app.folder}>{folderName(app.folder)}</span>
       <span class="count">{tn("browser.imageCount", app.images.length)}</span>
@@ -113,8 +120,12 @@
         <p class="empty error">{app.error}</p>
       {:else if !app.folder}
         <div class="empty">
-          <p>{t("browser.start")}</p>
-          <button onclick={() => app.chooseFolder()}>{t("browser.openFolder")}</button>
+          <p>{platform.kind === "web" ? t("web.start") : t("browser.start")}</p>
+          <div class="open-buttons">
+            {#each platform.openModes as mode (mode)}
+              <button onclick={() => app.chooseFolder(mode)}>{openLabel(mode)}</button>
+            {/each}
+          </div>
         </div>
       {:else if app.loading}
         <p class="empty">{t("browser.loading")}</p>
@@ -279,6 +290,12 @@
     color: var(--muted);
     text-align: center;
     padding: 40px 20px;
+  }
+  .open-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
   }
   .empty.error {
     color: var(--danger);

@@ -1,5 +1,5 @@
-import { message, open } from "@tauri-apps/plugin-dialog";
-import { openFolder, saveTarget, type ImageEntry, type SaveMode } from "./api";
+import { platform, type ImageEntry, type SaveMode } from "./api";
+import type { OpenMode, Opened } from "./platform/types";
 import { t } from "./i18n";
 import {
   correctionKey,
@@ -53,15 +53,13 @@ class AppState {
   async confirmDiscard(): Promise<boolean> {
     if (this.saving) return false;
     if (!this.dirty) return true;
-    const saveLabel = t("unsaved.save");
-    const discardLabel = t("unsaved.discard");
-    const answer = await message(t("unsaved.message"), {
+    const answer = await platform.message(t("unsaved.message"), {
       title: t("unsaved.title"),
       kind: "warning",
-      buttons: { yes: saveLabel, no: discardLabel, cancel: t("dialog.cancel") },
+      buttons: { yes: t("unsaved.save"), no: t("unsaved.discard"), cancel: t("dialog.cancel") },
     });
-    if (answer === saveLabel || answer === "Yes") return this.save();
-    if (answer === discardLabel || answer === "No") {
+    if (answer === "yes") return this.save();
+    if (answer === "no") {
       this.resetEdits();
       return true;
     }
@@ -79,22 +77,23 @@ class AppState {
 
     let mode: SaveMode;
     try {
-      const target = await saveTarget(entry.path);
-      const copyLabel = t("save.copy");
-      const overwriteLabel = t("save.overwrite");
+      const target = await platform.saveTarget(entry.path);
       const copyLine = t("save.copyLine", { copyName: target.copyName });
-      const answer = await message(
-        `${t("save.question", { name: entry.name })}\n\n` +
-          `${target.copyExists ? `${copyLine} ${t("save.copyExists")}` : copyLine}\n` +
-          t("save.overwriteLine"),
-        {
-          title: t("save.title"),
-          kind: "info",
-          buttons: { yes: copyLabel, no: overwriteLabel, cancel: t("dialog.cancel") },
-        },
-      );
-      if (answer === copyLabel || answer === "Yes") mode = "copy";
-      else if (answer === overwriteLabel || answer === "No") mode = "overwrite";
+      const lines = [
+        t("save.question", { name: entry.name }),
+        "",
+        target.copyExists ? `${copyLine} ${t("save.copyExists")}` : copyLine,
+      ];
+      if (target.canOverwrite) lines.push(t("save.overwriteLine"));
+      const answer = await platform.message(lines.join("\n"), {
+        title: t("save.title"),
+        kind: "info",
+        buttons: target.canOverwrite
+          ? { yes: t("save.copy"), no: t("save.overwrite"), cancel: t("dialog.cancel") }
+          : { yes: t("save.copy"), no: t("dialog.cancel") },
+      });
+      if (answer === "yes") mode = "copy";
+      else if (answer === "no" && target.canOverwrite) mode = "overwrite";
       else return false;
     } catch (e) {
       this.error = String(e);
@@ -104,6 +103,7 @@ class AppState {
     this.saving = true;
     try {
       const result = await saveCorrected(entry.path, settings, mode);
+      if (result.cancelled) return false;
       this.images = result.images;
       const index = result.images.findIndex((i) => i.path === entry.path);
       if (index >= 0) this.selected = index;
@@ -116,7 +116,7 @@ class AppState {
       this.showNotice(t("save.done", { name: result.path.split(/[\\/]/).pop() ?? result.path }));
       return true;
     } catch (e) {
-      await message(String(e), { title: t("save.failed"), kind: "error" });
+      await platform.message(e instanceof Error ? e.message : String(e), { title: t("save.failed"), kind: "error" });
       return false;
     } finally {
       this.saving = false;
@@ -129,23 +129,24 @@ class AppState {
     this.#noticeTimer = setTimeout(() => (this.notice = null), 3000);
   }
 
-  async chooseFolder() {
+  /** Lets the user open a folder or pick images (`mode`: see `platform.openModes`). */
+  async chooseFolder(mode: OpenMode = platform.openModes[0]) {
     if (!(await this.confirmDiscard())) return;
-    const picked = await open({ directory: true, multiple: false, defaultPath: this.folder ?? undefined });
-    if (typeof picked === "string") await this.load(picked);
+    await this.load(() => platform.choose(mode, this.folder));
   }
 
-  async load(path: string) {
+  async load(open: () => Promise<Opened | null>) {
     this.loading = true;
     this.error = null;
     try {
-      const images = await openFolder(path);
-      this.folder = path;
-      this.images = images;
+      const opened = await open();
+      if (!opened) return;
+      this.folder = opened.folder;
+      this.images = opened.images;
       this.selected = 0;
       this.view = "browse";
       this.resetEdits();
-      localStorage.setItem(LAST_FOLDER, path);
+      if (platform.remembersFolder) localStorage.setItem(LAST_FOLDER, opened.folder);
     } catch (e) {
       this.error = String(e);
     } finally {
@@ -154,9 +155,9 @@ class AppState {
   }
 
   async restoreLastFolder() {
-    const last = localStorage.getItem(LAST_FOLDER);
+    const last = platform.remembersFolder ? localStorage.getItem(LAST_FOLDER) : null;
     if (last) {
-      await this.load(last);
+      await this.load(() => platform.reopen(last));
       if (this.error) {
         // Folder no longer exists: silently go back to the start screen.
         this.error = null;

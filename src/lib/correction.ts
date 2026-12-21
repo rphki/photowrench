@@ -1,5 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
-import type { SaveMode, SaveResult } from "./api";
+import { platform } from "#platform";
+import type { SaveMode, SaveResult } from "./platform/types";
 
 /**
  * Correction settings and the shader constants. The types mirror `crates/core/src/correction.rs`,
@@ -107,7 +107,7 @@ export function sanitized(settings: CorrectionSettings): CorrectionSettings {
 }
 
 export function correctionMapping(settings: CorrectionSettings, width: number, height: number): Promise<CorrectionMapping> {
-  return invoke("correction_mapping", { settings, width, height });
+  return platform.correctionMapping(settings, width, height);
 }
 
 /** Perspective settings that make the guide lines vertical/horizontal. */
@@ -117,13 +117,12 @@ export function solvePerspective(
   height: number,
   settings: CorrectionSettings,
 ): Promise<PerspectiveSettings> {
-  return invoke("solve_perspective", { lines, width, height, settings });
+  return platform.solvePerspective(lines, width, height, settings);
 }
 
-/** Corrected image as JPEG, computed on the CPU in Rust (`size` 0 = full resolution). */
-export async function renderCorrected(path: string, settings: CorrectionSettings, size: number): Promise<Blob> {
-  const data = await invoke<ArrayBuffer>("render_corrected", { path, settings, size });
-  return new Blob([data], { type: "image/jpeg" });
+/** Corrected image as JPEG, computed on the CPU by the core (`size` 0 = full resolution). */
+export function renderCorrected(path: string, settings: CorrectionSettings, size: number): Promise<Blob> {
+  return platform.renderCorrected(path, settings, size);
 }
 
 /** Comparison key for detecting unsaved changes. */
@@ -131,7 +130,7 @@ export function correctionKey(settings: CorrectionSettings): string {
   return JSON.stringify(sanitized(settings));
 }
 
-/** Computes the correction at full resolution and saves it (see `save.rs`). */
+/** Computes the correction at full resolution and saves it. */
 export function saveCorrected(path: string, settings: CorrectionSettings, mode: SaveMode): Promise<SaveResult> {
-  return invoke("save_corrected", { path, settings, mode });
+  return platform.saveCorrected(path, settings, mode);
 }

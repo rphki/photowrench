@@ -74,3 +74,24 @@ pub fn render(bytes: &[u8], settings: JsValue) -> Result<Vec<u8>, JsError> {
         .map_err(|e| JsError::new(&e.to_string()))?;
     Ok(out.into_inner())
 }
+
+/// Like [`render`], for images the browser decoded itself (e.g. HEIC in Safari): takes RGBA pixels
+/// and returns a JPEG without metadata.
+#[wasm_bindgen(js_name = renderRgba)]
+pub fn render_rgba(
+    rgba: Vec<u8>,
+    width: u32,
+    height: u32,
+    settings: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let settings: Settings = from_js(settings)?;
+    let img = image::RgbaImage::from_raw(width, height, rgba)
+        .ok_or_else(|| JsError::new("pixel buffer does not match the size"))?;
+    let img = image::DynamicImage::ImageRgb8(image::DynamicImage::ImageRgba8(img).to_rgb8());
+    let corrected = correction::apply(&img, &settings);
+    drop(img);
+    let mut out = Vec::new();
+    codec::write_jpeg(&corrected, codec::JPEG_QUALITY, None, None, &mut out)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(out)
+}

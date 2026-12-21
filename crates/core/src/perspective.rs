@@ -77,7 +77,7 @@ impl PerspectiveSettings {
             .clamp(-ROTATION_RANGE, ROTATION_RANGE)
             .to_radians();
         // Signs chosen so that positive values mean what the module docs say (see the tests).
-        mul(&mul(&rot_y(pan), &rot_x(-tilt)), &rot_z(roll))
+        mul(&mul(&rot_y(pan), &rot_x(tilt)), &rot_z(roll))
     }
 
     /// Homography original → corrected (`K·R·K⁻¹`), row-major.
@@ -331,9 +331,9 @@ mod tests {
     /// `tilt` > 0 looks up, `pan` > 0 looks right, `roll` > 0 turns the camera clockwise.
     fn project(world: [f64; 3], tilt: f64, pan: f64, roll: f64) -> (f64, f64) {
         // World: x right, y down, z forward. Camera orientation = R_y(pan)·R_x(tilt)·R_z(roll)
-        // (looking up = rotating the forward axis towards −y).
+        // (looking up = rotating the forward axis towards −y, which is what R_x(+tilt) does).
         let cam = mul(
-            &mul(&rot_y(pan.to_radians()), &rot_x(-tilt.to_radians())),
+            &mul(&rot_y(pan.to_radians()), &rot_x(tilt.to_radians())),
             &rot_z(roll.to_radians()),
         );
         let t = transpose(&cam);

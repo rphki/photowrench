@@ -1,5 +1,6 @@
 {
   "browser.openFolder": "Ouvrir un dossier…",
+  "browser.openImages": "Ouvrir des images…",
   "browser.imageCount.one": "{count} image",
   "browser.imageCount.other": "{count} images",
   "browser.thumbSize": "Taille des vignettes",
@@ -79,6 +80,7 @@
   "perspective.aspectTitle": "Étire verticalement (positif) ou horizontalement (négatif), par ex. si les bâtiments paraissent tassés. Double-clic : réinitialiser",
   "correction.common": "Général",
   "dialog.cancel": "Annuler",
+  "dialog.ok": "OK",
   "unsaved.title": "Modifications non enregistrées",
   "unsaved.message": "L'image actuelle comporte des modifications non enregistrées.",
   "unsaved.save": "Enregistrer…",
@@ -124,5 +126,12 @@
   "menu.selectAll": "Tout sélectionner",
   "menu.fullscreen": "Passer en mode plein écran",
   "menu.minimize": "Placer dans le Dock",
-  "menu.zoom": "Réduire/agrandir"
+  "menu.zoom": "Réduire/agrandir",
+  "web.start": "Ouvre des photos pour commencer. Elles sont traitées uniquement sur cet appareil et jamais envoyées.",
+  "web.picked.one": "{count} image sélectionnée",
+  "web.picked.other": "{count} images sélectionnées",
+  "web.readyTitle": "Image prête",
+  "web.readyText": "« {name} » est prête. Partage-la (par ex. « Enregistrer l'image » la place dans Photos) ou télécharge-la.",
+  "web.share": "Partager…",
+  "web.download": "Télécharger"
 }

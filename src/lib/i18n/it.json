@@ -1,5 +1,6 @@
 {
   "browser.openFolder": "Apri cartella…",
+  "browser.openImages": "Apri immagini…",
   "browser.imageCount.one": "{count} immagine",
   "browser.imageCount.other": "{count} immagini",
   "browser.thumbSize": "Dimensione miniature",
@@ -79,6 +80,7 @@
   "perspective.aspectTitle": "Allunga in verticale (positivo) o in orizzontale (negativo), ad es. se gli edifici sembrano tozzi. Doppio clic: ripristina",
   "correction.common": "Generale",
   "dialog.cancel": "Annulla",
+  "dialog.ok": "OK",
   "unsaved.title": "Modifiche non salvate",
   "unsaved.message": "L'immagine corrente ha modifiche non salvate.",
   "unsaved.save": "Salva…",
@@ -124,5 +126,12 @@
   "menu.selectAll": "Seleziona tutto",
   "menu.fullscreen": "Attiva modalità a tutto schermo",
   "menu.minimize": "Contrai",
-  "menu.zoom": "Ridimensiona"
+  "menu.zoom": "Ridimensiona",
+  "web.start": "Apri delle foto per iniziare. Vengono elaborate solo su questo dispositivo e mai caricate.",
+  "web.picked.one": "{count} immagine selezionata",
+  "web.picked.other": "{count} immagini selezionate",
+  "web.readyTitle": "Immagine pronta",
+  "web.readyText": "«{name}» è pronta. Condividila (ad es. «Salva immagine» la mette in Foto) o scaricala.",
+  "web.share": "Condividi…",
+  "web.download": "Scarica"
 }

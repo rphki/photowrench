@@ -1,5 +1,6 @@
 {
   "browser.openFolder": "Open Folder…",
+  "browser.openImages": "Open Images…",
   "browser.imageCount.one": "{count} image",
   "browser.imageCount.other": "{count} images",
   "browser.thumbSize": "Thumbnail size",
@@ -79,6 +80,7 @@
   "perspective.aspectTitle": "Stretches vertically (positive) or horizontally (negative), e.g. when buildings look too squat. Double-click: reset",
   "correction.common": "General",
   "dialog.cancel": "Cancel",
+  "dialog.ok": "OK",
   "unsaved.title": "Unsaved Changes",
   "unsaved.message": "The current image has unsaved changes.",
   "unsaved.save": "Save…",
@@ -124,5 +126,12 @@
   "menu.selectAll": "Select All",
   "menu.fullscreen": "Enter Full Screen",
   "menu.minimize": "Minimize",
-  "menu.zoom": "Zoom"
+  "menu.zoom": "Zoom",
+  "web.start": "Open photos to get started. They are processed on this device only and never uploaded.",
+  "web.picked.one": "{count} selected image",
+  "web.picked.other": "{count} selected images",
+  "web.readyTitle": "Image Ready",
+  "web.readyText": "“{name}” is ready. Share it (e.g. “Save Image” puts it into Photos) or download it.",
+  "web.share": "Share…",
+  "web.download": "Download"
 }

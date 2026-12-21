@@ -1,5 +1,6 @@
 {
   "browser.openFolder": "Ordner öffnen …",
+  "browser.openImages": "Bilder öffnen …",
   "browser.imageCount.one": "{count} Bild",
   "browser.imageCount.other": "{count} Bilder",
   "browser.thumbSize": "Thumbnail-Größe",
@@ -79,6 +80,7 @@
   "perspective.aspectTitle": "Streckt vertikal (positiv) oder horizontal (negativ), z. B. wenn Gebäude zu gedrungen wirken. Doppelklick: zurücksetzen",
   "correction.common": "Allgemein",
   "dialog.cancel": "Abbrechen",
+  "dialog.ok": "OK",
   "unsaved.title": "Ungesicherte Änderungen",
   "unsaved.message": "Das aktuelle Bild hat ungesicherte Änderungen.",
   "unsaved.save": "Speichern …",
@@ -124,5 +126,12 @@
   "menu.selectAll": "Alles auswählen",
   "menu.fullscreen": "Vollbildmodus aktivieren",
   "menu.minimize": "Im Dock ablegen",
-  "menu.zoom": "Zoomen"
+  "menu.zoom": "Zoomen",
+  "web.start": "Öffne Fotos, um zu beginnen. Sie werden nur auf diesem Gerät bearbeitet und nie hochgeladen.",
+  "web.picked.one": "{count} ausgewähltes Bild",
+  "web.picked.other": "{count} ausgewählte Bilder",
+  "web.readyTitle": "Bild fertig",
+  "web.readyText": "„{name}“ ist fertig. Teile es (z. B. legt „Bild sichern“ es in Fotos ab) oder lade es herunter.",
+  "web.share": "Teilen …",
+  "web.download": "Herunterladen"
 }

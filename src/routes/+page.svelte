@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { platform } from "#lib/api.ts";
   import Browser from "#lib/Browser.svelte";
+  import Dialog from "#lib/Dialog.svelte";
   import Editor from "#lib/Editor.svelte";
   import { app } from "#lib/state.svelte.ts";
 
@@ -9,9 +10,7 @@
     app.restoreLastFolder();
 
     // Warn about unsaved changes when the window is closed.
-    const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
-      if (!(await app.confirmDiscard())) event.preventDefault();
-    });
+    const unlisten = platform.onCloseRequested({ dirty: () => app.dirty, confirm: () => app.confirmDiscard() });
 
     const onKeydown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "o") {
@@ -22,7 +21,7 @@
     window.addEventListener("keydown", onKeydown);
 
     return () => {
-      unlisten.then((f) => f());
+      unlisten();
       window.removeEventListener("keydown", onKeydown);
     };
   });
@@ -33,6 +32,7 @@
 {#if app.view === "edit"}
   <div class="view"><Editor /></div>
 {/if}
+<Dialog />
 
 <style>
   :global(:root) {
