@@ -132,6 +132,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/GuideLines.svelte` | SVG overlay to draw and move perspective guide lines (preview pixel coordinates). |
 | `lib/FaceEditor.svelte` | SVG overlay to move, resize, rotate, add and remove the Center Bloat face ellipses. |
 | `lib/correctionShader.ts` | GLSL shaders for the GPU preview. |
+| `lib/features.ts`, `lib/features.json` | Build-time feature flags for desktop and web (defaults in the JSON, override with `VITE_FEATURE_<NAME>=1` or `0`). A disabled feature is only hidden in the UI. |
 | `lib/i18n/` | `en.json` (base dictionary, defines the keys), `de/es/it/fr.json`, `index.ts` with `initI18n`, `t`, `tn` (plurals) and `Intl` formatters. |
 
 ## Correction pipeline
