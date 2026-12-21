@@ -1,0 +1,91 @@
+/**
+ * Service worker of the web app (PWA). Only the web platform registers it (`web.ts`); the
+ * desktop build contains it but never uses it.
+ *
+ * - Pre-caches the app shell, the WebAssembly core and the static files, so the app starts and
+ *   works offline after the first visit. A new build gets a new cache; old ones are deleted.
+ * - Android share sheet (`share_target` in `static/manifest.webmanifest`): receives the shared
+ *   images, keeps them in a cache and redirects to the app, which picks them up
+ *   (`sharedImages` in `web.ts`).
+ *
+ * Images opened in the app never pass through here: they are read from the device directly.
+ */
+import { self } from "$app/service-worker";
+import { assets, immutable } from "$app/manifest";
+import { version } from "$app/env";
+
+const CACHE = `photowrench-${version}`;
+/** Must match `SHARE_CACHE` in `src/lib/platform/web.ts`. */
+const SHARE_CACHE = "photowrench-share";
+
+/** Resolves a path relative to the base path (the scope of this worker). */
+const url = (path: string) => new URL(path.replace(/^\//, ""), self.registration.scope).href;
+const APP = url("");
+const PRECACHE = [APP, ...immutable.map((f) => url(f.path)), ...assets.map((f) => url(f.path))];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(PRECACHE))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE_CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+async function receiveShare(request: Request): Promise<Response> {
+  const data = await request.formData();
+  const cache = await caches.open(SHARE_CACHE);
+  for (const key of await cache.keys()) await cache.delete(key);
+  let i = 0;
+  for (const value of data.getAll("images")) {
+    if (!(value instanceof File)) continue;
+    const headers = {
+      "content-type": value.type || "application/octet-stream",
+      "x-name": encodeURIComponent(value.name),
+      "x-modified": String(value.lastModified),
+    };
+    await cache.put(url(`share-target/${i++}`), new Response(value, { headers }));
+  }
+  return Response.redirect(`${APP}?share-target`, 303);
+}
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const { origin, href } = new URL(request.url);
+  if (origin !== self.location.origin) return;
+
+  if (request.method === "POST" && href.startsWith(url("share-target"))) {
+    event.respondWith(receiveShare(request));
+    return;
+  }
+  if (request.method !== "GET") return;
+
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      // Built files have hashed names and never change: cache first.
+      const cached = await cache.match(request, { ignoreSearch: request.mode === "navigate" });
+      if (cached && request.mode !== "navigate") return cached;
+      try {
+        // The page itself: network first, so an update shows up on the next start.
+        const response = await fetch(request);
+        if (request.mode === "navigate" && response.ok) cache.put(APP, response.clone());
+        return response;
+      } catch (error) {
+        // Offline: the app shell for every page (SPA), else whatever is cached.
+        const fallback = request.mode === "navigate" ? await cache.match(APP) : cached;
+        if (fallback) return fallback;
+        throw error;
+      }
+    })(),
+  );
+});

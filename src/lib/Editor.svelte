@@ -1,18 +1,28 @@
 <script lang="ts">
   import { FULL, PREVIEW, THUMB, imageInfo, imageUrl } from "./api";
-  import { app } from "./state.svelte";
+  import { app, touchScreen } from "./state.svelte";
   import ProgressiveImage from "./ProgressiveImage.svelte";
-  import EdgeStretchCanvas from "./EdgeStretchCanvas.svelte";
-  import { t } from "./i18n";
+  import CorrectionCanvas from "./CorrectionCanvas.svelte";
+  import GuideLines from "./GuideLines.svelte";
+  import FaceEditor from "./FaceEditor.svelte";
+  import { t, tn } from "./i18n";
   import {
     DEFAULT_FOCAL_LENGTH,
-    SLIDER_DEFAULTS,
+    EDGE_STRETCH_DEFAULTS,
+    PERSPECTIVE_DEFAULTS,
+    PERSPECTIVE_RANGES,
+    DISTANCE_RANGE,
+    STRENGTH_DEFAULT,
+    correctionMapping,
+    detectFaces,
     renderCorrected,
     sanitized,
-    edgeStretchMapping,
-    type EdgeStretchMapping,
+    solvePerspective,
+    type CorrectionMapping,
     type EdgeStretchMode,
-  } from "./edgeStretch";
+    type LineKind,
+    type PerspectiveSettings,
+  } from "./correction";
 
   // Preload neighbouring images so paging is smooth.
   $effect(() => {
@@ -37,7 +47,7 @@
       .then((info) => {
         if (cancelled) return;
         focalFromExif = info.focalLength35mm != null;
-        app.edgeStretch.focalLength35mm = info.focalLength35mm ?? DEFAULT_FOCAL_LENGTH;
+        app.settings.focalLength35mm = info.focalLength35mm ?? DEFAULT_FOCAL_LENGTH;
       })
       .catch(() => {
         if (!cancelled) focalFromExif = false;
@@ -47,17 +57,17 @@
     };
   });
 
-  // Fetch the shader constants from the backend whenever a setting changes.
-  let mapping = $state<EdgeStretchMapping | null>(null);
+  // Fetch the shader constants from the core whenever a setting changes.
+  let mapping = $state<CorrectionMapping | null>(null);
   $effect(() => {
-    const settings = sanitized($state.snapshot(app.edgeStretch));
+    const settings = sanitized($state.snapshot(app.settings));
     const s = size;
-    if (!s || settings.mode === "off") {
+    if (!s || !app.active) {
       mapping = null;
       return;
     }
     let cancelled = false;
-    edgeStretchMapping(settings, s.width, s.height).then((m) => {
+    correctionMapping(settings, s.width, s.height).then((m) => {
       if (!cancelled) mapping = m;
     });
     return () => {
@@ -71,9 +81,9 @@
   let cpuBusy = $state(false);
   $effect(() => {
     if (gpu || !app.current) return;
-    const settings = sanitized($state.snapshot(app.edgeStretch));
+    const settings = sanitized($state.snapshot(app.settings));
     const path = app.current.path;
-    if (settings.mode === "off") {
+    if (!app.active) {
       cpuPreview = null;
       return;
     }
@@ -105,12 +115,98 @@
   ];
 
   function setMode(mode: EdgeStretchMode) {
-    app.edgeStretch.mode = mode;
+    app.settings.edgeStretch.mode = mode;
     app.showOriginal = false;
   }
 
-  function resetSlider(key: keyof typeof SLIDER_DEFAULTS) {
-    app.edgeStretch[key] = SLIDER_DEFAULTS[key];
+  function resetSlider(key: keyof typeof EDGE_STRETCH_DEFAULTS) {
+    app.settings.edgeStretch[key] = EDGE_STRETCH_DEFAULTS[key];
+  }
+
+  const perspectiveSliders: { key: keyof PerspectiveSettings; step: number; unit?: string }[] = [
+    { key: "vertical", step: 0.1 },
+    { key: "horizontal", step: 0.1 },
+    { key: "rotation", step: 0.1, unit: "°" },
+    { key: "aspect", step: 1 },
+  ];
+
+  /** A perspective slider moved by hand: the lines no longer describe the settings. */
+  function perspectiveEdited(key: keyof PerspectiveSettings) {
+    if (key !== "aspect" && app.lines.length > 0) app.linesApplied = false;
+    app.showOriginal = false;
+  }
+
+  function resetPerspectiveSlider(key: keyof PerspectiveSettings) {
+    app.settings.perspective[key] = PERSPECTIVE_DEFAULTS[key];
+    perspectiveEdited(key);
+  }
+
+  function toggleLineMode(kind: LineKind) {
+    app.lineMode = app.lineMode === kind ? null : kind;
+    app.faceMode = false;
+    app.showOriginal = false;
+  }
+
+  // Center Bloat Correction: detect faces the first time it is switched on for an image.
+  let detecting = $state(false);
+  let detectError = $state<string | null>(null);
+
+  async function runDetection() {
+    const entry = app.current;
+    if (!entry) return;
+    detecting = true;
+    detectError = null;
+    try {
+      const faces = await detectFaces(entry.path);
+      if (app.current?.path !== entry.path) return;
+      app.settings.centerBloat.faces = faces;
+      app.facesDetected = true;
+      app.faceMode = true;
+      app.lineMode = null;
+    } catch (e) {
+      detectError = e instanceof Error ? e.message : String(e);
+    } finally {
+      detecting = false;
+    }
+  }
+
+  function toggleCenterBloat(enabled: boolean) {
+    app.settings.centerBloat.enabled = enabled;
+    app.showOriginal = false;
+    if (enabled && !app.facesDetected) runDetection();
+    if (!enabled) app.faceMode = false;
+  }
+
+  function toggleFaceMode() {
+    app.faceMode = !app.faceMode;
+    app.lineMode = null;
+    app.showOriginal = false;
+  }
+
+  /** Distance shown on the slider: the set value, or the estimate for the first face. */
+  const estimatedDistance = $derived(mapping?.faces[0]?.distanceCm);
+
+  let guideLines = $state<{ cancel: () => boolean } | null>(null);
+
+  /** Computes the perspective from the guide lines. */
+  async function applyLines() {
+    const s = size;
+    if (!s) return;
+    const settings = sanitized($state.snapshot(app.settings));
+    const lines = $state.snapshot(app.lines);
+    try {
+      const solved = await solvePerspective(lines, s.width, s.height, settings);
+      app.settings.perspective = { ...app.settings.perspective, ...solved };
+      app.linesApplied = true;
+    } catch (e) {
+      console.error("Perspective:", e);
+    }
+  }
+
+  function resetLines() {
+    app.lines = [];
+    app.linesApplied = true;
+    app.settings.perspective = { ...app.settings.perspective, vertical: 0, horizontal: 0, rotation: 0 };
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -122,7 +218,17 @@
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const target = e.target as HTMLElement;
-    if (e.key.toLowerCase() === "c" && app.edgeStretch.mode !== "off" && !(target?.tagName === "INPUT" && (target as HTMLInputElement).type === "number")) {
+    if (e.key === "Escape" && app.lineMode) {
+      e.preventDefault();
+      if (!guideLines?.cancel()) app.lineMode = null;
+      return;
+    }
+    if (e.key === "Escape" && app.faceMode) {
+      e.preventDefault();
+      app.faceMode = false;
+      return;
+    }
+    if (e.key.toLowerCase() === "c" && app.active && !(target?.tagName === "INPUT" && (target as HTMLInputElement).type === "number")) {
       e.preventDefault();
       app.showOriginal = !app.showOriginal;
       return;
@@ -141,9 +247,36 @@
     }
   }
 
+  // Touch: hold the compare button to see the original, swipe the image to page.
+  let holding = false;
+  function compareDown(e: PointerEvent) {
+    holding = e.pointerType === "touch" && app.active;
+    if (holding) app.showOriginal = true;
+  }
+  function compareUp() {
+    if (holding) app.showOriginal = false;
+  }
+  function compareClick() {
+    if (holding) holding = false;
+    else app.showOriginal = !app.showOriginal;
+  }
+
+  let swipe: { x: number; y: number; id: number } | null = null;
+  function swipeStart(e: PointerEvent) {
+    swipe = e.pointerType === "touch" && !app.lineMode && !app.faceMode ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+  }
+  function swipeEnd(e: PointerEvent) {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) app.step(dx < 0 ? 1 : -1);
+  }
+
   const saveShortcut = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘S" : "Ctrl+S";
 
-  const active = $derived(app.edgeStretch.mode !== "off" && !app.showOriginal);
+  /** The corrected image is shown (not the original, not the guide line editor). */
+  const showCorrected = $derived(app.active && !app.showOriginal && app.lineMode === null && !app.faceMode);
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -152,26 +285,30 @@
   <header class="toolbar">
     <button onclick={() => app.closeEditor()} title={t("editor.backTitle")}>{t("editor.back")}</button>
     <span class="spacer"></span>
-    <button onclick={() => app.step(-1)} disabled={app.selected === 0} title={t("editor.previous")}>◀</button>
+    <button class="nav" onclick={() => app.step(-1)} disabled={app.selected === 0} title={t("editor.previous")}>◀</button>
     <span class="title">
       {app.current?.name}
       {#if app.dirty}<span class="dirty" title={t("editor.unsaved")}>●</span>{/if}
       <span class="pos">{app.selected + 1} / {app.images.length}</span>
     </span>
-    <button onclick={() => app.step(1)} disabled={app.selected >= app.images.length - 1} title={t("editor.next")}>▶</button>
+    <button class="nav" onclick={() => app.step(1)} disabled={app.selected >= app.images.length - 1} title={t("editor.next")}>▶</button>
     <span class="spacer"></span>
     <button
       class={["compare", { on: app.showOriginal }]}
-      onclick={() => (app.showOriginal = !app.showOriginal)}
-      disabled={app.edgeStretch.mode === "off"}
+      onclick={compareClick}
+      onpointerdown={compareDown}
+      onpointerup={compareUp}
+      onpointercancel={compareUp}
+      oncontextmenu={(e) => touchScreen && e.preventDefault()}
+      disabled={!app.active}
       title={t("editor.compareTitle")}
     >
-      {app.showOriginal ? t("editor.original") : t("editor.corrected")}
+      {app.showOriginal ? t("editor.original") : touchScreen ? t("editor.holdForOriginal") : t("editor.corrected")}
     </button>
     <button
       class="save"
       onclick={() => app.save()}
-      disabled={app.edgeStretch.mode === "off" || app.saving}
+      disabled={!app.active || app.saving}
       title={t("editor.saveTitle", { shortcut: saveShortcut })}
     >
       {app.saving ? t("editor.saving") : t("editor.save")}
@@ -179,21 +316,37 @@
   </header>
 
   <div class="body">
-    <div class="stage">
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="stage" onpointerdown={swipeStart} onpointerup={swipeEnd} onpointercancel={() => (swipe = null)}>
       {#if app.current}
         {#if gpu}
           <!-- After overwriting, `modified` changes: reload the image. -->
           {#key `${app.current.path}|${app.current.modified}`}
-            <EdgeStretchCanvas
+            <CorrectionCanvas
               src={imageUrl(app.current, PREVIEW)}
               low={imageUrl(app.current, THUMB)}
               alt={app.current.name}
-              mapping={active ? mapping : null}
+              mapping={showCorrected ? mapping : null}
               onsize={(width, height) => (size = { width, height })}
               onunsupported={() => (gpu = false)}
-            />
+            >
+              {#snippet overlay()}
+                {#if app.faceMode && size}
+                  <FaceEditor width={size.width} height={size.height} bind:faces={app.settings.centerBloat.faces} />
+                {:else if app.lineMode && size}
+                  <GuideLines
+                    bind:this={guideLines}
+                    width={size.width}
+                    height={size.height}
+                    bind:lines={app.lines}
+                    mode={app.lineMode}
+                    onchange={applyLines}
+                  />
+                {/if}
+              {/snippet}
+            </CorrectionCanvas>
           {/key}
-        {:else if active && cpuPreview}
+        {:else if showCorrected && cpuPreview}
           <ProgressiveImage low={cpuPreview} high={cpuPreview} alt={app.current.name} fit="contain" />
         {:else}
           <ProgressiveImage
@@ -219,71 +372,192 @@
         {#each modes as m (m.value)}
           <button
             role="radio"
-            aria-checked={app.edgeStretch.mode === m.value}
-            class={{ selected: app.edgeStretch.mode === m.value }}
+            aria-checked={app.settings.edgeStretch.mode === m.value}
+            class={{ selected: app.settings.edgeStretch.mode === m.value }}
             title={m.title}
             onclick={() => setMode(m.value)}>{m.label}</button
           >
         {/each}
       </div>
 
-      {#if app.edgeStretch.mode === "horizontal-vertical"}
+      {#if app.settings.edgeStretch.mode === "horizontal-vertical"}
         <label class="slider">
-          <span>{t("edgeStretch.horizontal")} <output>{app.edgeStretch.horizontal}</output></span>
+          <span>{t("edgeStretch.horizontal")} <output>{app.settings.edgeStretch.horizontal}</output></span>
           <input
             type="range"
             min="0"
             max="200"
-            bind:value={app.edgeStretch.horizontal}
+            bind:value={app.settings.edgeStretch.horizontal}
             ondblclick={() => resetSlider("horizontal")}
             title={t("edgeStretch.horizontalTitle")}
           />
         </label>
         <label class="slider">
-          <span>{t("edgeStretch.vertical")} <output>{app.edgeStretch.vertical}</output></span>
+          <span>{t("edgeStretch.vertical")} <output>{app.settings.edgeStretch.vertical}</output></span>
           <input
             type="range"
             min="0"
             max="100"
-            bind:value={app.edgeStretch.vertical}
+            bind:value={app.settings.edgeStretch.vertical}
             ondblclick={() => resetSlider("vertical")}
             title={t("edgeStretch.verticalTitle")}
           />
         </label>
-      {:else if app.edgeStretch.mode === "diagonal"}
+      {:else if app.settings.edgeStretch.mode === "diagonal"}
         <label class="slider">
-          <span>{t("edgeStretch.intensity")} <output>{app.edgeStretch.diagonal}</output></span>
+          <span>{t("edgeStretch.intensity")} <output>{app.settings.edgeStretch.diagonal}</output></span>
           <input
             type="range"
             min="0"
             max="200"
-            bind:value={app.edgeStretch.diagonal}
+            bind:value={app.settings.edgeStretch.diagonal}
             ondblclick={() => resetSlider("diagonal")}
             title={t("edgeStretch.intensityTitle")}
           />
         </label>
       {/if}
 
-      {#if app.edgeStretch.mode !== "off"}
-        <label class="check">
-          <input type="checkbox" bind:checked={app.edgeStretch.autoCrop} />
-          {t("edgeStretch.autoCrop")}
+      <p class="hint">{t("edgeStretch.hint")}</p>
+
+      <h2>{t("perspective.title")}</h2>
+      {#if gpu}
+        <div class="lines">
+          <button
+            class={{ selected: app.lineMode === "vertical" }}
+            aria-pressed={app.lineMode === "vertical"}
+            title={t("perspective.verticalLinesTitle")}
+            onclick={() => toggleLineMode("vertical")}>{t("perspective.verticalLines")}</button
+          >
+          <button
+            class={{ selected: app.lineMode === "horizontal" }}
+            aria-pressed={app.lineMode === "horizontal"}
+            title={t("perspective.horizontalLinesTitle")}
+            onclick={() => toggleLineMode("horizontal")}>{t("perspective.horizontalLines")}</button
+          >
+        </div>
+        {#if app.lineMode}
+          <p class="hint">
+            {app.lineMode === "vertical" ? t("perspective.drawVertical") : t("perspective.drawHorizontal")}
+          </p>
+          <button class="small" onclick={() => (app.lineMode = null)}>{t("perspective.done")}</button>
+        {/if}
+        {#if app.lines.length > 0}
+          <p class="line-status">
+            {tn("perspective.lineCount", app.lines.length)}
+            <button class="small" onclick={resetLines} title={t("perspective.resetLinesTitle")}>{t("perspective.resetLines")}</button>
+          </p>
+          {#if !app.linesApplied}
+            <p class="line-status warn">
+              {t("perspective.notApplied")}
+              <button class="small" onclick={applyLines}>{t("perspective.apply")}</button>
+            </p>
+          {/if}
+        {/if}
+      {/if}
+      {#each perspectiveSliders as slider (slider.key)}
+        <label class="slider">
+          <span>
+            {t(`perspective.${slider.key}`)}
+            <output>{app.settings.perspective[slider.key]}{slider.unit ?? ""}</output>
+          </span>
+          <input
+            type="range"
+            min={-PERSPECTIVE_RANGES[slider.key]}
+            max={PERSPECTIVE_RANGES[slider.key]}
+            step={slider.step}
+            bind:value={app.settings.perspective[slider.key]}
+            oninput={() => perspectiveEdited(slider.key)}
+            ondblclick={() => resetPerspectiveSlider(slider.key)}
+            title={t(`perspective.${slider.key}Title`)}
+          />
+        </label>
+      {/each}
+      <p class="hint">{t("perspective.hint")}</p>
+
+      <h2>{t("centerBloat.title")}</h2>
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={app.settings.centerBloat.enabled}
+          onchange={(e) => toggleCenterBloat(e.currentTarget.checked)}
+        />
+        {t("centerBloat.enable")}
+      </label>
+      {#if app.settings.centerBloat.enabled}
+        {#if detecting}
+          <p class="line-status">{t("centerBloat.detecting")}</p>
+        {:else if detectError}
+          <p class="line-status warn">{t("centerBloat.detectFailed", { error: detectError })}</p>
+        {:else if app.settings.centerBloat.faces.length === 0}
+          <p class="line-status warn">{t("centerBloat.noFaces")}</p>
+        {:else}
+          <p class="line-status">{tn("centerBloat.faceCount", app.settings.centerBloat.faces.length)}</p>
+        {/if}
+        {#if gpu}
+          <div class="lines">
+            <button class={{ selected: app.faceMode }} aria-pressed={app.faceMode} onclick={toggleFaceMode}
+              >{t("centerBloat.editFaces")}</button
+            >
+            <button onclick={runDetection} disabled={detecting}>{t("centerBloat.detectAgain")}</button>
+          </div>
+          {#if app.faceMode}
+            <p class="hint">{t("centerBloat.editHint")}</p>
+            <button class="small" onclick={() => (app.faceMode = false)}>{t("perspective.done")}</button>
+          {/if}
+        {/if}
+        <label class="slider">
+          <span>{t("centerBloat.strength")} <output>{app.settings.centerBloat.strength}</output></span>
+          <input
+            type="range"
+            min="0"
+            max="200"
+            bind:value={app.settings.centerBloat.strength}
+            ondblclick={() => (app.settings.centerBloat.strength = STRENGTH_DEFAULT)}
+            title={t("centerBloat.strengthTitle")}
+          />
+        </label>
+        <label class="slider">
+          <span>
+            {t("centerBloat.distance")}
+            <output>
+              {#if app.settings.centerBloat.distanceCm === null}
+                {estimatedDistance ? t("centerBloat.autoDistance", { cm: Math.round(estimatedDistance) }) : "–"}
+              {:else}
+                {app.settings.centerBloat.distanceCm} cm
+              {/if}
+            </output>
+          </span>
+          <input
+            type="range"
+            min={DISTANCE_RANGE.min}
+            max={DISTANCE_RANGE.max}
+            value={app.settings.centerBloat.distanceCm ??
+              Math.min(DISTANCE_RANGE.max, Math.max(DISTANCE_RANGE.min, Math.round(estimatedDistance ?? 40)))}
+            oninput={(e) => (app.settings.centerBloat.distanceCm = Number(e.currentTarget.value))}
+            ondblclick={() => (app.settings.centerBloat.distanceCm = null)}
+            title={t("centerBloat.distanceTitle")}
+          />
         </label>
       {/if}
+      <p class="hint">{t("centerBloat.hint")}</p>
 
-      <label class="focal">
-        <span>{t("edgeStretch.focalLength")}</span>
-        <span class="row">
-          <input type="number" min="8" max="300" step="1" bind:value={app.edgeStretch.focalLength35mm} /> mm
-        </span>
-        {#if focalFromExif === false}
-          <small class="warn">{t("edgeStretch.focalMissing")}</small>
-        {:else if focalFromExif}
-          <small>{t("edgeStretch.focalFromExif")}</small>
-        {/if}
+      <h2>{t("correction.common")}</h2>
+      <label class="check">
+        <input type="checkbox" bind:checked={app.settings.autoCrop} />
+        {t("correction.autoCrop")}
       </label>
 
-      <p class="hint">{t("edgeStretch.hint")}</p>
+      <label class="focal">
+        <span>{t("correction.focalLength")}</span>
+        <span class="row">
+          <input type="number" min="8" max="300" step="1" bind:value={app.settings.focalLength35mm} /> mm
+        </span>
+        {#if focalFromExif === false}
+          <small class="warn">{t("correction.focalMissing")}</small>
+        {:else if focalFromExif}
+          <small>{t("correction.focalFromExif")}</small>
+        {/if}
+      </label>
       {#if !gpu}
         <p class="hint">{t("editor.noWebgl")}</p>
       {/if}
@@ -343,10 +617,16 @@
   }
   h2 {
     font-size: 13px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--muted);
     margin: 4px 0 12px;
+  }
+  h2:first-child {
+    border-top: none;
+    padding-top: 0;
   }
   .hint {
     color: var(--muted);
@@ -357,6 +637,51 @@
   }
   .compare.on {
     color: var(--accent);
+  }
+  /* Phones: image on top, the correction panel as a sheet below it. */
+  @media (max-width: 700px) {
+    .toolbar {
+      gap: 6px;
+      padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px
+        calc(8px + env(safe-area-inset-left));
+    }
+    /* Paging is by swiping the image. */
+    .toolbar > .spacer,
+    .nav {
+      display: none;
+    }
+    .title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    .pos {
+      display: none;
+    }
+    .body {
+      flex-direction: column;
+    }
+    .stage {
+      margin: 8px;
+      min-height: 0;
+      touch-action: none;
+    }
+    .panel {
+      width: auto;
+      height: 42%;
+      border-left: none;
+      border-top: 1px solid var(--border);
+      border-radius: 12px 12px 0 0;
+      padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    }
+    .compare {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
   }
   .badge {
     position: absolute;
@@ -382,7 +707,16 @@
   .modes button {
     text-align: left;
   }
-  .modes button.selected {
+  .lines {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .lines button {
+    flex: 1;
+  }
+  .modes button.selected,
+  .lines button.selected {
     border-color: var(--accent);
     color: var(--accent);
   }
@@ -419,6 +753,21 @@
   }
   small {
     color: var(--muted);
+  }
+  .small {
+    font-size: 11px;
+    padding: 1px 8px;
+  }
+  .line-status {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    margin: 0 0 10px;
+  }
+  .line-status.warn {
+    color: #ff9f0a;
   }
   small.warn {
     color: #ff9f0a;

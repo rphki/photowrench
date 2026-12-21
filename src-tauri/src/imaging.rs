@@ -2,13 +2,15 @@
 //! store as JPEG in the cache and serve them through the `pwimg://` protocol.
 
 use std::collections::hash_map::DefaultHasher;
+use std::fs::File;
 use std::hash::{Hash, Hasher};
-use std::io::Cursor;
+use std::io::{BufReader, Cursor};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use image::codecs::jpeg::JpegEncoder;
-use image::{DynamicImage, ImageDecoder, ImageReader};
+use image::DynamicImage;
+pub use photowrench_core::BoxError;
+use photowrench_core::codec::{self, Decoded};
 use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::Semaphore;
@@ -17,8 +19,6 @@ use crate::library::{OpenFolder, is_image};
 
 /// Edge length of the cached thumbnails. Enough for the largest slider value on Retina.
 pub const THUMB_SIZE: u32 = 512;
-
-pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
 /// Limits how many images are decoded at the same time (memory and CPU).
 fn decode_permits() -> &'static Semaphore {
@@ -34,50 +34,18 @@ fn decode_permits() -> &'static Semaphore {
 /// Decodes an image and rotates it according to its EXIF orientation.
 pub fn load_oriented(path: &Path) -> Result<DynamicImage, BoxError> {
     if is_heif(path) {
-        let jpeg = heif_to_jpeg(path)?;
-        return decode_oriented(ImageReader::new(Cursor::new(jpeg)).with_guessed_format()?);
+        return codec::decode_oriented(Cursor::new(heif_to_jpeg(path)?));
     }
-    decode_oriented(ImageReader::open(path)?.with_guessed_format()?)
-}
-
-/// Decoded, rotated image with the metadata that is kept when saving.
-pub struct Loaded {
-    pub image: DynamicImage,
-    /// Raw EXIF block (TIFF structure, without "Exif\0\0").
-    pub exif: Option<Vec<u8>>,
-    pub icc: Option<Vec<u8>>,
+    codec::decode_oriented(BufReader::new(File::open(path)?))
 }
 
 /// Like [`load_oriented`], but also returns the EXIF data and the color profile.
 /// For HEIC both come from the JPEG produced by `sips`, which carries them over.
-pub fn load_for_save(path: &Path) -> Result<Loaded, BoxError> {
+pub fn load_for_save(path: &Path) -> Result<Decoded, BoxError> {
     if is_heif(path) {
-        let jpeg = heif_to_jpeg(path)?;
-        return decode_with_metadata(ImageReader::new(Cursor::new(jpeg)).with_guessed_format()?);
+        return codec::decode(Cursor::new(heif_to_jpeg(path)?));
     }
-    decode_with_metadata(ImageReader::open(path)?.with_guessed_format()?)
-}
-
-fn decode_with_metadata<R: std::io::BufRead + std::io::Seek>(
-    reader: ImageReader<R>,
-) -> Result<Loaded, BoxError> {
-    let mut decoder = reader.into_decoder()?;
-    let exif = decoder.exif_metadata().ok().flatten();
-    let icc = decoder.icc_profile().ok().flatten();
-    let orientation = decoder.orientation()?;
-    let mut image = DynamicImage::from_decoder(decoder)?;
-    image.apply_orientation(orientation);
-    Ok(Loaded { image, exif, icc })
-}
-
-fn decode_oriented<R: std::io::BufRead + std::io::Seek>(
-    reader: ImageReader<R>,
-) -> Result<DynamicImage, BoxError> {
-    let mut decoder = reader.into_decoder()?;
-    let orientation = decoder.orientation()?;
-    let mut img = DynamicImage::from_decoder(decoder)?;
-    img.apply_orientation(orientation);
-    Ok(img)
+    codec::decode(BufReader::new(File::open(path)?))
 }
 
 pub fn is_heif(path: &Path) -> bool {
@@ -130,12 +98,6 @@ fn cache_key(path: &Path, size: u32) -> Result<String, BoxError> {
     Ok(format!("{:016x}", h.finish()))
 }
 
-pub fn encode_jpeg(img: &DynamicImage, quality: u8) -> Result<Vec<u8>, BoxError> {
-    let mut buf = Vec::new();
-    JpegEncoder::new_with_quality(&mut buf, quality).encode_image(&img.to_rgb8())?;
-    Ok(buf)
-}
-
 /// Returns the image as JPEG with an edge length of at most `size` pixels (0 = full size).
 /// Results are stored in the cache folder and read from there next time.
 pub fn render(path: &Path, size: u32, cache_dir: &Path) -> Result<Vec<u8>, BoxError> {
@@ -154,7 +116,7 @@ pub fn render(path: &Path, size: u32, cache_dir: &Path) -> Result<Vec<u8>, BoxEr
     } else {
         img
     };
-    let data = encode_jpeg(&img, if size == 0 { 92 } else { 85 })?;
+    let data = codec::encode_jpeg(&img, if size == 0 { 92 } else { 85 })?;
 
     if std::fs::create_dir_all(cache_dir).is_ok() {
         let tmp = cached.with_extension("tmp");

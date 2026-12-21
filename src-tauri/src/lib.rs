@@ -1,4 +1,3 @@
-mod edge_stretch;
 mod i18n;
 mod imaging;
 mod library;
@@ -6,9 +5,12 @@ mod save;
 
 use std::path::PathBuf;
 
-use edge_stretch::{EdgeStretchSettings, Mapping};
 use i18n::{Msg, tr, tr_with};
-use library::{ImageEntry, ImageInfo, OpenFolder};
+use library::{ImageEntry, OpenFolder};
+use photowrench_core::center_bloat::{self, Face};
+use photowrench_core::correction::{self, Mapping, Settings};
+use photowrench_core::metadata::ImageInfo;
+use photowrench_core::perspective::{self, GuideLine, PerspectiveSettings};
 use tauri::State;
 
 /// Opens a folder: remembers it as the allowed source and lists its images.
@@ -46,10 +48,56 @@ async fn image_info(path: String, app: tauri::AppHandle) -> Result<ImageInfo, St
         .map_err(|e| e.to_string())
 }
 
-/// Edge Stretch Correction constants for the GPU preview shader.
+/// Correction constants for the GPU preview shader.
 #[tauri::command]
-fn edge_stretch_mapping(settings: EdgeStretchSettings, width: u32, height: u32) -> Mapping {
+fn correction_mapping(settings: Settings, width: u32, height: u32) -> Mapping {
     Mapping::new(&settings, width, height)
+}
+
+/// Perspective settings that make the guide lines vertical/horizontal.
+#[tauri::command]
+fn solve_perspective(
+    lines: Vec<GuideLine>,
+    width: u32,
+    height: u32,
+    settings: Settings,
+) -> PerspectiveSettings {
+    perspective::solve(
+        &lines,
+        width,
+        height,
+        settings.focal(),
+        settings.perspective,
+    )
+}
+
+/// Edge length of the image face detection runs on (faces in selfies are large).
+const FACE_DETECTION_SIZE: u32 = 1200;
+
+/// Finds faces for Center Bloat Correction (ellipses in normalised coordinates).
+#[tauri::command]
+async fn detect_faces(path: String, app: tauri::AppHandle) -> Result<Vec<Face>, String> {
+    let path = PathBuf::from(path);
+    if !imaging::is_allowed(&app, &path) {
+        return Err(tr(Msg::ImageNotInFolder).into());
+    }
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<Face>, String> {
+        let img = imaging::load_oriented(&path).map_err(|e| e.to_string())?;
+        let gray = img
+            .resize(
+                FACE_DETECTION_SIZE,
+                FACE_DETECTION_SIZE,
+                image::imageops::FilterType::Triangle,
+            )
+            .to_luma8();
+        Ok(center_bloat::detect_faces(
+            gray.as_raw(),
+            gray.width(),
+            gray.height(),
+        ))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Computes the correction on the CPU and returns the result as JPEG.
@@ -58,7 +106,7 @@ fn edge_stretch_mapping(settings: EdgeStretchSettings, width: u32, height: u32) 
 #[tauri::command]
 async fn render_corrected(
     path: String,
-    settings: EdgeStretchSettings,
+    settings: Settings,
     size: u32,
     app: tauri::AppHandle,
 ) -> Result<tauri::ipc::Response, String> {
@@ -73,8 +121,8 @@ async fn render_corrected(
         } else {
             img
         };
-        let corrected = edge_stretch::apply(&img, &settings);
-        imaging::encode_jpeg(&corrected, 92).map_err(|e| e.to_string())
+        let corrected = correction::apply(&img, &settings);
+        photowrench_core::codec::encode_jpeg(&corrected, 92).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -104,7 +152,7 @@ struct SaveResult {
 #[tauri::command]
 async fn save_corrected(
     path: String,
-    settings: EdgeStretchSettings,
+    settings: Settings,
     mode: save::SaveMode,
     app: tauri::AppHandle,
     folder: State<'_, OpenFolder>,
@@ -152,7 +200,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_folder,
             image_info,
-            edge_stretch_mapping,
+            correction_mapping,
+            solve_perspective,
+            detect_faces,
             render_corrected,
             save_target,
             save_corrected,

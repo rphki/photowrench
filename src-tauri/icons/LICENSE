@@ -4,11 +4,12 @@ The application icon of PhotoWrench is not covered by the Apache License 2.0
 that applies to the rest of this repository. This covers all files in this
 directory:
 
-- icon.svg (source artwork)
+- icon.svg (source artwork) and icon-maskable.svg (the same artwork on a full white square)
 - icon.png, 32x32.png, 128x128.png, 128x128@2x.png, icon.icns, icon.ico,
   Square*Logo.png, StoreLogo.png (generated from icon.svg)
 
-It also covers static/favicon.png, which is a copy of 32x32.png.
+It also covers static/favicon.png, which is a copy of 32x32.png, and the web app
+icons in static/pwa/ (rendered from icon.svg and icon-maskable.svg).
 
 No permission is granted to use, copy, modify or distribute the icon, in
 whole or in part, except as part of unmodified copies of this repository

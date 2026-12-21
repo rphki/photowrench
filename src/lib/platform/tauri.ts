@@ -1,0 +1,87 @@
+/** Desktop platform: Tauri commands, the `pwimg://` protocol and native dialogs. */
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { message, open } from "@tauri-apps/plugin-dialog";
+import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
+import type { ImageEntry, ImageInfo, MessageAnswer, MessageOptions, Opened, Platform, SaveMode, SaveResult, SaveTarget } from "./types";
+
+async function openFolder(path: string): Promise<Opened> {
+  const images = await invoke<ImageEntry[]>("open_folder", { path });
+  return { folder: path, images };
+}
+
+export const platform: Platform = {
+  kind: "desktop",
+  remembersFolder: true,
+  openModes: ["folder"],
+
+  async uiLanguage() {
+    return invoke<string>("ui_language");
+  },
+
+  async choose(_mode, currentFolder) {
+    const picked = await open({ directory: true, multiple: false, defaultPath: currentFolder ?? undefined });
+    return typeof picked === "string" ? openFolder(picked) : null;
+  },
+
+  reopen: openFolder,
+
+  async sharedImages() {
+    return null;
+  },
+
+  imageInfo(path) {
+    return invoke<ImageInfo>("image_info", { path });
+  },
+
+  imageUrl(entry, size) {
+    // modified is appended so the webview cache reloads after a change.
+    return `${convertFileSrc(entry.path, "pwimg")}?s=${size}&m=${entry.modified}`;
+  },
+
+  correctionMapping(settings, width, height) {
+    return invoke<CorrectionMapping>("correction_mapping", { settings, width, height });
+  },
+
+  solvePerspective(lines: GuideLine[], width: number, height: number, settings: CorrectionSettings) {
+    return invoke<PerspectiveSettings>("solve_perspective", { lines, width, height, settings });
+  },
+
+  detectFaces(path) {
+    return invoke<Face[]>("detect_faces", { path });
+  },
+
+  async renderCorrected(path, settings, size) {
+    const data = await invoke<ArrayBuffer>("render_corrected", { path, settings, size });
+    return new Blob([data], { type: "image/jpeg" });
+  },
+
+  async saveTarget(path) {
+    const target = await invoke<Omit<SaveTarget, "canOverwrite">>("save_target", { path });
+    return { ...target, canOverwrite: true };
+  },
+
+  saveCorrected(path: string, settings: CorrectionSettings, mode: SaveMode) {
+    return invoke<SaveResult>("save_corrected", { path, settings, mode });
+  },
+
+  async message(text: string, options: MessageOptions): Promise<MessageAnswer> {
+    const { yes, no, cancel } = options.buttons ?? { yes: "OK" };
+    const answer = await message(text, {
+      title: options.title,
+      kind: options.kind,
+      buttons: no && cancel ? { yes, no, cancel } : no ? { ok: yes, cancel: no } : { ok: yes },
+    });
+    // Depending on the platform, the result is the label or the button's role.
+    if (answer === yes || answer === "Yes" || answer === "Ok") return "yes";
+    if (no && (answer === no || (cancel && answer === "No"))) return "no";
+    return "cancel";
+  },
+
+  onCloseRequested(guard) {
+    const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
+      if (!(await guard.confirm())) event.preventDefault();
+    });
+    return () => void unlisten.then((f) => f());
+  },
+};

@@ -1,7 +1,19 @@
-import { message, open } from "@tauri-apps/plugin-dialog";
-import { openFolder, saveTarget, type ImageEntry, type SaveMode } from "./api";
+import { platform, type ImageEntry, type SaveMode } from "./api";
+import type { OpenMode, Opened } from "./platform/types";
 import { t } from "./i18n";
-import { defaultEdgeStretch, sanitized, saveCorrected, edgeStretchKey, type EdgeStretchSettings } from "./edgeStretch";
+import {
+  correctionKey,
+  defaultSettings,
+  isActive,
+  sanitized,
+  saveCorrected,
+  type CorrectionSettings,
+  type GuideLine,
+  type LineKind,
+} from "./correction";
+
+/** Touch screen without a mouse (phones, tablets): tap opens, hold compares, swipe pages. */
+export const touchScreen = typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches;
 
 const LAST_FOLDER = "photowrench.lastFolder";
 
@@ -11,14 +23,26 @@ class AppState {
   images = $state<ImageEntry[]>([]);
   selected = $state(0);
   view = $state<"browse" | "edit">("browse");
-  /** Edge Stretch Correction settings for the opened image. */
-  edgeStretch = $state<EdgeStretchSettings>(defaultEdgeStretch());
+  /** Correction settings for the opened image. */
+  settings = $state<CorrectionSettings>(defaultSettings());
+  /** Perspective guide lines of the opened image (preview pixel coordinates), kept in memory only. */
+  lines = $state<GuideLine[]>([]);
+  /** False once a perspective slider was moved by hand after the lines were applied. */
+  linesApplied = $state(true);
+  /** Guide line drawing mode; while set, the editor shows the uncorrected image with the lines. */
+  lineMode = $state<LineKind | null>(null);
+  /** Face editing mode of Center Bloat Correction (uncorrected image with the face ellipses). */
+  faceMode = $state(false);
+  /** Face detection ran for the opened image (it runs once, when the correction is switched on). */
+  facesDetected = $state(false);
+  /** True if any correction changes the opened image. */
+  active = $derived(isActive(this.settings));
   /** Comparison: true shows the original instead of the correction. */
   showOriginal = $state(false);
   /** Settings with which the opened image was last saved as a copy. */
   savedKey = $state<string | null>(null);
   /** True as soon as the opened image has changes that are not saved yet. */
-  dirty = $derived(this.edgeStretch.mode !== "off" && edgeStretchKey(this.edgeStretch) !== this.savedKey);
+  dirty = $derived(this.active && correctionKey(this.settings) !== this.savedKey);
   /** Saving in progress; no paging meanwhile. */
   saving = $state(false);
   /** Short feedback after saving. */
@@ -36,15 +60,13 @@ class AppState {
   async confirmDiscard(): Promise<boolean> {
     if (this.saving) return false;
     if (!this.dirty) return true;
-    const saveLabel = t("unsaved.save");
-    const discardLabel = t("unsaved.discard");
-    const answer = await message(t("unsaved.message"), {
+    const answer = await platform.message(t("unsaved.message"), {
       title: t("unsaved.title"),
       kind: "warning",
-      buttons: { yes: saveLabel, no: discardLabel, cancel: t("dialog.cancel") },
+      buttons: { yes: t("unsaved.save"), no: t("unsaved.discard"), cancel: t("dialog.cancel") },
     });
-    if (answer === saveLabel || answer === "Yes") return this.save();
-    if (answer === discardLabel || answer === "No") {
+    if (answer === "yes") return this.save();
+    if (answer === "no") {
       this.resetEdits();
       return true;
     }
@@ -57,27 +79,28 @@ class AppState {
    */
   async save(): Promise<boolean> {
     const entry = this.current;
-    if (!entry || this.saving || this.edgeStretch.mode === "off") return false;
-    const settings = sanitized($state.snapshot(this.edgeStretch));
+    if (!entry || this.saving || !this.active) return false;
+    const settings = sanitized($state.snapshot(this.settings));
 
     let mode: SaveMode;
     try {
-      const target = await saveTarget(entry.path);
-      const copyLabel = t("save.copy");
-      const overwriteLabel = t("save.overwrite");
+      const target = await platform.saveTarget(entry.path);
       const copyLine = t("save.copyLine", { copyName: target.copyName });
-      const answer = await message(
-        `${t("save.question", { name: entry.name })}\n\n` +
-          `${target.copyExists ? `${copyLine} ${t("save.copyExists")}` : copyLine}\n` +
-          t("save.overwriteLine"),
-        {
-          title: t("save.title"),
-          kind: "info",
-          buttons: { yes: copyLabel, no: overwriteLabel, cancel: t("dialog.cancel") },
-        },
-      );
-      if (answer === copyLabel || answer === "Yes") mode = "copy";
-      else if (answer === overwriteLabel || answer === "No") mode = "overwrite";
+      const lines = [
+        t("save.question", { name: entry.name }),
+        "",
+        target.copyExists ? `${copyLine} ${t("save.copyExists")}` : copyLine,
+      ];
+      if (target.canOverwrite) lines.push(t("save.overwriteLine"));
+      const answer = await platform.message(lines.join("\n"), {
+        title: t("save.title"),
+        kind: "info",
+        buttons: target.canOverwrite
+          ? { yes: t("save.copy"), no: t("save.overwrite"), cancel: t("dialog.cancel") }
+          : { yes: t("save.copy"), no: t("dialog.cancel") },
+      });
+      if (answer === "yes") mode = "copy";
+      else if (answer === "no" && target.canOverwrite) mode = "overwrite";
       else return false;
     } catch (e) {
       this.error = String(e);
@@ -87,6 +110,7 @@ class AppState {
     this.saving = true;
     try {
       const result = await saveCorrected(entry.path, settings, mode);
+      if (result.cancelled) return false;
       this.images = result.images;
       const index = result.images.findIndex((i) => i.path === entry.path);
       if (index >= 0) this.selected = index;
@@ -94,12 +118,12 @@ class AppState {
         // The file now contains the correction; applying it again would double it.
         this.resetEdits();
       } else {
-        this.savedKey = edgeStretchKey(settings);
+        this.savedKey = correctionKey(settings);
       }
       this.showNotice(t("save.done", { name: result.path.split(/[\\/]/).pop() ?? result.path }));
       return true;
     } catch (e) {
-      await message(String(e), { title: t("save.failed"), kind: "error" });
+      await platform.message(e instanceof Error ? e.message : String(e), { title: t("save.failed"), kind: "error" });
       return false;
     } finally {
       this.saving = false;
@@ -112,23 +136,24 @@ class AppState {
     this.#noticeTimer = setTimeout(() => (this.notice = null), 3000);
   }
 
-  async chooseFolder() {
+  /** Lets the user open a folder or pick images (`mode`: see `platform.openModes`). */
+  async chooseFolder(mode: OpenMode = platform.openModes[0]) {
     if (!(await this.confirmDiscard())) return;
-    const picked = await open({ directory: true, multiple: false, defaultPath: this.folder ?? undefined });
-    if (typeof picked === "string") await this.load(picked);
+    await this.load(() => platform.choose(mode, this.folder));
   }
 
-  async load(path: string) {
+  async load(open: () => Promise<Opened | null>) {
     this.loading = true;
     this.error = null;
     try {
-      const images = await openFolder(path);
-      this.folder = path;
-      this.images = images;
+      const opened = await open();
+      if (!opened) return;
+      this.folder = opened.folder;
+      this.images = opened.images;
       this.selected = 0;
       this.view = "browse";
       this.resetEdits();
-      localStorage.setItem(LAST_FOLDER, path);
+      if (platform.remembersFolder) localStorage.setItem(LAST_FOLDER, opened.folder);
     } catch (e) {
       this.error = String(e);
     } finally {
@@ -136,10 +161,17 @@ class AppState {
     }
   }
 
-  async restoreLastFolder() {
-    const last = localStorage.getItem(LAST_FOLDER);
+  /** Startup: opens images shared to the app (web), else the last folder (desktop). */
+  async startup() {
+    const shared = await platform.sharedImages().catch(() => null);
+    if (shared) {
+      await this.load(async () => shared);
+      if (this.images.length === 1) this.openEditor(0);
+      return;
+    }
+    const last = platform.remembersFolder ? localStorage.getItem(LAST_FOLDER) : null;
     if (last) {
-      await this.load(last);
+      await this.load(() => platform.reopen(last));
       if (this.error) {
         // Folder no longer exists: silently go back to the start screen.
         this.error = null;
@@ -163,7 +195,12 @@ class AppState {
 
   /** Discards all corrections of the opened image (the focal length stays). */
   resetEdits() {
-    this.edgeStretch = { ...defaultEdgeStretch(), focalLength35mm: this.edgeStretch.focalLength35mm };
+    this.settings = defaultSettings(this.settings.focalLength35mm);
+    this.lines = [];
+    this.linesApplied = true;
+    this.lineMode = null;
+    this.faceMode = false;
+    this.facesDetected = false;
     this.showOriginal = false;
     this.savedKey = null;
   }

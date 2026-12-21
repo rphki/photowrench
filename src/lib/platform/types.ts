@@ -1,0 +1,113 @@
+/**
+ * The platform layer: everything that differs between the desktop app (Tauri) and the web app.
+ * `#platform` resolves to `tauri.ts` (default, see `imports` in package.json) or to `web.ts`
+ * (web build, alias in vite.config.js). Components never import a platform directly; they use
+ * `api.ts` and `correction.ts`, which call through this interface.
+ */
+import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
+
+export interface ImageEntry {
+  /** Unique id: the file path on the desktop, an id of the picked file in the browser. */
+  path: string;
+  name: string;
+  size: number;
+  /** Modification time in milliseconds since 1970. */
+  modified: number;
+}
+
+export interface ImageInfo {
+  width?: number;
+  height?: number;
+  dateTaken?: string;
+  camera?: string;
+  lens?: string;
+  focalLength?: string;
+  focalLength35mm?: number;
+  aperture?: string;
+  exposureTime?: string;
+  iso?: number;
+}
+
+export interface SaveTarget {
+  copyName: string;
+  /** The copy already exists and would be replaced. */
+  copyExists: boolean;
+  /** Overwriting the original is possible (desktop, or a folder opened in a Chromium browser). */
+  canOverwrite: boolean;
+}
+
+export type SaveMode = "overwrite" | "copy";
+
+export interface SaveResult {
+  /** Name or path of the written file. */
+  path: string;
+  /** The image list after saving (re-scanned folder where there is one). */
+  images: ImageEntry[];
+  /** The user cancelled at the last step (web share/download dialog); nothing was written. */
+  cancelled?: boolean;
+}
+
+export interface Opened {
+  /** Folder path or display name ("3 images" for picked files). */
+  folder: string;
+  images: ImageEntry[];
+}
+
+/** "folder": all images of a folder; "images": single files from a picker (phones). */
+export type OpenMode = "folder" | "images";
+
+export interface MessageOptions {
+  title: string;
+  kind: "info" | "warning" | "error";
+  /** Button labels; without `no` and `cancel` the dialog has one button. */
+  buttons?: { yes: string; no?: string; cancel?: string };
+}
+
+export type MessageAnswer = "yes" | "no" | "cancel";
+
+export interface Platform {
+  readonly kind: "desktop" | "web";
+  /** Language detected by the platform, if it knows better than `navigator.languages`. */
+  uiLanguage(): Promise<string | undefined>;
+
+  /** Ways to open images on this platform, in the order the UI offers them. */
+  readonly openModes: OpenMode[];
+  /** Lets the user pick a folder or images. `null` if cancelled. */
+  choose(mode: OpenMode, currentFolder: string | null): Promise<Opened | null>;
+  /** Opens a folder by path again (startup); `null` where that is not possible. */
+  reopen(folder: string): Promise<Opened | null>;
+  /** Whether `reopen` can work, i.e. the last folder is worth remembering. */
+  readonly remembersFolder: boolean;
+  /** Images handed to the app when it started (web app: Android share sheet), else `null`. */
+  sharedImages(): Promise<Opened | null>;
+
+  imageInfo(path: string): Promise<ImageInfo>;
+  /**
+   * URL of the image with an edge length of at most `size` px (0 = full size). May be "" while
+   * the browser still prepares it; the value is reactive, so the UI updates when it is ready.
+   */
+  imageUrl(entry: ImageEntry, size: number): string;
+
+  correctionMapping(settings: CorrectionSettings, width: number, height: number): Promise<CorrectionMapping>;
+  solvePerspective(
+    lines: GuideLine[],
+    width: number,
+    height: number,
+    settings: CorrectionSettings,
+  ): Promise<PerspectiveSettings>;
+  /** Face ellipses for Center Bloat Correction. */
+  detectFaces(path: string): Promise<Face[]>;
+  /** Corrected image as JPEG, computed on the CPU (preview fallback without WebGL2). */
+  renderCorrected(path: string, settings: CorrectionSettings, size: number): Promise<Blob>;
+
+  saveTarget(path: string): Promise<SaveTarget>;
+  saveCorrected(path: string, settings: CorrectionSettings, mode: SaveMode): Promise<SaveResult>;
+
+  /** Dialog with up to three buttons. */
+  message(text: string, options: MessageOptions): Promise<MessageAnswer>;
+  /**
+   * Protects unsaved changes when the window or tab closes: the desktop app asks with
+   * `confirm` (false keeps the window open), browsers only show their own warning when `dirty`.
+   */
+  onCloseRequested(guard: { dirty: () => boolean; confirm: () => Promise<boolean> }): () => void;
+}

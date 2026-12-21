@@ -1,6 +1,6 @@
 # PW-0004: Center Bloat Correction
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Type:** Feature
 
 ## Summary
@@ -113,6 +113,34 @@ New section **Center Bloat Correction** in the correction panel. Default: off.
 - Should faces near the image edge also get the face-aware projection from Shih et al.,
   "Distortion-Free Wide-Angle Portraits on Camera Phones" (SIGGRAPH 2019), or is that left to
   Edge Stretch Correction?
+
+## Decisions (implementation)
+
+- **Detector:** `rustface` 0.1.7 (pure Rust, BSD-2) with the SeetaFace frontal model (BSD-2,
+  embedded with `include_bytes!`, about 1.2 MB). It runs natively and in WASM and gives boxes only,
+  so new ellipses are upright (`angle` 0); the user can rotate them. YuNet/`tract` would give
+  landmarks but adds a bigger dependency; Vision is macOS only. Detection runs on a 1200 px
+  grayscale copy (`detect_faces` command / WASM `detectFaces`), about 0.6 s native, 1.6 s in WASM.
+- **Ellipse from the box:** the SeetaFace box covers brows to mouth, so the ellipse is box center,
+  half width 0.55·w, half height 0.72·h.
+- **Profile:** paraboloid `z = Z·(1 − ρ²)` instead of a half ellipsoid, with `Z` = 9 cm. Its slope
+  is finite at the outline, so no falloff band is needed: the displacement is zero at the outline
+  and outside, and there is no visible ring.
+- **Order:** the face step is the *first* forward step (photo coordinates), not the last. Face
+  ellipses are therefore stored in original image coordinates (normalized to half the diagonal)
+  and never need to be transformed when other settings change. Inverse:
+  `output → … → H⁻¹ → faces⁻¹ → original`, 6 Newton steps per face (shader uses the same).
+- **Distance:** estimated per face from its width (`d = f·14 cm / width`); the slider sets one
+  distance for all faces (20–100 cm), double-click returns to the estimate. The UI shows the
+  estimate of the first face.
+- **Faces:** at most 8 (shader uniform arrays). Overlapping faces apply in sequence.
+- **Editing:** switching the section on detects faces and opens the face edit mode (ellipses with
+  move, size, rotate and remove handles; drag on an empty spot adds a face; Esc ends it).
+  Faces are kept while the image is open and dropped when paging, like guide lines.
+- **Open questions answered:** paraboloid is good enough in tests; faces near the edge are left to
+  Edge Stretch Correction (no Shih et al. projection).
+- **Acceptance test:** `center_bloat::tests` maps a face rendered at 35 cm onto the same face at
+  3 m within 2 % of the face width.
 
 ## Doc updates after implementation
 
