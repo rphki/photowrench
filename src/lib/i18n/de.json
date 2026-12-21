@@ -20,6 +20,7 @@
   "info.equiv35": "{mm} mm KB",
   "info.exposure": "Belichtung",
   "image.cannotDisplay": "Bild kann nicht angezeigt werden.",
+  "editor.toolHelp": "Hilfe zu {tool}",
   "editor.back": "‹ Übersicht",
   "editor.backTitle": "Zurück zur Übersicht (Esc)",
   "editor.previous": "Vorheriges Bild (←)",

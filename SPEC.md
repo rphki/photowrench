@@ -47,7 +47,8 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 - Shows the selected image large. **← / →** page through the images of the folder,
   **Esc** returns to the overview.
 - Correction panel with the sections Edge Stretch Correction, Perspective (currently hidden), Center Bloat Correction and General (focal
-  length, auto crop), see below.
+  length, auto crop), see below. The circled **?** at the right of each tool heading opens help
+  directly below it across the width of the panel. **Esc** closes help and keeps the editor open.
 - **C** toggles between the corrected image and the original (before/after comparison).
 - Double-clicking a slider resets it to its default value.
 

@@ -210,7 +210,36 @@
     app.settings.perspective = { ...app.settings.perspective, vertical: 0, horizontal: 0, rotation: 0 };
   }
 
+  type Tool = "edgeStretch" | "perspective" | "centerBloat";
+  let panel: HTMLElement;
+  let helpDialog: HTMLDialogElement;
+  let help = $state<{ tool: Tool; button: HTMLButtonElement } | null>(null);
+
+  function positionHelp() {
+    if (!help) return;
+    const bounds = panel.getBoundingClientRect();
+    const button = help.button;
+    helpDialog.style.left = `${bounds.left}px`;
+    helpDialog.style.width = `${bounds.width}px`;
+    // Scroll just enough to fit the help below its trigger, keeping the heading visible.
+    const rect = button.getBoundingClientRect();
+    helpDialog.style.maxHeight = "none";
+    const overflow = rect.bottom + 8 + helpDialog.getBoundingClientRect().height - bounds.bottom;
+    panel.scrollTop += Math.min(rect.top - bounds.top - 8, Math.max(0, Math.ceil(overflow)));
+    const top = button.getBoundingClientRect().bottom + 8;
+    helpDialog.style.top = `${top}px`;
+    helpDialog.style.maxHeight = `${bounds.bottom - top}px`;
+  }
+
+  $effect(() => {
+    if (help) {
+      helpDialog.showModal();
+      positionHelp();
+    }
+  });
+
   function onKeydown(e: KeyboardEvent) {
+    if (helpDialog.open) return;
     if (app.view !== "edit") return;
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "s") {
       e.preventDefault();
@@ -282,7 +311,19 @@
   const showCorrected = $derived(app.active && !app.showOriginal && app.lineMode === null && !app.faceMode);
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onresize={positionHelp} />
+
+{#snippet toolHeading(tool: Tool)}
+  <h2 class="tool">
+    {t(`${tool}.title`)}
+    <button
+      class="help"
+      aria-label={t("editor.toolHelp", { tool: t(`${tool}.title`) })}
+      aria-haspopup="dialog"
+      onclick={(e) => (help = { tool, button: e.currentTarget })}
+    >?</button>
+  </h2>
+{/snippet}
 
 <div class="editor">
   <header class="toolbar">
@@ -369,8 +410,8 @@
       {/if}
     </div>
 
-    <aside class="panel">
-      <h2>{t("edgeStretch.title")}</h2>
+    <aside class="panel" bind:this={panel}>
+      {@render toolHeading("edgeStretch")}
       <div class="modes" role="radiogroup" aria-label={t("edgeStretch.modeGroup")}>
         {#each modes as m (m.value)}
           <button
@@ -423,10 +464,9 @@
         </label>
       {/if}
 
-      <p class="hint">{t("edgeStretch.hint")}</p>
 
       {#if features.perspective}
-        <h2>{t("perspective.title")}</h2>
+        {@render toolHeading("perspective")}
         {#if gpu}
           <div class="lines">
             <button
@@ -480,10 +520,9 @@
             />
           </label>
         {/each}
-        <p class="hint">{t("perspective.hint")}</p>
       {/if}
 
-      <h2>{t("centerBloat.title")}</h2>
+      {@render toolHeading("centerBloat")}
       <label class="check">
         <input
           type="checkbox"
@@ -550,7 +589,6 @@
           />
         </label>
       {/if}
-      <p class="hint">{t("centerBloat.hint")}</p>
 
       <h2>{t("correction.common")}</h2>
       <label class="check">
@@ -573,6 +611,24 @@
         <p class="hint">{t("editor.noWebgl")}</p>
       {/if}
     </aside>
+    <dialog
+      bind:this={helpDialog}
+      aria-label={help && t("editor.toolHelp", { tool: t(`${help.tool}.title`) })}
+      onclose={() => {
+        help?.button.focus({ preventScroll: true });
+        help = null;
+      }}
+      onclick={(e) => {
+        const rect = helpDialog.getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom)
+          helpDialog.close();
+      }}
+    >
+      {#if help}
+        <p>{t(`${help.tool}.hint`)}</p>
+        <button onclick={() => helpDialog.close()}>{t("dialog.ok")}</button>
+      {/if}
+    </dialog>
   </div>
 </div>
 
@@ -638,6 +694,47 @@
   h2:first-child {
     border-top: none;
     padding-top: 0;
+  }
+  h2.tool {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .help {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border-color: currentColor;
+    background: transparent;
+    color: var(--muted);
+    padding: 0;
+  }
+  .help:hover, .help:focus-visible {
+    color: var(--text);
+  }
+  dialog {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    box-sizing: border-box;
+    max-width: none;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: 0 6px 20px #0006;
+    text-align: right;
+  }
+  dialog::backdrop {
+    background: #0005;
+  }
+  dialog p {
+    text-align: left;
+    line-height: 1.45;
+    margin: 0 0 12px;
   }
   .hint {
     color: var(--muted);

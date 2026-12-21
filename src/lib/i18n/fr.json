@@ -20,6 +20,7 @@
   "info.equiv35": "équiv. {mm} mm",
   "info.exposure": "Exposition",
   "image.cannotDisplay": "Impossible d'afficher cette image.",
+  "editor.toolHelp": "Aide pour {tool}",
   "editor.back": "‹ Vue d'ensemble",
   "editor.backTitle": "Retour à la vue d'ensemble (Échap)",
   "editor.previous": "Image précédente (←)",
