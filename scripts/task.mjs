@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
+import { localChecks, nativeVerified, inCloud } from './local-checks.mjs';
 import { parseArgs } from 'node:util';
 import { dispatch, reportRuns, selection as platformSelection } from './platform-checks.mjs';
 
@@ -185,11 +186,7 @@ function submit(name, task) {
   const tip = remote(name);
   if (tip) git('merge-base', '--is-ancestor', tip, 'HEAD');
   requireThat(!pr || pr.headRefOid === tip, 'Remote and PR head disagree. Inspect before retrying.');
-  if (process.env.npm_execpath) {
-    run(process.execPath, [process.env.npm_execpath, 'run', 'check:all'], { stdio: 'inherit' });
-  } else {
-    run('npm', ['run', 'check:all'], { stdio: 'inherit' });
-  }
+  const verification = localChecks('submit', paths);
   requireThat(branch() === name && sha() === reviewed && selection(paths) === diff &&
     readFileSync(spec, 'utf8') === text,
     'Selection changed during checks. Review again.');
@@ -203,7 +200,7 @@ function submit(name, task) {
     console.log('Pushed', head);
   }
   if (!pr) {
-    const body = '## Summary\n' + summary + '\n\n## Verification and limitations\n`npm run check:all` passed. ' + notes;
+    const body = '## Summary\n' + summary + '\n\n## Verification and limitations\nLocal checks: ' + verification + '. ' + notes;
     console.log(gh('pr', 'create', '--base', 'main', '--head', name, '--title', title, '--body', body));
   }
   pr = pull(name);
@@ -225,7 +222,7 @@ function targetBranch(name, explicit) {
 
 async function verify(name, task) {
   requireThat(!task?.local, 'Local only. Remote access disabled.');
-  const plan = platformSelection(args);
+  let plan = platformSelection(args);
   const target = targetBranch(name, plan.branch);
   const tip = remote(target);
   requireThat(tip, 'Remote branch not found. Push the reviewed revision first.');
@@ -233,8 +230,12 @@ async function verify(name, task) {
     requireThat(sha() === tip, 'Local and remote revisions differ. Review before dispatch.');
     if (status()) console.warn('Local changes are excluded. Testing only pushed commit', tip);
   } else console.log('Testing remote branch only. Local changes are excluded.');
+  if (args.includes('others') && !plan.proof && target === name && !status() && nativeVerified()) {
+    plan = platformSelection([...args, '--verified-local', tip]);
+    console.log('Matching local native checks for', tip);
+  }
   if (plan.proof) requireThat(target === name && plan.proof === tip && !status() &&
-    !process.env.CI && !process.env.CODESPACES && !process.env.CODEX_CLOUD,
+    !inCloud(),
     'Local verification requires a clean matching desktop checkout. Omit --verified-local otherwise.');
   await dispatch(gh, target, tip, plan);
 }

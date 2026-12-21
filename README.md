@@ -64,7 +64,8 @@ Requirements: Rust (stable), Node.js 20+.
 npm install            # also enables the git hooks in .githooks/
 npm run tauri dev      # run the app in development mode
 npm run check          # type-check the frontend
-npm run check:all      # type check, rustfmt, clippy and Rust tests
+npm run check:changes  # select local checks and reuse matching results
+npm run check:all      # force the full local suite, including workflow tests
 ```
 
 Web app (needs `rustup target add wasm32-unknown-unknown` and
@@ -80,8 +81,11 @@ GitHub Pages updates when you publish a verified release or explicitly request a
 Use **Actions → Deploy web → Run workflow** on `main`. Leave the version blank for the current
 main revision, or enter a verified published tag for a retry or rollback.
 
-`git commit` runs the quick checks for the staged files, `git push` runs all of them
-(skip once with `--no-verify`). Ordinary PRs, pushes and merges start no GitHub jobs.
+The [local verification rules](WORKFLOW.md#local-verification) apply across review,
+commit, push and submission. A documentation-only branch needs no application checks.
+Commit runs fast checks and push requires all selected tests. Both reuse matching
+local results. Force a refresh with `npm run check:all`.
+Ordinary PRs, pushes and merges start no GitHub jobs.
 Request [platform checks](WORKFLOW.md#optional-platform-checks) with
 `npm run task:verify -- windows linux` or **Actions → Platform Checks → Run workflow**.
 

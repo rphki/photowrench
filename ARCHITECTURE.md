@@ -184,10 +184,15 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
 ## Build and release
 
 - `npm run tauri dev` for development, `npm run check` for the frontend type check.
-- Checks: `scripts/checks.sh` runs the groups `frontend` (svelte-check and viewer zoom tests), `rust-lint` (rustfmt, clippy
-  with `-D warnings`, plus clippy of the WASM crate for `wasm32-unknown-unknown`) and `rust-test` (`cargo test`); `npm run check:all` runs all. Git hooks in
-  `.githooks/` (enabled by the `prepare` script via `core.hooksPath`): `pre-commit` runs the fast
-  groups for the staged files, `pre-push` runs everything.
+- `scripts/local-checks.mjs` selects checks from Git changes and shares results across
+  `check:changes`, submission, Git hooks and Claude Stop. `scripts/checks.sh` executes
+  individual type, viewer, native and WASM formatting and lint, Rust test and workflow
+  checks. `check:all` forces a fresh full run. See the [selection table](WORKFLOW.md#local-verification).
+- Separate content fingerprints in the Git directory under `photowrench-checks/` bind
+  each check to its inputs and environment. Successful records are replaced atomically
+  after input revalidation. Git hooks in `.githooks/` use the staged index for fast
+  checks and all outgoing ref updates for pre-push. Automatic `others` platform selection
+  uses matching native records only on a clean local revision.
 - `.github/workflows/ci.yml` accepts manual dispatch and reusable workflow calls. A
   frontend job validates the requested SHA and computes the native matrix. Only the
   reusable call exposes packaging. Each OS checks and packages in the same job. The
@@ -233,7 +238,6 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
 - In addition to the task adapters, `settings.json` registers two hooks:
   - `hooks/session-start.sh` (SessionStart, cloud sessions only): installs the Linux libraries
     for `cargo test`, runs `npm ci` and `cargo fetch`, each only when its manifests changed.
-  - `hooks/stop-check.sh` (Stop): runs the `frontend` checks when frontend files changed and
-    `rust-lint` + `rust-test` when Rust code or the dictionaries changed, each since its last passing run, and sends
-    Claude back to fix failures.
+  - `hooks/stop-check.sh` (Stop) uses the shared working-tree selector and reports
+    failures independently of the submission reminder.
 - `rules/correction-math.md`: path-scoped rule that loads when the correction math files are touched.

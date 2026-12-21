@@ -36,8 +36,8 @@ when the table says so, instead of scanning the code:
 ## Commands
 
 - Frontend type check: `npm run check`
-- Everything (type check, rustfmt, clippy, tests): `npm run check:all`; also runs in the git
-  `pre-push` hook. Fix formatting with `cargo fmt --all`.
+- Automatic local checks: `npm run check:changes`. Follow [local verification](WORKFLOW.md#local-verification).
+  Force all checks with `npm run check:all`. Fix formatting with `cargo fmt --all`.
 - All Rust tests (from the repo root, a Cargo workspace): `cargo test`
 - One crate, module or test: `cargo test -p photowrench-core perspective::` or `cargo test <test_name>`
   (tests sit in `#[cfg(test)] mod tests` inside each module)
@@ -68,7 +68,9 @@ when the table says so, instead of scanning the code:
   `edge_stretch.rs`, `perspective.rs`, `center_bloat.rs`) and is mirrored in `src/lib/correctionShader.ts`; the
   settings types must match `src/lib/correction.ts`. Change them together (details in
   `.claude/rules/correction-math.md`).
-- Before committing: `npm run check:all` (the git hooks and the Stop hook enforce it).
+- Before committing run `npm run check:changes`. Test acceptance criteria separately.
+  Report executed, reused, unavailable and out-of-scope checks accurately. Preserve
+  unrelated inputs on snapshot mismatches. Do not bypass hooks to avoid repeated checks.
 - Import from `src/lib` as `#lib/<file with extension>`, e.g. `#lib/state.svelte.ts` (SvelteKit 3
   has no `$lib`).
 

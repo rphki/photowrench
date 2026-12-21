@@ -1,18 +1,3 @@
 #!/usr/bin/env bash
-# Fast checks for the staged files: the frontend type check when frontend files are staged,
-# rustfmt and clippy when Rust files are staged. Tests run in pre-push.
-# Activated by `npm install` (prepare script sets core.hooksPath). Skip once with --no-verify.
 set -euo pipefail
-
-staged=$(git diff --cached --name-only --diff-filter=ACMR)
-groups=()
-
-if grep -qE '^(src/|static/|package(-lock)?\.json$|tsconfig\.json$|vite\.config\.js$)' <<<"$staged"; then
-  groups+=(frontend)
-fi
-if grep -qE '^(src-tauri/|crates/|Cargo\.(toml|lock)$|src/lib/i18n/.*\.json$)' <<<"$staged"; then
-  groups+=(rust-lint)
-fi
-
-[ ${#groups[@]} -eq 0 ] && exit 0
-exec "$(git rev-parse --show-toplevel)/scripts/checks.sh" "${groups[@]}"
+exec node scripts/local-checks.mjs commit

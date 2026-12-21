@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { groups } from './local-checks.mjs';
 import { selection, reportRuns } from './platform-checks.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -43,11 +44,27 @@ function fixture(t) {
   git('remote', 'add', 'origin', url);
   mkdirSync(join(cwd, 'change-specs'));
   mkdirSync(join(cwd, 'scripts'));
+  mkdirSync(join(cwd, 'src'));
+  mkdirSync(join(cwd, 'crates/core'), { recursive: true });
+  for (const tool of ['cargo', 'rustc', 'rustfmt', 'rustup']) {
+    write('../' + tool, '#!/bin/sh\necho "${TOOL_VERSION:-stable}"\nif [ "$1" = target ] && [ -z "$NO_WASM" ]; then echo wasm32-unknown-unknown; fi\n');
+    chmodSync(join(dir, tool), 0o755);
+  }
+  for (const hook of ['.githooks/pre-commit', '.githooks/pre-push', '.claude/hooks/stop-check.sh']) {
+    mkdirSync(join(cwd, hook, '..'), { recursive: true });
+    copyFileSync(hook, join(cwd, hook));
+    chmodSync(join(cwd, hook), 0o755);
+  }
   write('change-specs/README.md', 'Guide');
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
-  write('package.json', JSON.stringify({ scripts: { ...scripts, 'check:all': 'test -z "$FAIL_CHECK"' } }));
-  for (const file of ['scripts/task.mjs', 'scripts/task-hook.mjs', 'scripts/platform-checks.mjs']) copyFileSync(file, join(cwd, file));
-  git('add', 'change-specs', 'scripts', 'package.json');
+  write('package.json', JSON.stringify({ scripts }));
+  write('scripts/checks.sh', [
+    'echo "$1" >> .git/ran-checks',
+    'if [ -n "$MUTATE" ]; then echo "edit" >> src/app.ts; fi',
+    'test "$FAIL_CHECK" != "$1"',
+  ].join('\n'));
+  for (const file of ['scripts/task.mjs', 'scripts/task-hook.mjs', 'scripts/platform-checks.mjs', 'scripts/local-checks.mjs']) copyFileSync(file, join(cwd, file));
+  git('add', 'change-specs', 'scripts', 'package.json', '.githooks', '.claude');
   git('commit', '-qm', 'initial');
   git('push', '-q', 'origin', 'main');
   write('../gh', `#!/usr/bin/env node
@@ -96,7 +113,9 @@ if (args[0] === 'workflow') {
     assert.equal(git('branch', '--show-current'), branch);
     git('add', spec);
   };
-  return { git, npm, start, submit, update, run, write, head };
+  const calls = () => run('sh', ['-c', 'if [ -f .git/ran-checks ]; then cat .git/ran-checks; fi'])
+    .split('\n').filter(Boolean);
+  return { git, npm, start, submit, update, run, write, head, calls };
 }
 
 test('reviewed selection, failed checks, interrupted creation, retry and stale PR', t => {
@@ -110,7 +129,12 @@ test('reviewed selection, failed checks, interrupted creation, retry and stale P
   assert.match(submit([spec], true), /overlap/);
   write(spec, proposal);
   submit([spec], true, { NO_AUTH: '1' });
-  submit([spec], true, { FAIL_CHECK: '1' });
+  // An unrelated input must not become part of a verified code snapshot.
+  write('code', 'new');
+  git('add', 'code');
+  assert.match(submit([spec, 'code'], true), /differs from the intended/);
+  git('restore', '--staged', 'code');
+  rmSync(join(git('rev-parse', '--show-toplevel'), 'code'));
   assert.equal(head(), base);
   submit([spec], true, { INTERRUPT: '1' });
   const commit = head();
@@ -294,4 +318,165 @@ test('ordinary events allocate no runners and the platform planner validates its
   }
   assert.notEqual(plan({}).status, 0);
   assert.notEqual(plan({ web: true, expected_sha: 'other' }).status, 0);
+});
+
+test('selection: component defaults and cross-component overrides', () => {
+  const full = groups('unknown');
+  assert.equal(full.length, 8);
+  for (const file of ['.gitignore', 'docs/notes.md', 'src/README.md']) assert.deepEqual(groups(file), []);
+  for (const file of ['.github/workflows/ci.yml', 'crates/wasm/Cargo.toml', 'src/package-lock.json',
+    'src-tauri/build.rs', 'src/lib/i18n/de.json', '.githooks/pre-commit', 'nested/.gitignore',
+    'notes.mdx', 'src/service-worker/tsconfig.json']) assert.deepEqual(groups(file), full);
+  assert.deepEqual(groups('notes.md', true), full);
+  const frontend = ['types', 'viewer'], native = ['native-fmt', 'native-lint', 'native-test'];
+  const wasm = ['wasm-fmt', 'wasm-lint'];
+  assert.deepEqual(groups('src/lib/Viewer.svelte'), frontend);
+  assert.deepEqual(groups('static/image.svg'), frontend);
+  assert.deepEqual(groups('src-tauri/src/lib.rs'), native);
+  assert.deepEqual(groups('crates/core/src/lib.rs'), [...native, ...wasm]);
+  assert.deepEqual(groups('crates/wasm/src/lib.rs'), wasm);
+  assert.deepEqual(groups('src/lib/wasm/photowrench_wasm.d.ts'), [...frontend, ...wasm]);
+});
+
+const changes = ['node', ['scripts/local-checks.mjs', 'review']];
+const stop = ['bash', ['.claude/hooks/stop-check.sh']];
+const pushHook = ['bash', ['.githooks/pre-push']];
+const updateRef = (id, name = 'topic', old = '0'.repeat(40)) =>
+  'refs/heads/' + name + ' ' + id + ' refs/heads/' + name + ' ' + old + '\n';
+
+test('local checks: docs and ignore files bypass all checks across real hooks and retry', t => {
+  const { git, start, submit, write, calls, run } = fixture(t);
+  git('config', 'core.hooksPath', '.githooks');
+  start();
+  write('.gitignore', 'scratch');
+  write('tabs\tand\nspaces ü.md', 'hello');
+  run(...stop);
+  run(...changes);
+  git('add', '.gitignore');
+  assert.match(submit([spec, '.gitignore']), /No applicable/);
+  submit([]);
+  assert.deepEqual(calls(), []);
+});
+
+test('local checks: review, commit, push, Stop and retry share successful inputs', t => {
+  const { git, start, submit, write, calls, run } = fixture(t);
+  git('config', 'core.hooksPath', '.githooks');
+  start();
+  write('src/app.ts', 'original');
+  run(...changes);
+  assert.deepEqual(calls(), ['types', 'viewer']);
+  git('add', 'src/app.ts');
+  assert.match(submit([spec, 'src/app.ts']), /reused types, viewer/);
+  run(...stop);
+  submit([]);
+  assert.deepEqual(calls(), ['types', 'viewer']);
+  write('src/app.ts', 'changed');
+  run(...stop);
+  assert.deepEqual(calls(), ['types', 'viewer', 'types', 'viewer']);
+  write('.git/photowrench-checks/types', 'broken');
+  run(...changes);
+  assert.equal(calls().length, 5);
+  assert.equal(calls().at(-1), 'types');
+});
+
+test('local checks: partial staging and pushing another revision cannot certify different inputs', t => {
+  const { git, write, calls, run, head } = fixture(t);
+  git('config', 'core.hooksPath', '.githooks');
+  write('src/app.ts', 'first');
+  git('add', 'src/app.ts');
+  write('src/app.ts', 'second');
+  assert.match(run('git', ['commit', '-m', 'partial'], '', true), /differs from the intended/);
+  assert.deepEqual(calls(), []);
+  git('add', 'src/app.ts');
+  git('commit', '-m', 'code');
+  assert.deepEqual(calls(), ['types']);
+  const code = head();
+  write('notes.md', 'next');
+  git('add', 'notes.md');
+  git('commit', '-m', 'notes');
+  run(...pushHook, updateRef(head(), 'topic', code) + updateRef(code, 'another'));
+  assert.deepEqual(calls(), ['types', 'viewer']);
+  write('src/app.ts', 'third');
+  assert.match(run(...pushHook, updateRef(code), true), /differs from the intended/);
+  assert.equal(git('show', ':src/app.ts'), 'second');
+});
+
+test('local checks: verified native results omit only the checked OS, with conservative cloud fallback', t => {
+  const { git, write, run, calls } = fixture(t);
+  git('switch', '-c', 'topic');
+  write('crates/core/über\nfile.rs', 'rust');
+  run(...changes, '', false, { NO_WASM: '1' });
+  assert.deepEqual(calls(), ['native-fmt', 'native-lint', 'native-test', 'wasm-fmt']);
+  git('add', 'crates/core');
+  git('commit', '-m', 'core');
+  git('push', 'origin', 'topic');
+  run(...changes, '', false, { NO_WASM: '1' });
+  const verify = ['node', ['scripts/task.mjs', 'verify', 'others']];
+  assert.match(run(...verify, '', false, { NO_WASM: '1' }), /Matching local native/);
+  assert.doesNotMatch(run(...verify, '', false, { CI: 'true' }), /Matching local native/);
+  run(...changes);
+  assert.equal(calls().at(-1), 'wasm-lint');
+  git('mv', 'crates/core/über\nfile.rs', 'source.md');
+  run(...changes);
+  assert.equal(calls().at(-1), 'wasm-lint');
+  assert.equal(calls().filter(c => c === 'native-test').length, 2);
+  run(...changes, '', false, { TOOL_VERSION: 'next' });
+  assert.equal(calls().filter(c => c === 'native-test').length, 3);
+});
+
+test('local checks: unknown base, failure, edits during checks, tool flags and forced full reruns', t => {
+  const { git, run, write, calls, start, submit } = fixture(t);
+  start();
+  write('src/app.ts', 'new');
+  git('add', 'src/app.ts');
+  assert.match(submit([spec, 'src/app.ts'], true, { FAIL_CHECK: 'types' }), /checks.sh types/);
+  assert.match(run(...changes, '', true, { MUTATE: '1' }), /inputs changed/);
+  run(...changes);
+  assert.equal(calls().filter(c => c === 'types').length, 3);
+  git('update-ref', '-d', 'refs/remotes/origin/main');
+  run(...changes);
+  assert.ok(calls().includes('workflow'));
+  const count = calls().length;
+  run(...changes, '', false, { RUSTFLAGS: '-C debuginfo=1' });
+  assert.ok(calls().length > count);
+  const force = ['npm', ['run', 'check:all']];
+  run(...force);
+  const first = calls().length;
+  run(...force);
+  assert.equal(calls().length - first, 8);
+  assert.match(run(...force, '', true, { FAIL_CHECK: 'types' }), /checks.sh types/);
+  run(...changes);
+  assert.equal(calls().filter(c => c === 'types').length, 7);
+  write('scripts/config.js', 'test definition changed');
+  const previous = calls().length;
+  run(...changes);
+  assert.equal(calls().length - previous, 8);
+});
+
+test('local checks: union of outgoing refs and unknown old tip, independent of stdin order', t => {
+  const { git, write, head, calls, run } = fixture(t);
+  const base = head();
+  write('src/app.ts', 'code');
+  git('add', 'src');
+  git('commit', '-m', 'old code');
+  const old = head();
+  git('rm', 'src/app.ts');
+  write('change-specs/note.md', 'notes');
+  git('add', 'change-specs');
+  git('commit', '-m', 'remove old code');
+  run(...pushHook, updateRef(head(), 'one', base) + updateRef(head(), 'two', old));
+  assert.deepEqual(calls(), ['types', 'viewer']);
+  run(...pushHook, updateRef(head(), 'two', '1'.repeat(40)));
+  assert.equal(calls().length, 8);
+});
+
+test('local checks: an unavailable WASM check is never marked passed', t => {
+  const { write, calls, run } = fixture(t);
+  write('crates/core/x.rs', 'code');
+  for (let i = 0; i < 2; i++) {
+    assert.match(run(...changes, '', false, { NO_WASM: '1' }), /unavailable wasm-lint/);
+  }
+  assert.equal(calls().length, 4);
+  run(...changes);
+  assert.deepEqual(calls().slice(4), ['wasm-lint']);
 });
