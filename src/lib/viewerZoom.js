@@ -34,3 +34,34 @@ export function layout(photo, viewport, zoom, center) {
   const y = axis(photo.height, height, scale, center.y, dpr);
   return { x, y, scale };
 }
+
+/**
+ * Keep the image point under the pointer fixed until layout reaches an edge.
+ * Pointer coordinates are CSS pixels relative to the viewport center.
+ * @param {ReturnType<typeof layout>} frame
+ * @param {number} factor @param {number} dx @param {number} dy
+ */
+export function pinch(frame, factor, dx, dy) {
+  // Fit can lie outside the step range. Allow a smooth return from there.
+  const min = Math.min(steps[0], frame.scale);
+  const max = Math.max(steps[steps.length - 1], frame.scale);
+  const scale = Math.max(min, Math.min(max, frame.scale * factor));
+  const shift = 1 - frame.scale / scale;
+  return {
+    scale,
+    center: {
+      x: frame.x.center + dx * shift / frame.x.size,
+      y: frame.y.center + dy * shift / frame.y.size,
+    },
+  };
+}
+
+/** @param {WheelEvent} event @param {number} width @param {number} height */
+export function scrollPixels(event, width, height) {
+  const { deltaMode, deltaX, deltaY } = event;
+  const unit = deltaMode === 1 ? 16 : 1;
+  return {
+    x: deltaX * (deltaMode === 2 ? width : unit),
+    y: deltaY * (deltaMode === 2 ? height : unit),
+  };
+}

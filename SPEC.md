@@ -60,7 +60,8 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 - **0** fits each photo to the window. **1** shows one image pixel per physical display
   pixel, including on Retina displays. **+ / −** step between 5% and 800%, also with
   Command or Ctrl. Number pad keys work too.
-- Drag or use **⌘/Ctrl + arrow keys** to move around an enlarged photo. Plain **← / →**
+- Pinch to zoom continuously around the pointer. Pan an enlarged photo with two-finger
+  scrolling, the mouse wheel or click-drag. **← / →**
   preserve zoom and the relative center when paging, subject to the new image bounds.
 - Right-click for the native Zoom menu. It is also available in the macOS menu bar.
   Zoom only affects fullscreen viewing.

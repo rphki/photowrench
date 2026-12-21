@@ -139,6 +139,11 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/features.ts`, `lib/features.json` | Build-time feature flags for desktop and web (defaults in the JSON, override with `VITE_FEATURE_<NAME>=1` or `0`). A disabled feature is only hidden in the UI. |
 | `lib/i18n/` | `en.json` (base dictionary, defines the keys), `de/es/it/fr.json`, `index.ts` with `initI18n`, `t`, `tn` (plurals) and `Intl` formatters. |
 
+The desktop viewer handles wheel input and WebKit gestures on its modal dialog.
+It converts scrolling to CSS pixels and pinch input (including Chromium Ctrl-wheel)
+to scale factors. `viewerZoom.js` adjusts the image center around the pointer before
+applying the same bounds as drag and keyboard zoom.
+
 ## Correction pipeline
 
 - **One mapping:** forward order center bloat (faces) → perspective → edge stretch → aspect → auto crop zoom; the warp
