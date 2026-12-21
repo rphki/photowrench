@@ -90,7 +90,7 @@ Layout switches to phone mode by CSS below 700 px; touch behaviour (`touchScreen
 | `main.rs` | Entry point, calls `photowrench_lib::run()`. |
 | `lib.rs` | Registers plugin, state, `pwimg` protocol, the localized macOS menu and all `#[tauri::command]`s. Heavy work runs in `spawn_blocking`. |
 | `i18n.rs` | Detects the UI language from the system (`sys-locale`), backend messages (`Msg`, `tr`, `tr_with`) and a localized copy of Tauri's default menu, with texts from the shared `src/lib/i18n/*.json`. |
-| `library.rs` | Supported extensions, `scan_folder` (non-recursive, natural sort), `read_info` (opens the file, parsing is in the core). |
+| `library.rs` | Supported extensions, `scan_folder` (canonical folder, parent and naturally sorted child directories separate from images), `read_info` (opens the file, parsing is in the core). |
 | `imaging.rs` | `load_oriented` / `load_for_save` (file or HEIC via `sips`, then `codec`), thumbnail/preview cache, `pwimg://` handler, `is_allowed`. |
 | `save.rs` | `target` (copy name `_corr`), `save` (full-res apply, encode in source format, atomic temp-file + rename), HEIC via `sips`. |
 
@@ -124,7 +124,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/dialogs.svelte.ts`, `lib/Dialog.svelte` | In-app dialog (web app). |
 | `service-worker/` | Service worker of the web app (own `tsconfig.json`, checked by `npm run check`). |
 | `lib/correction.ts` | `CorrectionSettings` and `CorrectionMapping` types (mirror Rust), defaults and ranges, `correctionMapping`, `solvePerspective`, `renderCorrected`, `saveCorrected`, `correctionKey` for dirty checks. |
-| `lib/Browser.svelte` | Thumbnail grid, size slider, resizable preview column, keyboard navigation. |
+| `lib/Browser.svelte` | Combined desktop grid with directory selection and scroll restoration, image-only paging indexes, size slider, resizable preview column, keyboard navigation. |
 | `lib/Preview.svelte` | Preview image and file/EXIF info of the selected image. |
 | `lib/ProgressiveImage.svelte` | Shows the small cached image first, fades in the large one. |
 | `lib/Editor.svelte` | Editor view: correction panel, focal length from EXIF, guide line mode, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |

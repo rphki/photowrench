@@ -47,7 +47,14 @@ export interface SaveResult {
   cancelled?: boolean;
 }
 
+export interface Directory {
+  path: string;
+  name: string;
+}
+
 export interface Opened {
+  /** Desktop only. The parent, when available, comes first. */
+  directories?: Directory[];
   /** Folder path or display name ("3 images" for picked files). */
   folder: string;
   images: ImageEntry[];

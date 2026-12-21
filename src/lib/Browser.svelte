@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { THUMB, imageUrl, platform } from "./api";
-  import type { OpenMode } from "./platform/types";
+  import type { Directory, ImageEntry, OpenMode } from "./platform/types";
   import { app, storedNumber, touchScreen } from "./state.svelte";
   import Preview from "./Preview.svelte";
   import { t, tn } from "./i18n";
@@ -16,16 +16,55 @@
   let grid: HTMLDivElement | undefined = $state();
   let main: HTMLDivElement | undefined = $state();
   let dragging = $state(false);
+  let scroll: HTMLDivElement;
+  const positions = new Map<string, number>();
+  const entries = $derived<(Directory | ImageEntry)[]>([...app.directories, ...app.images]);
+  const selected = $derived(app.directoryIndex ?? app.directories.length + app.selected);
+  const parent = $derived(app.directories[0]?.name === ".." ? app.directories[0] : null);
+  const folderCount = $derived(app.directories.length - (parent ? 1 : 0));
+
+  function select(index: number) {
+    index = Math.max(0, Math.min(entries.length - 1, index));
+    if (index < app.directories.length) app.directoryIndex = index;
+    else app.select(index - app.directories.length);
+  }
+
+  async function navigate(dir: Directory) {
+    if (app.loading || !app.folder) return;
+    const previous = app.folder;
+    const up = dir.name === "..";
+    if (!up) positions.set(previous, scroll.scrollTop);
+    await app.load(() => platform.reopen(dir.path));
+    if (app.error) {
+      const error = app.error;
+      app.error = null;
+      await platform.message(error, { kind: "error", title: t("browser.openFolder") });
+      return;
+    }
+    const child = app.directories.findIndex((entry) => entry.path === previous);
+    if (up && child >= 0) app.directoryIndex = child;
+    await tick();
+    scroll.scrollTop = up ? positions.get(dir.path) ?? 0 : 0;
+    reveal(selected);
+  }
+
+  function open(index: number) {
+    const dir = app.directories[index];
+    if (dir) void navigate(dir);
+    else app.openEditor(index - app.directories.length);
+  }
+
+  function reveal(index: number) {
+    grid?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest" });
+  }
 
   $effect(() => localStorage.setItem(THUMB_KEY, String(thumbSize)));
   $effect(() => localStorage.setItem(PREVIEW_KEY, String(Math.round(previewWidth))));
 
   // Keep the selected thumbnail visible.
   $effect(() => {
-    const index = app.selected;
-    tick().then(() => {
-      grid?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest" });
-    });
+    const index = selected;
+    if (app.view === "browse" && !app.loading) tick().then(() => reveal(index));
   });
 
   function clampPreview(width: number) {
@@ -70,8 +109,14 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (app.view !== "browse" || app.images.length === 0) return;
+    if (app.view !== "browse" || app.loading || !entries.length) return;
     if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+    const mac = navigator.platform.startsWith("Mac");
+    if (parent && (mac ? e.metaKey && e.key === "ArrowUp" : e.key === "Backspace")) {
+      e.preventDefault();
+      if (!e.repeat) void navigate(parent);
+      return;
+    }
     const moves: Record<string, number> = {
       ArrowLeft: -1,
       ArrowRight: 1,
@@ -83,10 +128,10 @@
     if (e.key in moves) {
       e.preventDefault();
       const d = moves[e.key];
-      app.select(Number.isFinite(d) ? app.selected + d : d < 0 ? 0 : app.images.length - 1);
+      select(Number.isFinite(d) ? selected + d : d < 0 ? 0 : entries.length - 1);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      app.openEditor();
+      if (!e.repeat) open(selected);
     }
   }
 
@@ -109,6 +154,7 @@
     {/each}
     {#if app.folder}
       <span class="folder" title={app.folder}>{folderName(app.folder)}</span>
+      {#if folderCount}<span class="count">{tn("browser.folderCount", folderCount)}</span>{/if}
       <span class="count">{tn("browser.imageCount", app.images.length)}</span>
     {/if}
     <span class="spacer"></span>
@@ -120,7 +166,7 @@
   </header>
 
   <div class="main" bind:this={main}>
-    <div class="grid-scroll">
+    <div class="grid-scroll" bind:this={scroll}>
       {#if app.error}
         <p class="empty error">{app.error}</p>
       {:else if !app.folder}
@@ -134,24 +180,34 @@
         </div>
       {:else if app.loading}
         <p class="empty">{t("browser.loading")}</p>
-      {:else if app.images.length === 0}
+      {:else if !entries.length}
         <p class="empty">{t("browser.noImages")}</p>
       {:else}
-        <div class="grid" bind:this={grid} style:--thumb="{thumbSize}px" role="listbox" aria-label={t("browser.images")}>
-          {#each app.images as image, i (image.path)}
+        <div class="grid" bind:this={grid} style:--thumb="{thumbSize}px" role="listbox" aria-label={app.directories.length ? t("browser.contents") : t("browser.images")}>
+          {#each entries as image, i (image.path)}
             <div
-              class={["cell", { selected: i === app.selected }]}
+              class={["cell", { selected: i === selected }]}
               data-index={i}
               role="option"
-              aria-selected={i === app.selected}
+              aria-selected={i === selected}
               tabindex="-1"
-              onclick={() => (touchScreen ? app.openEditor(i) : app.select(i))}
-              ondblclick={() => app.openEditor(i)}
+              onclick={() => (touchScreen && platform.kind === "web" ? open(i) : select(i))}
+              ondblclick={() => open(i)}
               onkeydown={() => {}}
               title={image.name}
             >
               <div class="thumb">
-                {@render thumb(imageUrl(image, THUMB), image.name)}
+                {#if "modified" in image}
+                  {@render thumb(imageUrl(image, THUMB), image.name)}
+                {:else}
+                  <svg width="70%" viewBox="0 0 96 76" aria-hidden="true">
+                    <path fill="#559acc" d="M3 15Q3 7 11 7H36L46 16H85Q93 16 93 24V60H3Z"/>
+                    <rect x="3" y="21" width="90" height="49" rx="7" fill="#85c8f5"/>
+                    {#if image.name === ".."}
+                      <path d="M48 59V32M35 45L48 32L61 45" stroke="#225179" stroke-width="5" stroke-linecap="round" fill="none"/>
+                    {/if}
+                  </svg>
+                {/if}
               </div>
               <div class="name">{image.name}</div>
             </div>
@@ -164,7 +220,9 @@
     <div class="splitter" onpointerdown={startDrag} title={t("browser.resizePreview")}></div>
 
     <aside class="preview" style:width="{previewWidth}px">
-      {#if app.current}
+      {#if app.directoryIndex !== null}
+        <p class="empty">{app.directories[app.directoryIndex]?.name}</p>
+      {:else if app.current}
         <Preview entry={app.current} />
       {:else}
         <p class="empty">{t("browser.noSelection")}</p>

@@ -1,5 +1,5 @@
 import { platform, type ImageEntry, type SaveMode } from "./api";
-import type { OpenMode, Opened } from "./platform/types";
+import type { Directory, OpenMode, Opened } from "./platform/types";
 import { t } from "./i18n";
 import {
   correctionKey,
@@ -21,6 +21,8 @@ const LAST_FOLDER = "photowrench.lastFolder";
 class AppState {
   folder = $state<string | null>(null);
   images = $state<ImageEntry[]>([]);
+  directories = $state<Directory[]>([]);
+  directoryIndex = $state<number | null>(null);
   selected = $state(0);
   view = $state<"browse" | "edit">("browse");
   /** Correction settings for the opened image. */
@@ -51,7 +53,7 @@ class AppState {
   error = $state<string | null>(null);
   loading = $state(false);
 
-  current = $derived<ImageEntry | undefined>(this.images[this.selected]);
+  current = $derived<ImageEntry | undefined>(this.directoryIndex === null ? this.images[this.selected] : undefined);
 
   /**
    * Asks about unsaved changes: save, discard or cancel.
@@ -138,11 +140,12 @@ class AppState {
 
   /** Lets the user open a folder or pick images (`mode`: see `platform.openModes`). */
   async chooseFolder(mode: OpenMode = platform.openModes[0]) {
-    if (!(await this.confirmDiscard())) return;
+    if (this.loading || !(await this.confirmDiscard())) return;
     await this.load(() => platform.choose(mode, this.folder));
   }
 
   async load(open: () => Promise<Opened | null>) {
+    if (this.loading) return;
     this.loading = true;
     this.error = null;
     try {
@@ -150,6 +153,8 @@ class AppState {
       if (!opened) return;
       this.folder = opened.folder;
       this.images = opened.images;
+      this.directories = opened.directories ?? [];
+      this.directoryIndex = this.images.length || !this.directories.length ? null : 0;
       this.selected = 0;
       this.view = "browse";
       this.resetEdits();
@@ -182,6 +187,7 @@ class AppState {
 
   select(index: number) {
     if (this.images.length === 0) return;
+    this.directoryIndex = null;
     this.selected = Math.max(0, Math.min(this.images.length - 1, index));
   }
 

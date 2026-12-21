@@ -18,7 +18,7 @@ use tauri::State;
 async fn open_folder(
     path: String,
     folder: State<'_, OpenFolder>,
-) -> Result<Vec<ImageEntry>, String> {
+) -> Result<library::Listing, String> {
     let dir = PathBuf::from(&path)
         .canonicalize()
         .map_err(|e| tr_with(Msg::FolderNotFound, e))?;
@@ -169,7 +169,9 @@ async fn save_corrected(
         .ok_or(tr(Msg::NoFolderOpen))?;
     tauri::async_runtime::spawn_blocking(move || -> Result<SaveResult, String> {
         let dest = save::save(&path, &settings, mode).map_err(|e| tr_with(Msg::SaveFailed, e))?;
-        let images = library::scan_folder(&dir).map_err(|e| e.to_string())?;
+        let images = library::scan_folder(&dir)
+            .map_err(|e| e.to_string())?
+            .images;
         Ok(SaveResult {
             path: dest.to_string_lossy().to_string(),
             images,

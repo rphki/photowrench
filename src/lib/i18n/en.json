@@ -1,6 +1,9 @@
 {
   "browser.openFolder": "Open Folder…",
   "browser.openImages": "Open Images…",
+  "browser.contents": "Folders and images",
+  "browser.folderCount.one": "{count} folder",
+  "browser.folderCount.other": "{count} folders",
   "browser.imageCount.one": "{count} image",
   "browser.imageCount.other": "{count} images",
   "browser.thumbSize": "Thumbnail size",
