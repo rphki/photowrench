@@ -3,10 +3,18 @@ Copyright 2026 Raphael Kirchner
 
 The source code is licensed under the Apache License 2.0 (see LICENSE).
 
-The application icon in src-tauri/icons/ (and its copy static/favicon.png)
-is excluded from that license: Copyright 2026 Raphael Kirchner. All rights
-reserved. See src-tauri/icons/LICENSE. Forks and redistributed builds must
+The application icon in src-tauri/icons/ (and its copies static/favicon.png
+and static/pwa/) is excluded from that license: Copyright 2026 Raphael
+Kirchner. All rights reserved. See src-tauri/icons/LICENSE. Forks and redistributed builds must
 use their own icon.
+
+Third-party components
+
+The face detection model crates/core/models/seeta_fd_frontal_v1.0.bin and the
+rustface crate that runs it are SeetaFace Detection, Copyright (c) 2016, Visual
+Information Processing and Learning (VIPL) group, Institute of Computing
+Technology, Chinese Academy of Sciences, licensed under the BSD 2-Clause
+license (see crates/core/models/LICENSE-seetaface).
 
 Trademarks
 

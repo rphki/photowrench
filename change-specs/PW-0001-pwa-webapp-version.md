@@ -1,6 +1,6 @@
 # PW-0001: Web app (PWA) version
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Type:** Feature
 
 ## Summary
@@ -144,6 +144,34 @@ Out (non-goals):
 - HEIC in Chrome/Firefox: worth the extra WASM size, or just ask users to share as JPEG?
 - Does the desktop app later switch to the shared WASM-free core only, or should the Tauri
   frontend also be able to use the WASM path (e.g. for testing)?
+
+## Decisions (implementation)
+
+- **Shared core** as planned, see PW-0010 (also shares the dictionaries and the shader). The
+  desktop app keeps its Tauri commands with the native core and never loads the WASM.
+- **Hosting:** GitHub Pages at `https://rphki.github.io/photowrench/`, built and deployed by
+  `.github/workflows/web.yml` (base path from `actions/configure-pages`). Pull requests only build.
+- **Mobile UI:** responsive layout of the same views (below 700 px width), no own route: grid
+  without the preview column, tap opens an image (touch screens), editor with the image on top
+  and the panel as a scrollable sheet below, paging by swiping the image (the arrow buttons are
+  hidden), *Hold: original* button for before/after.
+- **Platform layer:** `#platform` resolves to `tauri.ts` (package.json `imports`) or, in
+  `vite build --mode web`, to `web.ts` (a `resolveId` plugin; a plain alias does not override
+  package imports). In-app dialogs replace native ones in the browser.
+- **Worker:** export and face detection run in one module worker; the page and the worker share
+  one `.wasm` file (the page passes its URL, `scripts/build-wasm.sh` removes the glue's default
+  URL so Vite does not emit a second copy).
+- **Service worker:** hand-written SvelteKit service worker (`src/service-worker/`), no
+  `vite-plugin-pwa`: pre-caches the build and the static files per version, network first for the
+  page. Registered by `web.ts` only, outside dev.
+- **Android share target:** the service worker takes the POST, keeps the files in a cache and
+  redirects to `?share-target`; the app opens them (one image goes straight to the editor).
+- **HEIC:** no WASM HEIC decoder. Safari decodes HEIC itself and the file is saved as JPEG;
+  other browsers cannot open it (the iOS photo picker usually delivers JPEG anyway).
+- **Memory:** no banded export yet; the export decodes and warps the whole image in the worker.
+  A 48 MP export on an iPhone is untested and may run out of memory (known limitation).
+- **Saving without a folder:** a dialog offers *Share* (share sheet, "Save Image" on iOS) or
+  *Download*, because `navigator.share` needs a fresh user gesture after the export.
 
 ## Doc updates after implementation
 

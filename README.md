@@ -1,6 +1,8 @@
 # PhotoWrench
 
-Correct photos taken with your phone. A desktop app built with Tauri 2 (Rust backend, SvelteKit frontend).
+Correct photos taken with your phone. A desktop app built with Tauri 2 (Rust backend, SvelteKit frontend),
+also available as a web app: **https://rphki.github.io/photowrench/** (runs in the browser, photos stay on
+your device; can be installed to the home screen).
 
 Documentation:
 
@@ -65,12 +67,23 @@ npm run check          # type-check the frontend
 npm run check:all      # type check, rustfmt, clippy and Rust tests
 ```
 
+Web app (needs `rustup target add wasm32-unknown-unknown` and
+`cargo install wasm-bindgen-cli --version 0.2.130 --locked`, the version of `wasm-bindgen` in `crates/wasm/Cargo.toml`):
+
+```bash
+npm run build:wasm     # WebAssembly core into src/lib/wasm/ (again after changing crates/core)
+npm run dev:web        # web app in development mode on http://localhost:1430
+npm run build:web      # production build into build-web/ (set BASE_PATH=/photowrench for a sub path)
+```
+
+Pushes to `main` deploy the web app to GitHub Pages (`.github/workflows/web.yml`).
+
 `git commit` runs the quick checks for the staged files, `git push` runs all of them
 (skip once with `--no-verify`). CI runs them on every pull request.
 
 ### Publishing a new version
 
-1. Bump the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
+1. Bump the version in `src-tauri/tauri.conf.json`, `Cargo.toml` (workspace root) and `package.json`.
 2. Commit and push a matching tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`.
 3. The workflow `.github/workflows/release.yml` builds for macOS, Windows and Linux (takes about 15–20 minutes)
    and creates a draft release with all files.
@@ -88,7 +101,7 @@ All shortcuts and features are described in [SPEC.md](SPEC.md).
 
 The source code is licensed under [Apache-2.0](LICENSE).
 
-The application icon in [`src-tauri/icons/`](src-tauri/icons/) (and its copy `static/favicon.png`) is excluded: Copyright 2026 Raphael Kirchner, all rights reserved (see [its license](src-tauri/icons/LICENSE) and [NOTICE](NOTICE)). Forks and redistributed builds must use their own icon, for example via `npx tauri icon path/to/your-icon.svg -o src-tauri/icons`.
+The application icon in [`src-tauri/icons/`](src-tauri/icons/) (and its copies `static/favicon.png` and `static/pwa/`) is excluded: Copyright 2026 Raphael Kirchner, all rights reserved (see [its license](src-tauri/icons/LICENSE) and [NOTICE](NOTICE)). Forks and redistributed builds must use their own icon, for example via `npx tauri icon path/to/your-icon.svg -o src-tauri/icons`.
 
 ## Trademarks
 

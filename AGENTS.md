@@ -14,11 +14,13 @@ when the table says so, instead of scanning the code:
 
 - Frontend type check: `npm run check`
 - Everything (type check, rustfmt, clippy, tests): `npm run check:all`; also runs in the git
-  `pre-push` hook and in CI. Fix formatting with `cd src-tauri && cargo fmt`.
-- All Rust tests: `cd src-tauri && cargo test`
-- One module or test: `cd src-tauri && cargo test edge_stretch::` or `cargo test <test_name>`
+  `pre-push` hook and in CI. Fix formatting with `cargo fmt --all`.
+- All Rust tests (from the repo root, a Cargo workspace): `cargo test`
+- One crate, module or test: `cargo test -p photowrench-core perspective::` or `cargo test <test_name>`
   (tests sit in `#[cfg(test)] mod tests` inside each module)
-- Run the app: `npm run tauri dev`
+- WebAssembly crate: `cargo clippy -p photowrench-wasm --target wasm32-unknown-unknown`
+  (needs `rustup target add wasm32-unknown-unknown`)
+- Run the app: `npm run tauri dev`; web app: `npm run build:wasm` once, then `npm run dev:web`
 - On Linux, `cargo test` needs `libwebkit2gtk-4.1-dev` and `libgtk-3-dev`.
 
 ## Rules
@@ -31,18 +33,27 @@ when the table says so, instead of scanning the code:
   as little as possible, often a single sentence. No history, dates or spec numbers in SPEC.md.
   When the structure changed (new module, command, data flow), update ARCHITECTURE.md as well.
 - Language: repo docs and code comments are in English. Never hardcode UI text: add it to
-  `src/lib/i18n/en.ts` and translate it in `de.ts`, `es.ts`, `it.ts` and `fr.ts`; backend texts shown
-  to the user go into `src-tauri/src/i18n.rs` (all five languages). Feature names
-  ("Edge Stretch Correction", "Center Bloat Correction") stay English in every language.
-- The correction math lives in `src-tauri/src/edge_stretch.rs` and is mirrored in
-  `src/lib/edgeStretchShader.ts`; `EdgeStretchSettings` must match in `edge_stretch.rs` and `src/lib/edgeStretch.ts`.
-  Change them together (details in `.claude/rules/edge-stretch-math.md`).
+  `src/lib/i18n/en.json` and translate it in `de.json`, `es.json`, `it.json` and `fr.json`. Backend
+  texts live in the same files (`backend.*`, `menu.*` keys) and are looked up by `src-tauri/src/i18n.rs`.
+  Feature names ("Edge Stretch Correction", "Center Bloat Correction") stay English in every language.
+- Code shared by desktop and web (math, codecs, EXIF) belongs in `crates/core`, never in `src-tauri`.
+  Anything that differs between desktop and browser goes behind the `Platform` interface
+  (`src/lib/platform/`), implemented in both `tauri.ts` and `web.ts`; components never import a
+  platform directly. A new core function for the web needs an export in `crates/wasm` and a
+  rebuilt, committed `src/lib/wasm/photowrench_wasm.d.ts` (`npm run build:wasm`).
+- The correction math lives in `crates/core/src/` (`correction.rs` chains the steps,
+  `edge_stretch.rs`, `perspective.rs`, `center_bloat.rs`) and is mirrored in `src/lib/correctionShader.ts`; the
+  settings types must match `src/lib/correction.ts`. Change them together (details in
+  `.claude/rules/correction-math.md`).
 - Before committing: `npm run check:all` (the git hooks and the Stop hook enforce it).
 - Import from `src/lib` as `#lib/<file with extension>`, e.g. `#lib/state.svelte.ts` (SvelteKit 3
   has no `$lib`).
 
 ## Gotchas
 
+- Code behind `#[cfg(target_os = ...)]` is only compiled on that platform, so local checks on Linux
+  miss macOS/Windows warnings. CI runs clippy and tests on all three; mark items that are unused on
+  some platforms with `#[cfg_attr(target_os = "...", allow(dead_code))]`.
 - HEIC/HEIF goes through the macOS system tool `sips`. It cannot be run or tested on Linux or in
   cloud sessions; HEIC code paths need a manual test on a Mac.
 

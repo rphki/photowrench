@@ -1,4 +1,4 @@
-//! Scans folders and reads image information (EXIF).
+//! Scans folders and reads image information (EXIF, parsed by the core).
 
 use std::fs::File;
 use std::io::BufReader;
@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
 
+use photowrench_core::metadata::{self, ImageInfo};
 use serde::Serialize;
 
 /// File extensions the app recognises as images (lower case).
@@ -25,21 +26,6 @@ pub struct ImageEntry {
     pub size: u64,
     /// Modification time in milliseconds since 1970.
     pub modified: u64,
-}
-
-#[derive(Serialize, Default, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct ImageInfo {
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-    pub date_taken: Option<String>,
-    pub camera: Option<String>,
-    pub lens: Option<String>,
-    pub focal_length: Option<String>,
-    pub focal_length_35mm: Option<u32>,
-    pub aperture: Option<String>,
-    pub exposure_time: Option<String>,
-    pub iso: Option<u32>,
 }
 
 pub fn is_image(path: &Path) -> bool {
@@ -112,68 +98,10 @@ fn natural_key(name: &str) -> Vec<(u8, u64, String)> {
 
 /// Reads the image size and the most important EXIF data. Missing values stay empty.
 pub fn read_info(path: &Path) -> ImageInfo {
-    let mut info = ImageInfo::default();
-
-    let exif = File::open(path).ok().and_then(|f| {
-        exif::Reader::new()
-            .read_from_container(&mut BufReader::new(f))
-            .ok()
-    });
-
-    let mut rotated = false;
-    if let Some(exif) = &exif {
-        use exif::{In, Tag, Value};
-        let text = |tag: Tag| {
-            exif.get_field(tag, In::PRIMARY)
-                .map(|f| {
-                    f.display_value()
-                        .to_string()
-                        .trim_matches('"')
-                        .trim()
-                        .to_string()
-                })
-                .filter(|s| !s.is_empty())
-        };
-        let uint = |tag: Tag| {
-            exif.get_field(tag, In::PRIMARY)
-                .and_then(|f| f.value.get_uint(0))
-        };
-
-        info.date_taken = text(Tag::DateTimeOriginal).or_else(|| text(Tag::DateTime));
-        info.camera = match (text(Tag::Make), text(Tag::Model)) {
-            (Some(make), Some(model)) if model.starts_with(&make) => Some(model),
-            (Some(make), Some(model)) => Some(format!("{make} {model}")),
-            (make, model) => model.or(make),
-        };
-        info.lens = text(Tag::LensModel);
-        info.focal_length =
-            exif.get_field(Tag::FocalLength, In::PRIMARY)
-                .and_then(|f| match &f.value {
-                    Value::Rational(v) if !v.is_empty() => Some(format!("{:.1} mm", v[0].to_f64())),
-                    _ => None,
-                });
-        info.focal_length_35mm = uint(Tag::FocalLengthIn35mmFilm);
-        info.aperture = exif
-            .get_field(Tag::FNumber, In::PRIMARY)
-            .and_then(|f| match &f.value {
-                Value::Rational(v) if !v.is_empty() => Some(format!("f/{:.1}", v[0].to_f64())),
-                _ => None,
-            });
-        info.exposure_time = text(Tag::ExposureTime).map(|s| format!("{s} s"));
-        info.iso = uint(Tag::PhotographicSensitivity);
-        info.width = uint(Tag::PixelXDimension);
-        info.height = uint(Tag::PixelYDimension);
-        rotated = matches!(uint(Tag::Orientation), Some(5..=8));
+    match File::open(path) {
+        Ok(f) => metadata::read_info(BufReader::new(f)),
+        Err(_) => ImageInfo::default(),
     }
-
-    if let Ok((w, h)) = image::image_dimensions(path) {
-        info.width = Some(w);
-        info.height = Some(h);
-    }
-    if rotated {
-        std::mem::swap(&mut info.width, &mut info.height);
-    }
-    info
 }
 
 #[cfg(test)]

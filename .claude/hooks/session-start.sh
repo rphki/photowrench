@@ -29,10 +29,11 @@ if ! sha256sum --check --status "$hashes" 2>/dev/null; then
 fi
 
 # Rust crates, only when Cargo.toml, Cargo.lock or this script changed
-cargo_hashes=src-tauri/target/.session-start.sha256
+cargo_hashes=target/.session-start.sha256
 if ! sha256sum --check --status "$cargo_hashes" 2>/dev/null; then
   rm -f "$cargo_hashes"
-  (cd src-tauri && cargo fetch --quiet)
-  mkdir -p src-tauri/target
-  sha256sum .claude/hooks/session-start.sh src-tauri/Cargo.toml src-tauri/Cargo.lock > "$cargo_hashes" || rm -f "$cargo_hashes"
+  rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
+  cargo fetch --quiet
+  mkdir -p target
+  sha256sum .claude/hooks/session-start.sh Cargo.toml Cargo.lock src-tauri/Cargo.toml crates/*/Cargo.toml > "$cargo_hashes" || rm -f "$cargo_hashes"
 fi

@@ -1,11 +1,13 @@
 <script lang="ts">
   /**
-   * GPU preview of the Edge Stretch Correction: loads the image as a WebGL2 texture and computes the
+   * GPU preview of the corrections: loads the image as a WebGL2 texture and computes the
    * correction in the fragment shader. Without `mapping`, the original is shown.
    * Until the texture is ready, the small image `low` stands in for it.
+   * `overlay` is drawn on top of the image, in a box of exactly the displayed image size.
    */
-  import type { EdgeStretchMapping } from "./edgeStretch";
-  import { FRAGMENT_SHADER, VERTEX_SHADER } from "./edgeStretchShader";
+  import type { Snippet } from "svelte";
+  import type { CorrectionMapping } from "./correction";
+  import { FRAGMENT_SHADER, SHADER_FACES, VERTEX_SHADER } from "./correctionShader";
 
   let {
     src,
@@ -14,15 +16,17 @@
     mapping,
     onsize,
     onunsupported,
+    overlay,
   }: {
     src: string;
     low: string;
     alt: string;
-    mapping: EdgeStretchMapping | null;
+    mapping: CorrectionMapping | null;
     /** Reports the pixel size of the loaded image. */
     onsize?: (width: number, height: number) => void;
     /** WebGL2 is missing or the image cannot be loaded as a texture. */
     onunsupported?: () => void;
+    overlay?: Snippet;
   } = $props();
 
   let stage: HTMLDivElement;
@@ -57,7 +61,7 @@
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "");
     } catch (e) {
-      console.error("Edge stretch shader:", e);
+      console.error("Correction shader:", e);
       return false;
     }
     gl.useProgram(program);
@@ -67,7 +71,7 @@
     const position = gl.getAttribLocation(program, "position");
     gl.enableVertexAttribArray(position);
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ["image", "mode", "k", "q", "focal", "scale", "halfSize"]) {
+    for (const name of ["image", "corrected", "mode", "k", "q", "focal", "scale", "aspect", "homography", "halfSize", "faceCount", "faceEllipse", "faceParams"]) {
       uniforms[name] = gl.getUniformLocation(program, name);
     }
     texture = gl.createTexture();
@@ -157,11 +161,21 @@
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform1i(uniforms.image, 0);
-    gl.uniform1i(uniforms.mode, m?.mode ?? 0);
-    gl.uniform1f(uniforms.k, m?.k ?? 1);
-    gl.uniform1f(uniforms.q, m?.q ?? 0);
+    gl.uniform1i(uniforms.corrected, m?.active ? 1 : 0);
+    gl.uniform1i(uniforms.mode, m?.edge.mode ?? 0);
+    gl.uniform1f(uniforms.k, m?.edge.k ?? 1);
+    gl.uniform1f(uniforms.q, m?.edge.q ?? 0);
     gl.uniform1f(uniforms.focal, m?.focal ?? 1);
     gl.uniform1f(uniforms.scale, m?.scale ?? 1);
+    gl.uniform2f(uniforms.aspect, m?.aspect[0] ?? 1, m?.aspect[1] ?? 1);
+    // The core sends the matrix row-major; WebGL2 can transpose it on upload.
+    gl.uniformMatrix3fv(uniforms.homography, true, m?.homography ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    const faces = (m?.faces ?? []).slice(0, SHADER_FACES);
+    gl.uniform1i(uniforms.faceCount, faces.length);
+    if (faces.length > 0) {
+      gl.uniform4fv(uniforms.faceEllipse, faces.flatMap((f) => [f.cx, f.cy, f.rx, f.ry]));
+      gl.uniform4fv(uniforms.faceParams, faces.flatMap((f) => [f.cos, f.sin, f.k, f.e]));
+    }
     gl.uniform2f(uniforms.halfSize, size.width / diag, size.height / diag);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -173,13 +187,14 @@
   {#if !ready}
     <img class="low" src={low} {alt} draggable="false" />
   {/if}
-  <canvas
-    bind:this={canvas}
-    class={{ hidden: !ready }}
+  <div
+    class={["frame", { hidden: !ready }]}
     style:width={fitted ? `${fitted.width}px` : undefined}
     style:height={fitted ? `${fitted.height}px` : undefined}
-    aria-label={alt}
-  ></canvas>
+  >
+    <canvas bind:this={canvas} aria-label={alt}></canvas>
+    {#if ready && overlay}{@render overlay()}{/if}
+  </div>
 </div>
 
 <style>
@@ -198,8 +213,13 @@
     object-fit: contain;
     user-select: none;
   }
+  .frame {
+    position: relative;
+  }
   canvas {
     display: block;
+    width: 100%;
+    height: 100%;
   }
   .hidden {
     display: none;

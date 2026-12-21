@@ -1,6 +1,6 @@
 # PW-0002: Perspective correction
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Type:** Feature
 
 ## Summary
@@ -112,11 +112,24 @@ New section **Perspective** in the correction panel, below Edge Stretch Correcti
 - With all perspective settings at 0, output is identical to today's output.
 - Auto crop leaves no empty borders.
 
-## Open questions
+## Decisions (made during implementation)
 
-- Slider ranges and the mapping from slider value to angle.
-- Should guide lines be saved per image while paging (in memory only), or dropped?
-- Is the order perspective → edge stretch right for all cases, or should the user be able to switch it?
+- **Slider ranges:** Vertical and Horizontal −100…100 at 0.4° per step (±40°, step 0.1 in the UI,
+  so the solver's values fit), Rotation −20°…20° (wider than first planned, so the solver is rarely
+  clamped), Aspect −50…50 with ±50 = height/width factor 1.5, area preserving.
+- **Rotation order:** `R = R_y(horizontal) · R_x(vertical) · R_z(rotation)` (roll first, pan last),
+  not `R_z · R_x · R_y`: with the pan applied last it turns around the vertical axis and never bends
+  the verticals that the tilt straightened.
+- **Solver:** least squares (Levenberg–Marquardt with a numeric Jacobian) over the active unknowns
+  in `perspective.rs`, exposed as the `solve_perspective` command and in WASM. It works on the
+  perspective step only; Edge Stretch Correction is applied afterwards.
+- **Guide lines:** kept in memory per opened image and dropped when paging (like the other edits).
+  They are drawn and edited over the uncorrected image while a line mode is on; with the mode off
+  the corrected preview is shown without lines. No magnifier on touch yet.
+- **Order:** perspective → edge stretch → aspect → auto crop, fixed. No switch.
+- **Settings:** a new `Settings` struct (`correction.rs`) holds focal length, auto crop and the
+  settings of each correction; focal length and auto crop moved out of `EdgeStretchSettings`.
+- **Auto crop** is now on for every correction (one checkbox in a "General" section).
 
 ## Doc updates after implementation
 

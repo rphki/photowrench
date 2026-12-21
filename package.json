@@ -4,14 +4,19 @@
   "description": "",
   "type": "module",
   "imports": {
-    "#lib/*": "./src/lib/*"
+    "#lib/*": "./src/lib/*",
+    "#platform": "./src/lib/platform/tauri.ts"
   },
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "build:wasm": "bash scripts/build-wasm.sh",
+    "build:web": "npm run build:wasm && vite build --mode web",
+    "dev:web": "vite dev --mode web",
+    "preview:web": "vite preview --mode web",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo '' && git config core.hooksPath .githooks || echo ''",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc --noEmit -p src/service-worker/tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri",
     "check:all": "bash scripts/checks.sh all"

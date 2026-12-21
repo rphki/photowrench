@@ -3,8 +3,9 @@
 #
 # Usage: scripts/checks.sh <group>...
 #   frontend   npm run check (svelte-check, TypeScript)
-#   rust-lint  cargo fmt --check and cargo clippy with warnings as errors
-#   rust-test  cargo test
+#   rust-lint  cargo fmt --check and cargo clippy with warnings as errors (desktop app, core,
+#              and the WebAssembly crate when the wasm32 target is installed)
+#   rust-test  cargo test (desktop app and core)
 #   all        all of the above
 set -euo pipefail
 
@@ -17,17 +18,23 @@ run_frontend() {
 
 run_rust_lint() {
   echo "==> cargo fmt --check"
-  (cd src-tauri && cargo fmt --check) || {
-    echo "Formatting differs. Run: cd src-tauri && cargo fmt" >&2
+  cargo fmt --all --check || {
+    echo "Formatting differs. Run: cargo fmt --all" >&2
     return 1
   }
   echo "==> cargo clippy"
-  (cd src-tauri && cargo clippy --quiet --all-targets -- -D warnings)
+  cargo clippy --quiet --all-targets -- -D warnings
+  if rustup target list --installed 2>/dev/null | grep -q '^wasm32-unknown-unknown$'; then
+    echo "==> cargo clippy (wasm32)"
+    cargo clippy --quiet -p photowrench-wasm --target wasm32-unknown-unknown -- -D warnings
+  else
+    echo "(skipping the wasm32 clippy run: rustup target add wasm32-unknown-unknown)"
+  fi
 }
 
 run_rust_test() {
   echo "==> cargo test"
-  (cd src-tauri && cargo test --quiet)
+  cargo test --quiet
 }
 
 [ $# -gt 0 ] || set -- all
