@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { selection, reportRuns } from './platform-checks.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -45,7 +46,7 @@ function fixture(t) {
   write('change-specs/README.md', 'Guide');
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
   write('package.json', JSON.stringify({ scripts: { ...scripts, 'check:all': 'test -z "$FAIL_CHECK"' } }));
-  for (const file of ['scripts/task.mjs', 'scripts/task-hook.mjs']) copyFileSync(file, join(cwd, file));
+  for (const file of ['scripts/task.mjs', 'scripts/task-hook.mjs', 'scripts/platform-checks.mjs']) copyFileSync(file, join(cwd, file));
   git('add', 'change-specs', 'scripts', 'package.json');
   git('commit', '-qm', 'initial');
   git('push', '-q', 'origin', 'main');
@@ -56,7 +57,19 @@ const args = process.argv.slice(2);
 if (process.env.NO_AUTH) process.exit(1);
 const name = args[args.indexOf('--head') + 1];
 const file = '.git/mock-pr';
-if (args[1] === 'create') {
+if (args[0] === 'workflow') {
+  if (args[1] !== 'run' || args[2] !== 'ci.yml') process.exit(3);
+  const input = Object.fromEntries(args.filter(x => x.includes('=')).map(x => x.split('=')));
+  const run = { workflowName: 'Platform Checks', event: 'workflow_dispatch', databaseId: 42,
+    headBranch: args[args.indexOf('--ref') + 1], headSha: process.env.STALE || input.expected_sha,
+    displayTitle: 'Platform Checks · ' + input.request, status: 'completed', conclusion: 'success',
+    url: 'https://example.test/actions/runs/42' };
+  fs.writeFileSync('.git/mock-run', JSON.stringify(run));
+  console.log(run.url);
+} else if (args[0] === 'run') {
+  const run = fs.existsSync('.git/mock-run') && JSON.parse(fs.readFileSync('.git/mock-run'));
+  console.log(JSON.stringify(args[1] === 'view' ? run : run ? [run] : []));
+} else if (args[1] === 'create') {
   if (fs.existsSync(file)) process.exit(2);
   fs.writeFileSync(file, JSON.stringify({
     number: 7, state: 'OPEN', url: 'https://example.test/7', headRefName: name,
@@ -205,7 +218,75 @@ test('local-only mode works offline and cannot submit, duplicate IDs are rejecte
   write(spec, proposal);
   run('node', ['scripts/task.mjs', 'start', stem, '--local'], '', false, { NO_AUTH: '1' });
   assert.match(npm('check'), /Local only/);
+  assert.match(run('node', ['scripts/task.mjs', 'verify', 'all'], '', true, { NO_AUTH: '1' }), /Local only/);
   git('add', spec);
   assert.match(submit([spec], true), /submission mode/);
   assert.match(run('node', ['scripts/task.mjs', 'start', 'PW-0001-other'], '', true), /already used/);
+});
+
+test('manual selections preserve explicit choices and require evidence to omit the host', () => {
+  const proof = ['--verified-local', 'a'.repeat(40)];
+  assert.deepEqual(selection(['others'], 'darwin').targets, ['linux', 'macos', 'windows']);
+  assert.deepEqual(selection(['others', ...proof], 'darwin').targets, ['linux', 'windows']);
+  assert.deepEqual(selection(['others', ...proof, 'macos', 'web'], 'darwin').targets,
+    ['linux', 'windows', 'macos', 'web']);
+  assert.deepEqual(selection(['all']).targets, ['linux', 'macos', 'windows', 'web']);
+  assert.throws(() => selection([]));
+  assert.throws(() => selection(['unknown']));
+});
+
+test('manual dispatch checks the pushed revision, returns a link and watches only that run', t => {
+  const { npm, git, head, run } = fixture(t);
+  const verify = ['scripts/task.mjs', 'verify'];
+  assert.match(npm('check', '--watch'), /No platform checks requested/);
+  assert.match(npm('verify', 'windows', 'linux', '--build'), /checks and builds.*\n.*actions\/runs\/42/);
+  assert.match(npm('check', '--watch', '--run', '42'), /42 success/);
+  assert.match(run('node', [...verify, 'others', '--verified-local', head()], '', true, { CI: 'true' }),
+    /clean matching desktop/);
+  assert.match(run('node', [...verify, 'all'], '', true, { STALE: 'bad' }), /revision or request differs/);
+  assert.match(npm('check', '--watch'), /superseded/);
+  git('switch', '-c', 'local');
+  git('commit', '--allow-empty', '-qm', 'unpublished');
+  assert.match(run('node', [...verify, 'all'], '', true), /Remote branch not found/);
+  assert.match(npm('verify', 'web', '--branch', 'main'), /web checks only/);
+  git('switch', 'main');
+  git('commit', '--allow-empty', '-qm', 'ahead');
+  assert.match(run('node', [...verify, 'all'], '', true), /revisions differ/);
+});
+
+test('monitoring distinguishes concurrent, pending, failed and cancelled requests', async () => {
+  const runs = ['failure', 'cancelled', 'success', ''].map((conclusion, databaseId) => ({
+    workflowName: 'Platform Checks', event: 'workflow_dispatch', databaseId, headSha: 'tip',
+    headBranch: 'main', status: conclusion ? 'completed' : 'queued', conclusion, url: 'test',
+  }));
+  const cli = (cmd, op, id) => {
+    assert.equal(cmd, 'run');
+    return JSON.stringify(op === 'view' ? runs[id] : runs);
+  };
+  await assert.rejects(reportRuns(cli, 'main', 'tip', true), /Multiple requests/);
+  for (const id of ['0', '1']) {
+    await assert.rejects(reportRuns(cli, 'main', 'tip', true, id), /Inspect platform/);
+  }
+  await reportRuns(cli, 'main', 'tip', true, '2');
+  await assert.rejects(reportRuns(cli, 'main', 'new', true, '2'), /different revision/);
+});
+
+test('ordinary events allocate no runners and the platform planner validates its matrix', () => {
+  const read = name => readFileSync('.github/workflows/' + name + '.yml', 'utf8');
+  const ci = read('ci');
+  for (const text of [ci, read('web')]) {
+    assert.doesNotMatch(text, /^  (?:push|pull_request|pull_request_target):/m);
+    assert.match(text, /^  workflow_dispatch:/m);
+  }
+  assert.match(read('release'), /tags:\s*\n\s*- 'v\*'/);
+  assert.doesNotMatch(ci, /: write|deploy-pages|upload-pages|tauri-action/);
+  const code = ci.split("node <<'JS'")[1].split('\n          JS')[0].split('\n').slice(1).join('\n');
+  const plan = opts => spawnSync(process.execPath, ['-e', code], {
+    env: { OPTIONS: JSON.stringify(opts), GITHUB_SHA: 'tip' }, encoding: 'utf8',
+  });
+  assert.equal(plan({ windows: true, linux: true }).stdout.trim(), 'runners=["ubuntu-latest","windows-latest"]');
+  assert.equal(plan({ web: true }).stdout.trim(), 'runners=[]');
+  assert.equal(plan({ macos: true }).stdout.trim(), 'runners=["macos-latest"]');
+  assert.notEqual(plan({}).status, 0);
+  assert.notEqual(plan({ web: true, expected_sha: 'other' }).status, 0);
 });

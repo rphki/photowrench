@@ -22,7 +22,10 @@ when the table says so, instead of scanning the code:
   Never silently stash, discard, force-push or include unrelated files.
 - By default, complete implementation requests through `npm run task:submit` as described in
   [WORKFLOW.md](WORKFLOW.md). Return the verified ready-for-review PR URL and local results.
-  Only monitor GitHub Actions on explicit request. Never merge without explicit authorization.
+  Ordinary PRs have no automatic CI. Only dispatch `npm run task:verify -- <targets>` or
+  watch a specific run on request. Report its SHA and URL. Never attest local verification
+  from a cloud session. For an authorized release, follow the full manual verification
+  procedure in WORKFLOW.md before packaging. Never merge without explicit authorization.
   These rules apply with or without hooks. Report blockers and a safe resume point.
 - Keep developer docs current. Update README for setup or command changes, WORKFLOW for
   process, Git or CI, AGENTS for agent duties, ARCHITECTURE for structural changes and
@@ -32,7 +35,7 @@ when the table says so, instead of scanning the code:
 
 - Frontend type check: `npm run check`
 - Everything (type check, rustfmt, clippy, tests): `npm run check:all`; also runs in the git
-  `pre-push` hook and in CI. Fix formatting with `cargo fmt --all`.
+  `pre-push` hook. Fix formatting with `cargo fmt --all`.
 - All Rust tests (from the repo root, a Cargo workspace): `cargo test`
 - One crate, module or test: `cargo test -p photowrench-core perspective::` or `cargo test <test_name>`
   (tests sit in `#[cfg(test)] mod tests` inside each module)
@@ -74,7 +77,7 @@ when the table says so, instead of scanning the code:
   wrong one on a Mac while Linux and CI are fine.
 
 - Code behind `#[cfg(target_os = ...)]` is only compiled on that platform, so local checks on Linux
-  miss macOS/Windows warnings. CI runs clippy and tests on all three; mark items that are unused on
+  miss macOS/Windows warnings. Request all three platforms when needed, and mark items that are unused on
   some platforms with `#[cfg_attr(target_os = "...", allow(dead_code))]`.
 - HEIC/HEIF goes through the macOS system tool `sips`. It cannot be run or tested on Linux or in
   cloud sessions; HEIC code paths need a manual test on a Mac.

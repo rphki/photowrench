@@ -3,7 +3,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+import { dispatch, reportRuns, selection as platformSelection } from './platform-checks.mjs';
 
 const [command, ...args] = process.argv.slice(2);
 const run = (bin, argv, options = {}) => execFileSync(bin, argv, {
@@ -55,19 +56,19 @@ function pull(name) {
 function report(pr) {
   if (!pr) return console.log('No PR found.');
   console.log(pr.url, pr.state, pr.isDraft ? 'draft' : '', pr.headRefOid);
-  if (!pr.statusCheckRollup?.length) console.log('CI status unavailable.');
   for (const check of pr.statusCheckRollup ?? []) {
     console.log(check.name ?? check.context, check.conclusion || check.state || check.status);
   }
 }
 
-function cleanup(name) {
+async function cleanup(name) {
   const task = state.tasks[name];
   if (!task) return;
   let pr;
   try {
     pr = pull(name);
     report(pr);
+    if (pr) await reportRuns(gh, name, pr.headRefOid);
   } catch (error) {
     console.warn('Previous PR status unavailable. Keeping branch.', error.message);
     return;
@@ -100,7 +101,7 @@ function cleanup(name) {
   console.log('Removed merged local branch', name);
 }
 
-function start() {
+async function start() {
   const [stem, mode] = args;
   if (mode === '--local') reminder(null);
   requireThat(stemPattern.test(stem) && args.length <= 2 && [undefined, '--resume', '--local'].includes(mode),
@@ -140,7 +141,7 @@ function start() {
       'Review the current branch and unfinished work before starting another task.');
     if (!local) {
       requireThat(!pull(name), 'PR already exists. Review before resuming.');
-      if (state.last) cleanup(state.last);
+      if (state.last) await cleanup(state.last);
     }
     git('switch', '--no-track', '-c', name, 'origin/main');
   }
@@ -214,33 +215,50 @@ function submit(name, task) {
   console.log('Verified', pr.url, head);
 }
 
+function targetBranch(name, explicit) {
+  const target = explicit ?? name;
+  requireThat(target && !target.startsWith('-'), 'Select a branch.');
+  git('check-ref-format', 'refs/heads/' + target);
+  requireThat(!state.tasks[target]?.local, 'Local only. Remote access disabled.');
+  return target;
+}
+
+async function verify(name, task) {
+  requireThat(!task?.local, 'Local only. Remote access disabled.');
+  const plan = platformSelection(args);
+  const target = targetBranch(name, plan.branch);
+  const tip = remote(target);
+  requireThat(tip, 'Remote branch not found. Push the reviewed revision first.');
+  if (target === name) {
+    requireThat(sha() === tip, 'Local and remote revisions differ. Review before dispatch.');
+    if (status()) console.warn('Local changes are excluded. Testing only pushed commit', tip);
+  } else console.log('Testing remote branch only. Local changes are excluded.');
+  if (plan.proof) requireThat(target === name && plan.proof === tip && !status() &&
+    !process.env.CI && !process.env.CODESPACES && !process.env.CODEX_CLOUD,
+    'Local verification requires a clean matching desktop checkout. Omit --verified-local otherwise.');
+  await dispatch(gh, target, tip, plan);
+}
+
 async function check(name, task) {
-  requireThat(!args.length || (args.length === 1 && args[0] === '--watch'), 'Expected only optional --watch.');
+  const { values } = parseArgs({ args, options: {
+    watch: { type: 'boolean' }, run: { type: 'string' }, branch: { type: 'string' },
+  } });
+  requireThat(values.run === undefined || /^\d+$/.test(values.run), 'Expected a numeric run ID.');
   console.log(name, sha(), task ?? 'Unregistered branch', '\n' + status());
-  if (!task) return;
-  console.log(git('diff', '--stat', 'origin/main...HEAD'));
-  if (task.local) return console.log('Local only. Remote status not queried.');
-  console.log('Remote:', remote(name) || 'absent');
-  const pr = pull(name);
-  report(pr);
-  if (!args.length) return;
-  requireThat(pr?.state === 'OPEN' && pr.headRefOid === sha(), 'Expected an open PR at local HEAD.');
-  console.log('Watching PR checks. Interrupt to stop.');
-  const required = ['frontend', 'rust (ubuntu-latest)', 'rust (macos-latest)', 'rust (windows-latest)', 'build'];
-  // GitHub may not have scheduled the checks yet.
-  while (true) {
-    const latest = pull(name);
-    requireThat(latest?.state === 'OPEN' && latest.headRefOid === pr.headRefOid,
-      'PR changed. Inspect the new revision before continuing.');
-    const checks = latest.statusCheckRollup.filter(c => c.name !== 'deploy');
-    const results = required.map(n => checks.find(c => c.name === n)?.conclusion);
-    if (results.some(r => r && r !== 'SUCCESS')) {
-      report(latest);
-      throw new Error('Review failed or skipped checks before continuing.');
-    }
-    if (results.every(r => r === 'SUCCESS')) return report(latest);
-    await sleep(20000);
+  if (task) console.log(git('diff', '--stat', 'origin/main...HEAD'));
+  if (task?.local) return console.log('Local only. Remote status not queried.');
+  const target = targetBranch(name, values.branch);
+  const tip = remote(target);
+  console.log('Remote:', tip || 'absent');
+  const pr = state.tasks[target] && pull(target);
+  if (state.tasks[target]) report(pr);
+  if (!tip) return console.log('No remote branch to verify.');
+  if (target === name && tip !== sha()) {
+    console.warn('Remote revision differs from local HEAD.');
+    requireThat(!values.watch, 'Cannot watch a different revision.');
   }
+  if (pr?.state === 'OPEN') requireThat(pr.headRefOid === tip, 'PR and branch disagree.');
+  await reportRuns(gh, target, tip, values.watch, values.run, () => remote(target));
 }
 
 try {
@@ -255,7 +273,8 @@ try {
   state.repo = repo;
   const name = branch();
   const task = state.tasks[name];
-  if (command === 'start') start();
+  if (command === 'start') await start();
+  else if (command === 'verify') await verify(name, task);
   else if (command === 'check') await check(name, task);
   else if (command === 'submit' && task && name === branchFor(task.stem)) submit(name, task);
   else throw new Error('Start or resume the task on its own branch first.');

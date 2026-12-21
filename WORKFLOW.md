@@ -2,7 +2,7 @@
 
 Use one local checkout and one writer at a time. People and agents use the same commands.
 An implementation request normally ends with local checks passing and a verified link to
-an open, ready-for-review PR against `main`. GitHub Actions run independently. The user
+an open, ready-for-review PR against `main`. Platform checks are opt-in. The user
 decides when to merge.
 
 ## Setup
@@ -20,7 +20,8 @@ git status --short --branch
 npm run test:workflow
 ```
 
-Git needs read and push access. GitHub CLI needs to read checks and create PRs.
+Git needs read and push access. GitHub CLI needs to read Actions runs and create PRs.
+Dispatch also requires Actions write access.
 Local setup, credentials and client trust remain on each machine. The workflow tests
 use temporary repositories and a simulated GitHub CLI. They never submit a real PR.
 
@@ -94,7 +95,7 @@ unrelated local changes for effects on the results.
 Submission runs `npm run check:all` again, commits the selected paths through the normal
 Git hooks, pushes without force and creates or reuses the PR. Its initial title and summary
 come from the spec. Existing descriptions are preserved. Verify the printed URL and SHA.
-Report the link and local results immediately. A submitted PR may still have failing checks.
+Report the link and local results immediately. Submission never requests platform checks.
 
 ### Resume, switch agents or recover
 
@@ -106,7 +107,7 @@ For an existing local branch without a workflow record, inspect its provenance a
 If only the remote branch exists, inspect it and check it out locally before using `--resume`.
 
 `npm run task:check` is read-only. It prints local state and, for registered online tasks,
-the remote tip, PR and current checks once. For follow-up edits, repeat the review and
+the remote tip, PR and requested checks once. For follow-up edits, repeat the review and
 submission steps with the new SHA and changed paths. The original PR receives the new commits.
 
 | Situation | Recovery |
@@ -117,18 +118,56 @@ submission steps with the new SHA and changed paths. The original PR receives th
 | Remote diverged or PR head is stale | Fetch and compare both histories. Resolve the discrepancy with the user before retrying. Never force-push. |
 | Existing PR is closed, merged, draft or ambiguous | Confirm the intended next step with the user. Do not silently reopen, publish or replace it. |
 
-### Optional CI monitoring
+### Optional platform checks
 
-Only on explicit request, return the verified PR link first and run
-`npm run task:check -- --watch`. It waits for the frontend, three Rust jobs and web build
-on that PR revision. It ignores deployment, reports unsuccessful checks and stops if the
-PR head changes. Interrupt to stop waiting. There is no fixed time limit.
+Ordinary PRs, pushes and merges allocate no Actions runners. Local checks remain the
+default verification. Only request remote verification when asked. For a release, follow
+the mandatory manual procedure below. Dispatch from **Actions → Platform Checks → Run
+workflow** on a branch containing this workflow, or use the shared CLI.
 
-Inspect failures with `gh pr checks` and the linked Actions logs. For task-related failures,
-fix the cause, run local checks, submit to the same PR and watch its new head. The person
-or agent doing the work tracks the limits across commands. Stop after three unsuccessful
-correction rounds. Retry clear infrastructure failures at most once per submission. Never
-weaken a test to pass CI. Report blockers, skipped checks and unresolved failures.
+```bash
+npm run task:verify -- windows linux
+npm run task:verify -- web --branch main --build
+npm run task:verify -- all --build
+npm run task:verify -- others
+npm run task:check -- --watch --run 123456789 --branch main
+```
+
+Choose one or more of `linux`, `macos`, `windows` and `web`. The UI also offers a build
+checkbox. Leave the two optional CLI fields blank in the UI. Each request runs frontend
+checks once on Ubuntu. Only selected native runners perform Rust formatting, Clippy
+and tests. Web verifies WASM lint and generated declarations. Build mode adds native
+application builds without bundles and a web production build for the selected targets.
+No test publishes assets, creates tags or deploys a site.
+
+- `all` includes Web. `others` selects desktop systems. On a developer machine, after
+  verifying that exact clean revision locally, use `others --verified-local <full SHA>`
+  to attest the current OS passed. Include `web` separately if needed. This is a manual
+  assertion until local verification records are available. Never assert it from a cloud
+  session. Without evidence all desktop systems run. Explicit selections always win.
+- The default target is the current pushed branch. Push reviewed work separately first.
+  A mismatched local HEAD blocks dispatch. Uncommitted edits are excluded. Use
+  `--branch <name>` to target another remote branch. Local-only tasks stay offline.
+- Record the returned run URL and SHA. A different revision cannot verify your work.
+  If dispatch was interrupted, locate the request ID under Actions before retrying.
+  The workflow must exist on the default branch and the selected ref.
+- `task:check` reports matching requests. Add `--watch` only when asked. It returns
+  immediately without a request. Use `--run <id>` from the URL for concurrent requests
+  and `--branch` for another branch. Monitoring never dispatches. A changed revision
+  supersedes the result. Inspect the linked run and failed job logs.
+- When asked to correct failures, fix the cause, verify locally and submit to the same
+  PR. Request the affected checks again on the new revision. Limit correction to three
+  unsuccessful rounds and infrastructure retries to one per submission. Never weaken a
+  test. Report unresolved failures, skips and blockers. Manual results are advisory.
+
+### Release and Pages during the transition
+
+The current packaging workflow does not enforce tests. Before a version tag or manual
+release, run `npm run task:verify -- all --build` on the pushed release branch. Watch
+that run to success and compare its commit with the exact release revision. A source
+fix requires a fresh full run. Do not start packaging on missing or failed evidence.
+Deploy Pages separately only on request via **Actions → Deploy web → Run workflow**.
+Neither a merge nor creating a release automatically publishes the web app.
 
 ## Merge requirements for main
 
@@ -140,33 +179,11 @@ can merge their own PR. The branch does not have to be up to date with `main`, b
 conflicts must be resolved. The ruleset adds no signing, linear history, merge queue or
 deployment requirement.
 
-GitHub enforces these checks independently of agent monitoring. Each context must come
-from the GitHub Actions app (integration ID `15368`).
-
-| Workflow | Required check | What it covers |
-| --- | --- | --- |
-| [CI](.github/workflows/ci.yml) | `frontend` | Workflow tests, type checking and frontend build |
-| CI | `rust (ubuntu-latest)` | Linux tests, formatting, Clippy and WASM Clippy |
-| CI | `rust (macos-latest)` | macOS tests and Clippy |
-| CI | `rust (windows-latest)` | Windows tests and Clippy |
-| [Web app](.github/workflows/web.yml) | `build` | WASM, generated declarations and web build |
-
-The web workflow skips `deploy` on PRs. Merging updates `main` and triggers the web build
-and deployment to GitHub Pages. Requiring that deployment before merge would put it in
-the wrong order.
-
-### Diagnose a blocked PR
-
-1. Open the PR's merge panel and **Checks** tab. On its branch, run `gh pr checks --required`
-   and `gh pr view --json headRefOid,mergeStateStatus`. Compare the head with `git rev-parse HEAD`.
-2. For a pending job, inspect its runner queue. For a missing job, compare the exact job name,
-   app and PR trigger with the ruleset. Coordinate any future job rename with the ruleset
-   and the optional watcher in `scripts/task.mjs`.
-3. Open a failed job's logs. Ask an agent to fix the specific failure on the existing PR
-   and monitor CI, or follow the manual submission steps above. Recheck the latest head
-   and required results after every push. Previous results cannot verify new commits.
-4. Address outstanding review threads and mark them resolved on GitHub. Check the merge
-   panel again for missing checks, conflicts and unresolved discussions.
+There are no required status checks. GitHub does not independently enforce local
+verification. A missing manual run is normal. If merging is blocked, compare
+`gh pr view --json headRefOid,mergeStateStatus` with the reviewed commit, inspect
+the merge panel for conflicts or unresolved reviews and check effective branch rules.
+Report unexpected requirements instead of bypassing protection.
 
 ### Review, merge and cleanup
 
@@ -180,7 +197,7 @@ keep a branch. Closing without merging leaves it in place. Local branches remain
 until the separate cleanup check below.
 
 At the next independent online task start, the script checks the previous PR once. Report
-failed checks with its URL without taking over the earlier task. A prior CI failure alone
+failed platform checks with their URLs without taking over the earlier task. A prior failure alone
 does not block a new task. GitHub or Git access problems may prevent starting safely.
 
 Local cleanup requires a clean checkout, workflow-created branch, verified merged PR,
@@ -201,6 +218,13 @@ gh api repos/rphki/photowrench/rules/branches/main
 gh api repos/rphki/photowrench/branches/main --jq .protected
 gh api repos/rphki/photowrench --jq .delete_branch_on_merge
 ```
+
+For the on-demand transition, save the effective rules and full ruleset before removing
+only the five Actions contexts (frontend, three Rust runners and web build). Verify
+all other rules, bypass actors and branch deletion settings against the baseline. If
+abandoned before merge, restore the saved requirements while their triggers still exist.
+After merge, first restore and verify the old workflows and job names. Only then restore
+their required contexts. Never disable protection during this transition.
 
 An administrator can restore the two settings independently. Confirm the repository and
 ruleset ID before acting and preserve unrelated protections.

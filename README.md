@@ -76,10 +76,12 @@ npm run dev:web        # web app in development mode on http://localhost:1430
 npm run build:web      # production build into build-web/ (set BASE_PATH=/photowrench for a sub path)
 ```
 
-Pushes to `main` deploy the web app to GitHub Pages (`.github/workflows/web.yml`).
+Deploy to GitHub Pages explicitly via **Actions → Deploy web → Run workflow** on the intended branch.
 
 `git commit` runs the quick checks for the staged files, `git push` runs all of them
-(skip once with `--no-verify`). CI runs them on every pull request.
+(skip once with `--no-verify`). Ordinary PRs, pushes and merges start no GitHub jobs.
+Request [platform checks](WORKFLOW.md#optional-platform-checks) with
+`npm run task:verify -- windows linux` or **Actions → Platform Checks → Run workflow**.
 
 ### Contributing a change
 
@@ -90,16 +92,21 @@ Review the diff, stage only the intended files and use `npm run task:submit` wit
 commit, verification notes and exact paths. The default task ends with a verified PR link.
 See the [development workflow](WORKFLOW.md) for a complete example, agent setup and recovery.
 
-`main` is protected. Submit changes through a PR, resolve review conversations and pass the
-[five required GitHub Actions checks](WORKFLOW.md#merge-requirements-for-main) before merging.
+`main` is protected. Submit changes through a PR and resolve review conversations
+before merging. Local checks remain required by the development workflow. Remote tests
+are optional for ordinary PRs.
 
 ### Publishing a new version
 
 1. Bump the version in `src-tauri/tauri.conf.json`, `Cargo.toml` (workspace root) and `package.json`.
-2. Commit and push a matching tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`.
-3. The workflow `.github/workflows/release.yml` builds for macOS, Windows and Linux (takes about 15–20 minutes)
+2. Commit and push the release revision through a PR. On the exact pushed revision to
+   release, run `npm run task:verify -- all --build`. Wait for success with
+   `npm run task:check -- --watch --run <id>`. Verify the SHA before tagging or starting
+   a manual release. Packaging alone does not run the test suite.
+3. Push a matching tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`.
+4. The workflow `.github/workflows/release.yml` builds for macOS, Windows and Linux (takes about 15–20 minutes)
    and creates a draft release with all files.
-4. Under *Releases*, review the draft, add release notes and click *Publish release*.
+5. Under *Releases*, review the draft, add release notes and click *Publish release*.
 
 The workflow can also be started without a tag under *Actions → Release → Run workflow*; the tag is then derived
 from the version in `tauri.conf.json`.
