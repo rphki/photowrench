@@ -89,12 +89,13 @@ the image is open and dropped when paging. Guide lines need the GPU preview (Web
 
 Off by default. *Correct faces* detects the faces (up to 8) and shows an ellipse over each in a
 face edit mode: drag inside to move, handles to resize or rotate, × to remove, drag on an empty
-spot to add a face; **Esc** or *Done* leaves the mode. *Edit faces* and *Detect again* return to it.
+spot to add a face; **Esc** or *Done* leaves the mode. While faces or guide lines are edited, the
+preview shows the original and the sliders are greyed out. *Edit faces* and *Detect again* return to it.
 Faces are kept while the image is open and dropped when paging.
 
 | Setting | Range | Default | Effect |
 | --- | --- | --- | --- |
-| Strength | 0…200 | 100 | 100 corrects for the camera distance; more flattens further. |
+| Strength | 0…200 | 25 | 100 corrects fully for the camera distance; more flattens further. |
 | Camera distance | 20…100 cm | estimated | Estimated per face from its size (the estimate is shown); double-click returns to it. |
 
 The face center shrinks towards the outline; the outline and everything outside the ellipses stay

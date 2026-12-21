@@ -55,7 +55,8 @@ pub struct Face {
 #[serde(rename_all = "camelCase")]
 pub struct CenterBloatSettings {
     pub enabled: bool,
-    /// 0–200, default 100: correction for the estimated distance.
+    /// 0–200, default 25. 100 is the full correction for the estimated distance, which looks too
+    /// strong in practice.
     pub strength: f64,
     /// Camera distance in cm (20–100); `None` = estimated per face.
     pub distance_cm: Option<f64>,
@@ -66,7 +67,7 @@ impl Default for CenterBloatSettings {
     fn default() -> Self {
         Self {
             enabled: false,
-            strength: 100.0,
+            strength: 25.0,
             distance_cm: None,
             faces: Vec::new(),
         }

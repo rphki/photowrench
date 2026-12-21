@@ -109,7 +109,7 @@ export const PERSPECTIVE_RANGES = { vertical: 100, horizontal: 100, rotation: 20
 export const MAX_LINES_PER_KIND = 2;
 /** Center Bloat Correction (see center_bloat.rs). */
 export const MAX_FACES = 8;
-export const STRENGTH_DEFAULT = 100;
+export const STRENGTH_DEFAULT = 25;
 export const DISTANCE_RANGE = { min: 20, max: 100 } as const;
 
 export function defaultSettings(focalLength35mm = DEFAULT_FOCAL_LENGTH): CorrectionSettings {
