@@ -31,7 +31,7 @@ Frontend (webview, src/)                         Backend (Rust, src-tauri/src/)
   lib/Editor.svelte     editor, CorrectionCanvas,  imaging.rs   files, HEIC, cache, pwimg:// protocol
                         GuideLines, FaceEditor     save.rs      save paths, atomic write, HEIC
   lib/state.svelte.ts   AppState store             i18n.rs      UI language, backend texts, macOS menu
-  lib/api.ts, correction.ts  calls via platform/     │
+  lib/api.ts, correction.ts  calls via platform/        │
   lib/correctionShader.ts    WebGL2 GPU preview         │
   lib/i18n/*.json       UI strings (also read           ▼
                         by i18n.rs)                Core (Rust, crates/core/src/), also built as WASM
