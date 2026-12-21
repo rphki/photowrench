@@ -30,7 +30,7 @@ Frontend (webview, src/)                         Backend (Rust, src-tauri/src/)
   lib/Browser.svelte    grid + Preview.svelte      library.rs   folder scan
   lib/Editor.svelte     editor, CorrectionCanvas,  imaging.rs   files, HEIC, cache, pwimg:// protocol
                         GuideLines, FaceEditor     save.rs      save paths, atomic write, HEIC
-  lib/state.svelte.ts   AppState store             i18n.rs      UI language, backend texts, macOS menu
+  lib/state.svelte.ts   AppState store             i18n.rs      UI language, backend texts, desktop menu
   lib/api.ts, correction.ts  calls via platform/        │
   lib/correctionShader.ts    WebGL2 GPU preview         │
   lib/i18n/*.json       UI strings (also read           ▼
@@ -50,7 +50,7 @@ Two channels between frontend and backend:
 
 1. **Tauri commands** (`invoke`), all defined in `src-tauri/src/lib.rs`:
    `open_folder`, `image_info`, `correction_mapping`, `solve_perspective`, `detect_faces`, `render_corrected`,
-   `save_target`, `save_corrected`, `ui_language`.
+   `save_target`, `save_corrected`, `ui_language`, `enable_zoom_menu`, `popup_zoom_menu`.
    Frontend wrappers live in `src/lib/api.ts` and `src/lib/correction.ts`.
 2. **Custom URI protocol `pwimg://`** for all image pixels shown in the UI
    (`pwimg://localhost/<url-encoded path>?s=<size>`, size 512 = thumbnail, 2048 = preview,
@@ -90,7 +90,7 @@ Layout switches to phone mode by CSS below 700 px; touch behaviour (`touchScreen
 | File | Responsibility |
 | --- | --- |
 | `main.rs` | Entry point, calls `photowrench_lib::run()`. |
-| `lib.rs` | Registers plugin, state, `pwimg` protocol, the localized macOS menu and all `#[tauri::command]`s. Heavy work runs in `spawn_blocking`. |
+| `lib.rs` | Registers plugin, state, `pwimg` protocol, the localized desktop menu and all `#[tauri::command]`s. Heavy work runs in `spawn_blocking`. |
 | `i18n.rs` | Detects the UI language from the system (`sys-locale`), backend messages (`Msg`, `tr`, `tr_with`) and a localized copy of Tauri's default menu, with texts from the shared `src/lib/i18n/*.json`. |
 | `library.rs` | Supported extensions, `scan_folder` (canonical folder, parent and naturally sorted child directories separate from images), `read_info` (opens the file, parsing is in the core). |
 | `imaging.rs` | `load_oriented` / `load_for_save` (file or HEIC via `sips`, then `codec`), thumbnail/preview cache, `pwimg://` handler, `is_allowed`. |
@@ -129,7 +129,8 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/Browser.svelte` | Combined desktop grid with directory selection and scroll restoration, image-only paging indexes, size slider, resizable preview column, keyboard navigation. |
 | `lib/Preview.svelte` | Preview image and file/EXIF info of the selected image. |
 | `lib/ProgressiveImage.svelte` | Shows the small cached image first, fades in the large one. |
-| `lib/Viewer.svelte` | Original-only modal over the mounted grid or editor. Platform.enterViewer switches the desktop window and supplies its restore callback. |
+| `lib/Viewer.svelte` | Original-only modal over the mounted grid or editor. Platform.enterViewer switches the desktop window and supplies its restore callback. Native `viewer-zoom` events and keyboard input share the same actions. |
+| `lib/viewerZoom.js` | Physical-pixel zoom steps and bounded layout around a normalized image center. Tested by `scripts/viewer-zoom.test.mjs`. |
 | `lib/Editor.svelte` | Editor view: correction panel, focal length from EXIF, guide line mode, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |
 | `lib/CorrectionCanvas.svelte` | WebGL2 canvas that renders the corrections live from a 2048 px texture; optional overlay snippet on top of the image. |
 | `lib/GuideLines.svelte` | SVG overlay to draw and move perspective guide lines (preview pixel coordinates). |
@@ -178,7 +179,7 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
 ## Build and release
 
 - `npm run tauri dev` for development, `npm run check` for the frontend type check.
-- Checks: `scripts/checks.sh` runs the groups `frontend` (svelte-check), `rust-lint` (rustfmt, clippy
+- Checks: `scripts/checks.sh` runs the groups `frontend` (svelte-check and viewer zoom tests), `rust-lint` (rustfmt, clippy
   with `-D warnings`, plus clippy of the WASM crate for `wasm32-unknown-unknown`) and `rust-test` (`cargo test`); `npm run check:all` runs all. Git hooks in
   `.githooks/` (enabled by the `prepare` script via `core.hooksPath`): `pre-commit` runs the fast
   groups for the staged files, `pre-push` runs everything. `.github/workflows/ci.yml` runs the same

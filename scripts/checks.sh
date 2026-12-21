@@ -14,6 +14,7 @@ cd "$(dirname "$0")/.."
 run_frontend() {
   echo "==> npm run check"
   npm run --silent check
+  node --test scripts/viewer-zoom.test.mjs
 }
 
 run_rust_lint() {

@@ -1,9 +1,10 @@
 /** Desktop platform: Tauri commands, the `pwimg://` protocol and native dialogs. */
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { message, open } from "@tauri-apps/plugin-dialog";
 import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
-import type { ImageInfo, MessageAnswer, MessageOptions, Opened, Platform, SaveMode, SaveResult, SaveTarget } from "./types";
+import type { ImageInfo, MessageAnswer, MessageOptions, Opened, Platform, SaveMode, SaveResult, SaveTarget, ZoomAction } from "./types";
 
 async function openFolder(path: string): Promise<Opened> {
   return invoke<Opened>("open_folder", { path });
@@ -13,14 +14,20 @@ export const platform: Platform = {
   kind: "desktop",
   remembersFolder: true,
 
-  async enterViewer() {
+  async enterViewer(onZoom) {
     const win = getCurrentWindow();
     const alreadyFull = await win.isFullscreen();
     if (!alreadyFull) await win.setSimpleFullscreen(true);
+    const unlisten = await listen<ZoomAction>("viewer-zoom", (event) => onZoom(event.payload)).catch(console.error);
+    await invoke("enable_zoom_menu", { enabled: true }).catch(console.error);
     return async () => {
+      unlisten?.();
+      await invoke("enable_zoom_menu", { enabled: false }).catch(console.error);
       if (!alreadyFull) await win.setSimpleFullscreen(false);
     };
   },
+  popupZoomMenu: () => invoke<void>("popup_zoom_menu"),
+
   openModes: ["folder"],
 
   async uiLanguage() {

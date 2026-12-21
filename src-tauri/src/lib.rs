@@ -11,7 +11,7 @@ use photowrench_core::center_bloat::{self, Face};
 use photowrench_core::correction::{self, Mapping, Settings};
 use photowrench_core::metadata::ImageInfo;
 use photowrench_core::perspective::{self, GuideLine, PerspectiveSettings};
-use tauri::State;
+use tauri::{Emitter, State};
 
 /// Opens a folder: remembers it as the allowed source and lists its images.
 #[tauri::command]
@@ -187,19 +187,49 @@ fn ui_language() -> &'static str {
     i18n::lang().code()
 }
 
+#[tauri::command]
+fn enable_zoom_menu(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    enabled: bool,
+) -> tauri::Result<()> {
+    // Keep the photo edge-to-edge. The same actions are available by right click
+    // on platforms with an in-window menu bar. On macOS these calls are no-ops.
+    if enabled {
+        window.hide_menu()?;
+    } else {
+        window.show_menu()?;
+    }
+    if let Some(tauri::menu::MenuItemKind::Submenu(menu)) =
+        app.menu().and_then(|m| m.get("viewer-zoom"))
+    {
+        menu.set_enabled(enabled)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn popup_zoom_menu(window: tauri::Window, app: tauri::AppHandle) -> tauri::Result<()> {
+    window.popup_menu(&i18n::zoom_menu(&app, true)?)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
-    // Same as Tauri's default menu (macOS only), but in the UI language.
-    #[cfg(target_os = "macos")]
-    let builder = builder.menu(i18n::menu);
-    builder
+    tauri::Builder::default()
+        .menu(i18n::menu)
+        .on_menu_event(|app, event| {
+            if let Some(action) = event.id().as_ref().strip_prefix("zoom-") {
+                let _ = app.emit("viewer-zoom", action);
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         .manage(OpenFolder::default())
         .register_asynchronous_uri_scheme_protocol("pwimg", |ctx, request, responder| {
             imaging::handle(ctx.app_handle().clone(), request, responder)
         })
         .invoke_handler(tauri::generate_handler![
+            enable_zoom_menu,
+            popup_zoom_menu,
             open_folder,
             image_info,
             correction_mapping,
