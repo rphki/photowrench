@@ -19,7 +19,7 @@ Windows and Linux, and the same app runs in the browser as an installable web ap
 
 All corrections are combined and computed in one pass.
 
-The UI, native dialogs, error messages and the macOS menu bar are in English, German, Spanish, Italian
+The UI, native dialogs, error messages and the desktop menu bar are in English, German, Spanish, Italian
 or French, chosen from the system's preferred languages; any other system language gives English.
 
 *About PhotoWrench* (app menu on macOS, Help menu elsewhere) shows the app icon, the version and the
@@ -54,6 +54,16 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 - **← / →** page through images. From the editor, paging respects unsaved changes.
 - **Esc** or **Space** returns to the previous view and window mode on the last viewed image.
   Viewing the same image preserves editor settings.
+
+### Viewer zoom
+
+- **0** fits each photo to the window. **1** shows one image pixel per physical display
+  pixel, including on Retina displays. **+ / −** step between 5% and 800%, also with
+  Command or Ctrl. Number pad keys work too.
+- Drag or use **⌘/Ctrl + arrow keys** to move around an enlarged photo. Plain **← / →**
+  preserve zoom and the relative center when paging, subject to the new image bounds.
+- Right-click for the native Zoom menu. It is also available in the macOS menu bar.
+  Zoom only affects fullscreen viewing.
 
 ## Editor
 

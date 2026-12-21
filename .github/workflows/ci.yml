@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
       - name: Workflow tests
         run: npm run test:workflow
+      - name: Viewer zoom tests
+        run: node --test scripts/viewer-zoom.test.mjs
       - name: Type check
         run: npm run check
       - name: Build

@@ -72,10 +72,13 @@ export interface MessageOptions {
 
 export type MessageAnswer = "yes" | "no" | "cancel";
 
+export type ZoomAction = "in" | "out" | "actual" | "fit";
+
 export interface Platform {
   readonly kind: "desktop" | "web";
   /** Desktop photo viewer. Returns a callback restoring the previous window state. */
-  enterViewer: (() => Promise<() => Promise<void>>) | null;
+  enterViewer: ((onZoom: (action: ZoomAction) => void) => Promise<() => Promise<void>>) | null;
+  popupZoomMenu: (() => Promise<void>) | null;
   /** Language detected by the platform, if it knows better than `navigator.languages`. */
   uiLanguage(): Promise<string | undefined>;
 

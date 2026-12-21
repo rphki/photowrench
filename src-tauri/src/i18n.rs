@@ -5,14 +5,14 @@
 //! The texts are not defined here: frontend and backend share the dictionaries in
 //! `src/lib/i18n/<lang>.json`. Backend keys start with `backend.`, `menu.` or `about.`.
 
-// The menu and the HEIC messages are only used on macOS.
+// Some menu and HEIC messages are only used on macOS.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use tauri::menu::{
-    AboutMetadata, HELP_SUBMENU_ID, Menu, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID,
+    AboutMetadata, HELP_SUBMENU_ID, Menu, MenuItem, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID,
 };
 use tauri::{AppHandle, Runtime};
 
@@ -167,7 +167,29 @@ pub fn tr_with(msg: Msg, detail: impl std::fmt::Display) -> String {
 
 const COPYRIGHT: &str = "Copyright 2026 Raphael Kirchner";
 
-/// Localized version of `tauri::menu::Menu::default` (same structure and items).
+/// Shortcuts are handled by the viewer, so plain digits never intercept editor input.
+/// Show the same shortcuts in both the menu bar and the fullscreen context menu.
+pub fn zoom_menu<R: Runtime>(app: &AppHandle<R>, enabled: bool) -> tauri::Result<Submenu<R>> {
+    let zoom = Submenu::with_id(app, "viewer-zoom", t("menu.viewerZoom"), enabled)?;
+    for (action, label, key) in [
+        ("in", "menu.zoomIn", "+"),
+        ("out", "menu.zoomOut", "−"),
+        ("actual", "menu.actualSize", "1"),
+        ("fit", "menu.fit", "0"),
+    ] {
+        let title = format!("{}    {key}", t(label));
+        zoom.append(&MenuItem::with_id(
+            app,
+            format!("zoom-{action}"),
+            title,
+            true,
+            None::<&str>,
+        )?)?;
+    }
+    Ok(zoom)
+}
+
+/// Localized desktop menu with viewer-only zoom controls.
 pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let pkg = app.package_info();
     let name = pkg.name.clone();
@@ -277,6 +299,7 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                     Some(t("menu.fullscreen")),
                 )?],
             )?,
+            &zoom_menu(app, false)?,
             &window_menu,
             &help_menu,
         ],

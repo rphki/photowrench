@@ -303,6 +303,7 @@ function openFiles(picked: File[]): Opened | null {
 export const platform: Platform = {
   kind: "web",
   enterViewer: null,
+  popupZoomMenu: null,
   remembersFolder: false,
   // Folders need the File System Access API (Chromium on desktop).
   openModes: showDirectoryPicker && !matchMedia("(pointer: coarse)").matches ? ["folder", "images"] : ["images"],
