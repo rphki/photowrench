@@ -1,6 +1,7 @@
 /** Desktop platform: Tauri commands, the `pwimg://` protocol and native dialogs. */
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { message, open } from "@tauri-apps/plugin-dialog";
 import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
@@ -17,13 +18,19 @@ export const platform: Platform = {
   async enterViewer(onZoom) {
     const win = getCurrentWindow();
     const alreadyFull = await win.isFullscreen();
-    if (!alreadyFull) await win.setSimpleFullscreen(true);
+    const webview = getCurrentWebview();
+    async function switchMode(fullscreen: boolean) {
+      if (!alreadyFull) await win.setSimpleFullscreen(fullscreen);
+      // Changing the macOS window style can move first responder away from WKWebView.
+      await webview.setFocus().catch(console.error);
+    }
+    await switchMode(true);
     const unlisten = await listen<ZoomAction>("viewer-zoom", (event) => onZoom(event.payload)).catch(console.error);
     await invoke("enable_zoom_menu", { enabled: true }).catch(console.error);
     return async () => {
       unlisten?.();
       await invoke("enable_zoom_menu", { enabled: false }).catch(console.error);
-      if (!alreadyFull) await win.setSimpleFullscreen(false);
+      await switchMode(false);
     };
   },
   popupZoomMenu: () => invoke<void>("popup_zoom_menu"),
