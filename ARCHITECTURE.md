@@ -14,6 +14,9 @@ For what the app does, see [SPEC.md](SPEC.md).
 - Rust crates: `image` (decode/encode), `kamadak-exif` (EXIF), `rustface` (face detection), `rayon` (parallel warp, core feature
   `parallel`, off in WASM), `tokio` (semaphore), `tauri-plugin-dialog` (folder picker and native
   dialogs), `wasm-bindgen` + `serde-wasm-bindgen` (WASM crate).
+- **Web app** (PWA): the same frontend built with `vite build --mode web` into `build-web/`, with
+  the core as WebAssembly (`wasm-bindgen`, output in `src/lib/wasm/`, only the `.d.ts` is
+  committed) and a service worker. See [Platform layer](#platform-layer-desktop-vs-web).
 - HEIC/HEIF goes through the macOS system tool `sips` (decode to JPEG, encode back); other
   platforms have no HEIC support.
 - Repo docs and code comments are English. UI strings live in dictionaries for en (base), de, es, it, fr
@@ -26,15 +29,16 @@ Frontend (webview, src/)                         Backend (Rust, src-tauri/src/)
   routes/+page.svelte   root view switch           lib.rs       Tauri commands, app setup
   lib/Browser.svelte    grid + Preview.svelte      library.rs   folder scan
   lib/Editor.svelte     editor, CorrectionCanvas,  imaging.rs   files, HEIC, cache, pwimg:// protocol
-                        GuideLines                 save.rs      save paths, atomic write, HEIC
+                        GuideLines, FaceEditor     save.rs      save paths, atomic write, HEIC
   lib/state.svelte.ts   AppState store             i18n.rs      UI language, backend texts, macOS menu
-  lib/api.ts, correction.ts  invoke wrappers            │
+  lib/api.ts, correction.ts  calls via platform/     │
   lib/correctionShader.ts    WebGL2 GPU preview         │
   lib/i18n/*.json       UI strings (also read           ▼
                         by i18n.rs)                Core (Rust, crates/core/src/), also built as WASM
                                                    correction.rs    settings, chained mapping, warp
                                                    edge_stretch.rs  edge stretch math
                                                    perspective.rs   camera rotation, line solver
+                                                   center_bloat.rs  face model, face detection
                                                    codec.rs         decode + orientation, encode
                                                    metadata.rs      EXIF info, EXIF fix-up
 
@@ -45,7 +49,7 @@ Frontend (webview, src/)                         Backend (Rust, src-tauri/src/)
 Two channels between frontend and backend:
 
 1. **Tauri commands** (`invoke`), all defined in `src-tauri/src/lib.rs`:
-   `open_folder`, `image_info`, `correction_mapping`, `solve_perspective`, `render_corrected`,
+   `open_folder`, `image_info`, `correction_mapping`, `solve_perspective`, `detect_faces`, `render_corrected`,
    `save_target`, `save_corrected`, `ui_language`.
    Frontend wrappers live in `src/lib/api.ts` and `src/lib/correction.ts`.
 2. **Custom URI protocol `pwimg://`** for all image pixels shown in the UI
@@ -57,6 +61,27 @@ Two channels between frontend and backend:
 **Security boundary:** the backend remembers the opened folder (`OpenFolder` state). Every command
 and every `pwimg://` request checks `imaging::is_allowed`: the canonical path must be an image file
 directly inside that folder.
+
+## Platform layer (desktop vs. web)
+
+Components never call Tauri or browser file APIs directly. `src/lib/api.ts` and `correction.ts`
+call `platform` from `#platform`, which implements `Platform` (`src/lib/platform/types.ts`):
+
+| | Desktop (`platform/tauri.ts`) | Web (`platform/web.ts`) |
+| --- | --- | --- |
+| Selected by | `imports` in `package.json` (default) | `resolveId` plugin in `vite.config.js` (`--mode web`) |
+| Open | Tauri commands, folder dialog | `showDirectoryPicker` (Chromium desktop) or `<input type=file>` |
+| Image URLs | `pwimg://` | Blob URLs made with `createImageBitmap` + canvas (queue of 2, in memory) |
+| Mapping, line solver, EXIF | Tauri commands (native core) | WASM core on the main thread |
+| Export, face detection | Tauri commands | WASM core in `platform/renderWorker.ts` (module worker) |
+| Save | `save_corrected` (atomic write) | `createWritable` into the folder, else share sheet / download |
+| Dialogs, close guard | native dialogs, window close event | `Dialog.svelte` (`dialog.svelte.ts`), `beforeunload` |
+
+Web-only pieces: `static/manifest.webmanifest` and `static/pwa/` (icons, rendered by
+`scripts/pwa-icons.cjs`), `src/service-worker/` (pre-cache per build version, network-first page,
+Android `share_target` POST → cache → `?share-target`, picked up by `platform.sharedImages()`).
+Layout switches to phone mode by CSS below 700 px; touch behaviour (`touchScreen` in
+`state.svelte.ts`) is tap to open, hold to compare, swipe to page.
 
 ## Backend modules (`src-tauri/src/`)
 
@@ -79,7 +104,7 @@ directly inside that folder.
 | `center_bloat.rs` | `CenterBloatSettings`, face ellipses, `FaceMapping` (paraboloid face model, inverse with Newton steps), distance estimate, `detect_faces` (`rustface` with the embedded SeetaFace model in `crates/core/models/`). Contains the math docs. |
 | `codec.rs` | `decode` (pixels + EXIF orientation + EXIF block + ICC + format), `decode_oriented`, `encode` in the source format with metadata (JPEG q95, PNG), `encode_jpeg`. |
 | `metadata.rs` | `ImageInfo` and `read_info` (EXIF values for the UI), `fix_exif` (orientation, pixel size, drop thumbnail). |
-| `crates/wasm` | `correctionMapping`, `solvePerspective`, `detectFaces`, `imageInfo`, `render` (full-res correction, encoded in the source format) for JavaScript. |
+| `crates/wasm` | `correctionMapping`, `solvePerspective`, `detectFaces`, `imageInfo`, `render` (full-res correction, encoded in the source format), `renderRgba` (pixels decoded by the browser, e.g. HEIC in Safari, to JPEG) for JavaScript. |
 
 Unit tests sit in `#[cfg(test)]` blocks inside each module (`cargo test` at the repo root).
 
@@ -94,7 +119,10 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `routes/+layout.ts` | SPA mode; awaits `initI18n()` so the language is set before the first render. |
 | `routes/+page.svelte` | Root: switches between Browser and Editor (Browser stays mounted to keep scroll and thumbnails), global ⌘O, close-window guard, global CSS variables. |
 | `lib/state.svelte.ts` | `AppState` singleton `app`: folder, images, selection, view (`browse`/`edit`), correction settings, guide lines, dirty tracking, save flow and dialogs, paging. Persists last folder in `localStorage`. |
-| `lib/api.ts` | Types (`ImageEntry`, `ImageInfo`, `SaveTarget` …), size constants, `imageUrl()` for `pwimg://`. |
+| `lib/api.ts` | Re-exports the platform types and `platform`, size constants, `imageUrl()`, `imageInfo()`. |
+| `lib/platform/` | Platform layer, see [above](#platform-layer-desktop-vs-web). |
+| `lib/dialog.svelte.ts`, `lib/Dialog.svelte` | In-app dialog (web app). |
+| `service-worker/` | Service worker of the web app (own `tsconfig.json`, checked by `npm run check`). |
 | `lib/correction.ts` | `CorrectionSettings` and `CorrectionMapping` types (mirror Rust), defaults and ranges, `correctionMapping`, `solvePerspective`, `renderCorrected`, `saveCorrected`, `correctionKey` for dirty checks. |
 | `lib/Browser.svelte` | Thumbnail grid, size slider, resizable preview column, keyboard navigation. |
 | `lib/Preview.svelte` | Preview image and file/EXIF info of the selected image. |
@@ -152,6 +180,11 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
   groups for the staged files, `pre-push` runs everything. `.github/workflows/ci.yml` runs the same
   checks plus `npm run build` on pull requests and pushes to main; the Rust checks run on Linux,
   macOS and Windows, because `cfg(target_os)` code differs per platform.
+- Web app: `npm run build:web` (WASM core via `scripts/build-wasm.sh`, needs the wasm32 target
+  and `wasm-bindgen-cli` in the crate's version, then `vite build --mode web` into `build-web/`);
+  `npm run dev:web` serves it on port 1430. `.github/workflows/web.yml` builds it on pull requests
+  (and checks that the committed `photowrench_wasm.d.ts` is current) and deploys it to GitHub Pages
+  on pushes to main.
 - Config: `src-tauri/tauri.conf.json`, permissions in `src-tauri/capabilities/default.json`.
 - `.github/workflows/release.yml` (tauri-action) builds unsigned macOS universal, Windows and
   Linux bundles on a `v*` tag and creates a draft GitHub Release.

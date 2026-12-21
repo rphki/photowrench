@@ -1,6 +1,6 @@
 <script lang="ts">
   import { FULL, PREVIEW, THUMB, imageInfo, imageUrl } from "./api";
-  import { app } from "./state.svelte";
+  import { app, touchScreen } from "./state.svelte";
   import ProgressiveImage from "./ProgressiveImage.svelte";
   import CorrectionCanvas from "./CorrectionCanvas.svelte";
   import GuideLines from "./GuideLines.svelte";
@@ -247,6 +247,32 @@
     }
   }
 
+  // Touch: hold the compare button to see the original, swipe the image to page.
+  let holding = false;
+  function compareDown(e: PointerEvent) {
+    holding = e.pointerType === "touch" && app.active;
+    if (holding) app.showOriginal = true;
+  }
+  function compareUp() {
+    if (holding) app.showOriginal = false;
+  }
+  function compareClick() {
+    if (holding) holding = false;
+    else app.showOriginal = !app.showOriginal;
+  }
+
+  let swipe: { x: number; y: number; id: number } | null = null;
+  function swipeStart(e: PointerEvent) {
+    swipe = e.pointerType === "touch" && !app.lineMode && !app.faceMode ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+  }
+  function swipeEnd(e: PointerEvent) {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) app.step(dx < 0 ? 1 : -1);
+  }
+
   const saveShortcut = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘S" : "Ctrl+S";
 
   /** The corrected image is shown (not the original, not the guide line editor). */
@@ -259,21 +285,25 @@
   <header class="toolbar">
     <button onclick={() => app.closeEditor()} title={t("editor.backTitle")}>{t("editor.back")}</button>
     <span class="spacer"></span>
-    <button onclick={() => app.step(-1)} disabled={app.selected === 0} title={t("editor.previous")}>◀</button>
+    <button class="nav" onclick={() => app.step(-1)} disabled={app.selected === 0} title={t("editor.previous")}>◀</button>
     <span class="title">
       {app.current?.name}
       {#if app.dirty}<span class="dirty" title={t("editor.unsaved")}>●</span>{/if}
       <span class="pos">{app.selected + 1} / {app.images.length}</span>
     </span>
-    <button onclick={() => app.step(1)} disabled={app.selected >= app.images.length - 1} title={t("editor.next")}>▶</button>
+    <button class="nav" onclick={() => app.step(1)} disabled={app.selected >= app.images.length - 1} title={t("editor.next")}>▶</button>
     <span class="spacer"></span>
     <button
       class={["compare", { on: app.showOriginal }]}
-      onclick={() => (app.showOriginal = !app.showOriginal)}
+      onclick={compareClick}
+      onpointerdown={compareDown}
+      onpointerup={compareUp}
+      onpointercancel={compareUp}
+      oncontextmenu={(e) => touchScreen && e.preventDefault()}
       disabled={!app.active}
       title={t("editor.compareTitle")}
     >
-      {app.showOriginal ? t("editor.original") : t("editor.corrected")}
+      {app.showOriginal ? t("editor.original") : touchScreen ? t("editor.holdForOriginal") : t("editor.corrected")}
     </button>
     <button
       class="save"
@@ -286,7 +316,8 @@
   </header>
 
   <div class="body">
-    <div class="stage">
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="stage" onpointerdown={swipeStart} onpointerup={swipeEnd} onpointercancel={() => (swipe = null)}>
       {#if app.current}
         {#if gpu}
           <!-- After overwriting, `modified` changes: reload the image. -->
@@ -606,6 +637,51 @@
   }
   .compare.on {
     color: var(--accent);
+  }
+  /* Phones: image on top, the correction panel as a sheet below it. */
+  @media (max-width: 700px) {
+    .toolbar {
+      gap: 6px;
+      padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px
+        calc(8px + env(safe-area-inset-left));
+    }
+    /* Paging is by swiping the image. */
+    .toolbar > .spacer,
+    .nav {
+      display: none;
+    }
+    .title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    .pos {
+      display: none;
+    }
+    .body {
+      flex-direction: column;
+    }
+    .stage {
+      margin: 8px;
+      min-height: 0;
+      touch-action: none;
+    }
+    .panel {
+      width: auto;
+      height: 42%;
+      border-left: none;
+      border-top: 1px solid var(--border);
+      border-radius: 12px 12px 0 0;
+      padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    }
+    .compare {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
   }
   .badge {
     position: absolute;

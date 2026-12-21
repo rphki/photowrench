@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { asset } from "$app/paths";
   import { platform } from "#lib/api.ts";
   import Browser from "#lib/Browser.svelte";
   import Dialog from "#lib/Dialog.svelte";
@@ -7,7 +8,7 @@
   import { app } from "#lib/state.svelte.ts";
 
   onMount(() => {
-    app.restoreLastFolder();
+    app.startup();
 
     // Warn about unsaved changes when the window is closed.
     const unlisten = platform.onCloseRequested({ dirty: () => app.dirty, confirm: () => app.confirmDiscard() });
@@ -26,6 +27,16 @@
     };
   });
 </script>
+
+<svelte:head>
+  {#if platform.kind === "web"}
+    <link rel="manifest" href={asset("manifest.webmanifest")} />
+    <link rel="apple-touch-icon" href={asset("pwa/apple-touch-icon.png")} />
+    <meta name="theme-color" content="#1c1c1e" />
+    <meta name="apple-mobile-web-app-title" content="PhotoWrench" />
+    <meta name="description" content="Corrects wide-angle distortion, perspective and bulged selfie faces, on your device." />
+  {/if}
+</svelte:head>
 
 <!-- The overview stays in the DOM so the scroll position and loaded thumbnails are kept. -->
 <div class={["view", { hidden: app.view !== "browse" }]}><Browser /></div>

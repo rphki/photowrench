@@ -5,19 +5,33 @@
  * computed in the browser, the export in a Web Worker (`renderWorker.ts`).
  */
 import { SvelteMap } from "svelte/reactivity";
+import { dev } from "$app/env";
+import { resolve } from "$app/paths";
 import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
 import { dialogs } from "../dialog.svelte";
 import { t, tn } from "../i18n";
 import init, * as core from "../wasm/photowrench_wasm.js";
+// One copy of the .wasm file for the page and the worker (the glue has no default URL, see
+// scripts/build-wasm.sh).
+import wasmUrl from "../wasm/photowrench_wasm_bg.wasm?url";
 import type { ImageEntry, ImageInfo, Opened, Platform, SaveResult, SaveTarget } from "./types";
 
 // --- WebAssembly core on the main thread (small, fast calls) ---------------------------------
 
 let ready: Promise<unknown> | null = null;
 function wasm(): Promise<typeof core> {
-  ready ??= init();
+  ready ??= init({ module_or_path: wasmUrl });
   return ready.then(() => core);
 }
+
+// --- Service worker (offline use, installation, Android share sheet) ---------------------------
+
+if (!dev && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register(`${resolve("/")}service-worker.js`).catch((e) => console.warn("service worker:", e));
+}
+
+/** Must match `SHARE_CACHE` in `src/service-worker/index.ts`. */
+const SHARE_CACHE = "photowrench-share";
 
 // --- Files -----------------------------------------------------------------------------------
 
@@ -135,6 +149,7 @@ const jobs = new Map<number, { resolve: (result: unknown) => void; reject: (e: E
 function inWorker<T>(message: Record<string, unknown>, transfer: Transferable[] = []): Promise<T> {
   if (!worker) {
     worker = new Worker(new URL("./renderWorker.ts", import.meta.url), { type: "module" });
+    worker.postMessage({ kind: "init", wasmUrl: new URL(wasmUrl, location.href).href });
     worker.onmessage = (e: MessageEvent<{ id: number; result?: unknown; error?: string }>) => {
       const job = jobs.get(e.data.id);
       jobs.delete(e.data.id);
@@ -209,6 +224,21 @@ function currentImages(): ImageEntry[] {
   return [...items.entries()].map(([id, i]) => entryOf(id, i.file));
 }
 
+/** Makes picked or shared files the current image list. */
+function openFiles(picked: File[]): Opened | null {
+  const files = picked.filter(isImage);
+  if (files.length === 0) return null;
+  folder = null;
+  items.clear();
+  revokeAll();
+  const images = files.map((file, i) => {
+    const id = `${i}:${file.name}`;
+    items.set(id, { file });
+    return entryOf(id, file);
+  });
+  return { folder: tn("web.picked", images.length), images };
+}
+
 // --- Platform ----------------------------------------------------------------------------------
 
 export const platform: Platform = {
@@ -232,17 +262,23 @@ export const platform: Platform = {
       folder = dir;
       return { folder: dir.name, images: await scanFolder(dir) };
     }
-    const files = (await pickFiles()).filter(isImage);
-    if (files.length === 0) return null;
-    folder = null;
-    items.clear();
-    revokeAll();
-    const images = files.map((file, i) => {
-      const id = `${i}:${file.name}`;
-      items.set(id, { file });
-      return entryOf(id, file);
-    });
-    return { folder: tn("web.picked", images.length), images };
+    return openFiles(await pickFiles());
+  },
+
+  async sharedImages() {
+    if (!new URLSearchParams(location.search).has("share-target") || !("caches" in window)) return null;
+    history.replaceState(null, "", location.pathname);
+    const cache = await caches.open(SHARE_CACHE);
+    const files: File[] = [];
+    for (const request of await cache.keys()) {
+      const response = await cache.match(request);
+      if (!response) continue;
+      const name = decodeURIComponent(response.headers.get("x-name") ?? "image.jpg");
+      const lastModified = Number(response.headers.get("x-modified")) || Date.now();
+      files.push(new File([await response.blob()], name, { type: response.headers.get("content-type") ?? "", lastModified }));
+      await cache.delete(request);
+    }
+    return openFiles(files);
   },
 
   async reopen() {

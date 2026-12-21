@@ -12,6 +12,9 @@ import {
   type LineKind,
 } from "./correction";
 
+/** Touch screen without a mouse (phones, tablets): tap opens, hold compares, swipe pages. */
+export const touchScreen = typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches;
+
 const LAST_FOLDER = "photowrench.lastFolder";
 
 /** Central app state: opened folder, selection, view, unsaved changes. */
@@ -158,7 +161,14 @@ class AppState {
     }
   }
 
-  async restoreLastFolder() {
+  /** Startup: opens images shared to the app (web), else the last folder (desktop). */
+  async startup() {
+    const shared = await platform.sharedImages().catch(() => null);
+    if (shared) {
+      await this.load(async () => shared);
+      if (this.images.length === 1) this.openEditor(0);
+      return;
+    }
     const last = platform.remembersFolder ? localStorage.getItem(LAST_FOLDER) : null;
     if (last) {
       await this.load(() => platform.reopen(last));

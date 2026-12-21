@@ -28,6 +28,7 @@
   "editor.compareTitle": "Switch between correction and original (C)",
   "editor.original": "Original",
   "editor.corrected": "Corrected",
+  "editor.holdForOriginal": "Hold: original",
   "editor.saveTitle": "Save the corrected image at full resolution ({shortcut})",
   "editor.save": "Save…",
   "editor.saving": "Saving…",

@@ -5,11 +5,14 @@
 import init, { detectFaces, render, renderRgba } from "../wasm/photowrench_wasm.js";
 
 type Job =
+  | { kind: "init"; wasmUrl: string }
   | { id: number; kind: "file"; data: Uint8Array; settings: unknown }
   | { id: number; kind: "rgba"; rgba: Uint8ClampedArray; width: number; height: number; settings: unknown }
   | { id: number; kind: "faces"; gray: Uint8Array; width: number; height: number };
 
-const ready = init();
+// The page sends the URL of the .wasm file first.
+let start: (url: string) => void;
+const ready = new Promise<string>((resolve) => (start = resolve)).then((url) => init({ module_or_path: url }));
 const scope = self as unknown as {
   onmessage: (e: MessageEvent<Job>) => void;
   postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -17,6 +20,10 @@ const scope = self as unknown as {
 
 scope.onmessage = async (e) => {
   const job = e.data;
+  if (job.kind === "init") {
+    start(job.wasmUrl);
+    return;
+  }
   try {
     await ready;
     if (job.kind === "faces") {

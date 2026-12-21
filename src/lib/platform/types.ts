@@ -78,6 +78,8 @@ export interface Platform {
   reopen(folder: string): Promise<Opened | null>;
   /** Whether `reopen` can work, i.e. the last folder is worth remembering. */
   readonly remembersFolder: boolean;
+  /** Images handed to the app when it started (web app: Android share sheet), else `null`. */
+  sharedImages(): Promise<Opened | null>;
 
   imageInfo(path: string): Promise<ImageInfo>;
   /**

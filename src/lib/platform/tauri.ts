@@ -26,6 +26,10 @@ export const platform: Platform = {
 
   reopen: openFolder,
 
+  async sharedImages() {
+    return null;
+  },
+
   imageInfo(path) {
     return invoke<ImageInfo>("image_info", { path });
   },

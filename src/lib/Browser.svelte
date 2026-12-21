@@ -2,7 +2,7 @@
   import { tick } from "svelte";
   import { THUMB, imageUrl, platform } from "./api";
   import type { OpenMode } from "./platform/types";
-  import { app, storedNumber } from "./state.svelte";
+  import { app, storedNumber, touchScreen } from "./state.svelte";
   import Preview from "./Preview.svelte";
   import { t, tn } from "./i18n";
 
@@ -140,7 +140,7 @@
               role="option"
               aria-selected={i === app.selected}
               tabindex="-1"
-              onclick={() => app.select(i)}
+              onclick={() => (touchScreen ? app.openEditor(i) : app.select(i))}
               ondblclick={() => app.openEditor(i)}
               onkeydown={() => {}}
               title={image.name}
@@ -296,6 +296,29 @@
     gap: 8px;
     justify-content: center;
     flex-wrap: wrap;
+  }
+  /* Phones: grid only (no preview column), thumbnails fill the width. */
+  @media (max-width: 700px) {
+    .toolbar {
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px
+        calc(8px + env(safe-area-inset-left));
+    }
+    .toolbar .slider,
+    .splitter,
+    .preview {
+      display: none;
+    }
+    .grid {
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 6px;
+      padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    }
+    .cell {
+      width: auto;
+      padding: 3px;
+    }
   }
   .empty.error {
     color: var(--danger);

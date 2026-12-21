@@ -6,7 +6,8 @@ For how it is built, see [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Purpose
 
 PhotoWrench corrects photos taken with a phone. It is a desktop app for macOS (primary target),
-Windows and Linux. Corrections:
+Windows and Linux, and the same app runs in the browser as an installable web app (see
+[Web app](#web-app)). Corrections:
 
 - **Edge Stretch Correction**, similar in purpose to the volume deformation tool of DxO ViewPoint:
   removes the stretching that wide-angle lenses cause at the edges of the image (faces become
@@ -131,9 +132,26 @@ settings. Before paging to another image, leaving the editor or closing the wind
 **Save …**, **Discard** or **Cancel**. Opening another image resets all corrections
 (the focal length is re-read from that image).
 
+## Web app
+
+Runs at https://rphki.github.io/photowrench/ in current browsers on desktop and phones, with the
+same corrections and settings. Images are processed on the device and never uploaded.
+
+- **Open:** *Open Folder…* (Chrome and Edge on desktop: folder view, overwrite and copies as on
+  desktop) or *Open Images…* (file or photo picker; the picked images form the list).
+- **Save** without an opened folder: the corrected file is offered to *Share* (on iPhone, *Save
+  Image* puts it into Photos) or to *Download*, named `<name>_corr.<ext>`.
+- HEIC opens only in Safari and is saved as JPEG. Closing the tab with unsaved changes shows the
+  browser's own warning.
+- **Phones** (narrow screens): no preview column, a tap opens an image, the correction panel sits
+  below the image, swiping the image pages, holding *Hold: original* shows the original.
+- **Install:** can be added to the home screen and then works offline. On Android, the installed
+  app appears in the share sheet; a shared image opens in the editor.
+
 ## Distribution
 
-Unsigned builds for macOS (universal), Windows and Linux are published as GitHub Releases.
+Unsigned builds for macOS (universal), Windows and Linux are published as GitHub Releases. The web
+app is deployed to GitHub Pages from `main`.
 Installation steps are in the [README](README.md#download-and-installation).
 
 ## Known limitations
@@ -142,3 +160,5 @@ Installation steps are in the [README](README.md#download-and-installation).
   HEIC saving has not been tested on a Mac yet.
 - The thumbnail cache on disk grows without a limit.
 - Builds are not signed with Apple or Microsoft certificates.
+- Web app: the export holds the whole image in memory; very large photos (e.g. 48 MP) may fail on
+  phones.
