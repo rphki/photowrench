@@ -90,6 +90,9 @@ Review the diff, stage only the intended files and use `npm run task:submit` wit
 commit, verification notes and exact paths. The default task ends with a verified PR link.
 See the [development workflow](WORKFLOW.md) for a complete example, agent setup and recovery.
 
+`main` is protected. Submit changes through a PR, resolve review conversations and pass the
+[five required GitHub Actions checks](WORKFLOW.md#merge-requirements-for-main) before merging.
+
 ### Publishing a new version
 
 1. Bump the version in `src-tauri/tauri.conf.json`, `Cargo.toml` (workspace root) and `package.json`.

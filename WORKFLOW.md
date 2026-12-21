@@ -130,10 +130,54 @@ or agent doing the work tracks the limits across commands. Stop after three unsu
 correction rounds. Retry clear infrastructure failures at most once per submission. Never
 weaken a test to pass CI. Report blockers, skipped checks and unresolved failures.
 
+## Merge requirements for main
+
+The active [Protect main ruleset](https://github.com/rphki/photowrench/rules/30126900)
+targets only `refs/heads/main`. It blocks direct pushes, force pushes and deletion. The
+bypass list is empty, including for administrators. Use a pull request and resolve all
+review conversations. The required approval count is zero, so an author with merge access
+can merge their own PR. The branch does not have to be up to date with `main`, but merge
+conflicts must be resolved. The ruleset adds no signing, linear history, merge queue or
+deployment requirement.
+
+GitHub enforces these checks independently of agent monitoring. Each context must come
+from the GitHub Actions app (integration ID `15368`).
+
+| Workflow | Required check | What it covers |
+| --- | --- | --- |
+| [CI](.github/workflows/ci.yml) | `frontend` | Workflow tests, type checking and frontend build |
+| CI | `rust (ubuntu-latest)` | Linux tests, formatting, Clippy and WASM Clippy |
+| CI | `rust (macos-latest)` | macOS tests and Clippy |
+| CI | `rust (windows-latest)` | Windows tests and Clippy |
+| [Web app](.github/workflows/web.yml) | `build` | WASM, generated declarations and web build |
+
+The web workflow skips `deploy` on PRs. Merging updates `main` and triggers the web build
+and deployment to GitHub Pages. Requiring that deployment before merge would put it in
+the wrong order.
+
+### Diagnose a blocked PR
+
+1. Open the PR's merge panel and **Checks** tab. On its branch, run `gh pr checks --required`
+   and `gh pr view --json headRefOid,mergeStateStatus`. Compare the head with `git rev-parse HEAD`.
+2. For a pending job, inspect its runner queue. For a missing job, compare the exact job name,
+   app and PR trigger with the ruleset. Coordinate any future job rename with the ruleset
+   and the optional watcher in `scripts/task.mjs`.
+3. Open a failed job's logs. Ask an agent to fix the specific failure on the existing PR
+   and monitor CI, or follow the manual submission steps above. Recheck the latest head
+   and required results after every push. Previous results cannot verify new commits.
+4. Address outstanding review threads and mark them resolved on GitHub. Check the merge
+   panel again for missing checks, conflicts and unresolved discussions.
+
 ### Review, merge and cleanup
 
 Stay on the branch for feedback. Review the diff and check results on GitHub. Merge only
 when the user decides to do so. Agents need an explicit merge request.
+GitHub cannot distinguish the owner from an agent using the same credentials.
+
+GitHub's repository-wide **Automatically delete head branches** setting removes eligible
+remote branches after merge, regardless of client or branch name. Other protections may
+keep a branch. Closing without merging leaves it in place. Local branches remain untouched
+until the separate cleanup check below.
 
 At the next independent online task start, the script checks the previous PR once. Report
 failed checks with its URL without taking over the earlier task. A prior CI failure alone
@@ -143,6 +187,33 @@ Local cleanup requires a clean checkout, workflow-created branch, verified merge
 matching final PR head and local tip, and a successful fast-forward of `main`. This works
 with squash merges and after remote branch removal. If evidence is missing, keep the branch.
 The script never deletes a remote branch. See [architecture](ARCHITECTURE.md) for local records.
+
+### Inspect or roll back repository settings
+
+Before editing, record the current settings outside the checkout. Save any existing ruleset's
+full details, including targets, enforcement, checks and bypass actors. Check for overlapping
+rules and classic protection. These read-only commands show the current configuration:
+
+```bash
+gh api repos/rphki/photowrench/rulesets
+gh api repos/rphki/photowrench/rulesets/30126900
+gh api repos/rphki/photowrench/rules/branches/main
+gh api repos/rphki/photowrench/branches/main --jq .protected
+gh api repos/rphki/photowrench --jq .delete_branch_on_merge
+```
+
+An administrator can restore the two settings independently. Confirm the repository and
+ruleset ID before acting and preserve unrelated protections.
+
+- Under **Settings → Rules → Rulesets**, restore the saved version of **Protect main**.
+  If it was absent in the baseline, disable it first, verify the effective rules and remove
+  only that ruleset to restore absence. Removing the last protection permits direct pushes.
+- Under **Settings → General → Pull Requests**, restore the previous value of **Automatically
+  delete head branches**. Disabling it cannot recover previously deleted branches.
+
+Repeat the applicable read-only queries and compare with the saved baseline. Omit the
+individual ruleset lookup after removal. Confirm unrelated rules and the other setting
+remain intact. Test destructive operations only in a disposable repository.
 
 ## Client setup and reminders
 
