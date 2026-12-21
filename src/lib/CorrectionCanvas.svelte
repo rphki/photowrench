@@ -98,7 +98,8 @@
   // Load the image and upload it as a texture.
   $effect(() => {
     const url = src;
-    if (!gl || failed) return;
+    // "" = the web app is still preparing the image; the effect runs again when it is ready.
+    if (!gl || failed || !url) return;
     ready = false;
     let cancelled = false;
     const img = new Image();
@@ -184,7 +185,7 @@
 </script>
 
 <div class="stage" bind:this={stage}>
-  {#if !ready}
+  {#if !ready && low}
     <img class="low" src={low} {alt} draggable="false" />
   {/if}
   <div
