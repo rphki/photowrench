@@ -12,6 +12,15 @@ async function openFolder(path: string): Promise<Opened> {
 export const platform: Platform = {
   kind: "desktop",
   remembersFolder: true,
+
+  async enterViewer() {
+    const win = getCurrentWindow();
+    const alreadyFull = await win.isFullscreen();
+    if (!alreadyFull) await win.setSimpleFullscreen(true);
+    return async () => {
+      if (!alreadyFull) await win.setSimpleFullscreen(false);
+    };
+  },
   openModes: ["folder"],
 
   async uiLanguage() {

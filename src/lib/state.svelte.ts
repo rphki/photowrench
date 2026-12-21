@@ -25,6 +25,8 @@ class AppState {
   directoryIndex = $state<number | null>(null);
   selected = $state(0);
   view = $state<"browse" | "edit">("browse");
+  /** Keep the originating view mounted, including unsaved edits. */
+  viewer = $state(false);
   /** Correction settings for the opened image. */
   settings = $state<CorrectionSettings>(defaultSettings());
   /** Perspective guide lines of the opened image (preview pixel coordinates), kept in memory only. */
@@ -189,6 +191,10 @@ class AppState {
     if (this.images.length === 0) return;
     this.directoryIndex = null;
     this.selected = Math.max(0, Math.min(this.images.length - 1, index));
+  }
+
+  openViewer() {
+    if (platform.enterViewer && this.current && !this.loading && !this.saving) this.viewer = true;
   }
 
   openEditor(index = this.selected) {

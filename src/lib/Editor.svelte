@@ -239,7 +239,7 @@
   });
 
   function onKeydown(e: KeyboardEvent) {
-    if (helpDialog.open) return;
+    if (helpDialog.open || app.viewer) return;
     if (app.view !== "edit") return;
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "s") {
       e.preventDefault();
@@ -361,7 +361,13 @@
 
   <div class="body">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="stage" onpointerdown={swipeStart} onpointerup={swipeEnd} onpointercancel={() => (swipe = null)}>
+    <div
+      class="stage"
+      ondblclick={() => { if (!overlayMode) app.openViewer(); }}
+      onpointerdown={swipeStart}
+      onpointerup={swipeEnd}
+      onpointercancel={() => (swipe = null)}
+    >
       {#if app.current}
         {#if gpu}
           <!-- After overwriting, `modified` changes: reload the image. -->

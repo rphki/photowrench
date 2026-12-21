@@ -74,6 +74,8 @@ export type MessageAnswer = "yes" | "no" | "cancel";
 
 export interface Platform {
   readonly kind: "desktop" | "web";
+  /** Desktop photo viewer. Returns a callback restoring the previous window state. */
+  enterViewer: (() => Promise<() => Promise<void>>) | null;
   /** Language detected by the platform, if it knows better than `navigator.languages`. */
   uiLanguage(): Promise<string | undefined>;
 
