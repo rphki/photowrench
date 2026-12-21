@@ -6,6 +6,7 @@
   import GuideLines from "./GuideLines.svelte";
   import FaceEditor from "./FaceEditor.svelte";
   import { t, tn } from "./i18n";
+  import { features } from "./features";
   import {
     DEFAULT_FOCAL_LENGTH,
     EDGE_STRETCH_DEFAULTS,
@@ -419,60 +420,62 @@
 
       <p class="hint">{t("edgeStretch.hint")}</p>
 
-      <h2>{t("perspective.title")}</h2>
-      {#if gpu}
-        <div class="lines">
-          <button
-            class={{ selected: app.lineMode === "vertical" }}
-            aria-pressed={app.lineMode === "vertical"}
-            title={t("perspective.verticalLinesTitle")}
-            onclick={() => toggleLineMode("vertical")}>{t("perspective.verticalLines")}</button
-          >
-          <button
-            class={{ selected: app.lineMode === "horizontal" }}
-            aria-pressed={app.lineMode === "horizontal"}
-            title={t("perspective.horizontalLinesTitle")}
-            onclick={() => toggleLineMode("horizontal")}>{t("perspective.horizontalLines")}</button
-          >
-        </div>
-        {#if app.lineMode}
-          <p class="hint">
-            {app.lineMode === "vertical" ? t("perspective.drawVertical") : t("perspective.drawHorizontal")}
-          </p>
-          <button class="small" onclick={() => (app.lineMode = null)}>{t("perspective.done")}</button>
-        {/if}
-        {#if app.lines.length > 0}
-          <p class="line-status">
-            {tn("perspective.lineCount", app.lines.length)}
-            <button class="small" onclick={resetLines} title={t("perspective.resetLinesTitle")}>{t("perspective.resetLines")}</button>
-          </p>
-          {#if !app.linesApplied}
-            <p class="line-status warn">
-              {t("perspective.notApplied")}
-              <button class="small" onclick={applyLines}>{t("perspective.apply")}</button>
+      {#if features.perspective}
+        <h2>{t("perspective.title")}</h2>
+        {#if gpu}
+          <div class="lines">
+            <button
+              class={{ selected: app.lineMode === "vertical" }}
+              aria-pressed={app.lineMode === "vertical"}
+              title={t("perspective.verticalLinesTitle")}
+              onclick={() => toggleLineMode("vertical")}>{t("perspective.verticalLines")}</button
+            >
+            <button
+              class={{ selected: app.lineMode === "horizontal" }}
+              aria-pressed={app.lineMode === "horizontal"}
+              title={t("perspective.horizontalLinesTitle")}
+              onclick={() => toggleLineMode("horizontal")}>{t("perspective.horizontalLines")}</button
+            >
+          </div>
+          {#if app.lineMode}
+            <p class="hint">
+              {app.lineMode === "vertical" ? t("perspective.drawVertical") : t("perspective.drawHorizontal")}
             </p>
+            <button class="small" onclick={() => (app.lineMode = null)}>{t("perspective.done")}</button>
+          {/if}
+          {#if app.lines.length > 0}
+            <p class="line-status">
+              {tn("perspective.lineCount", app.lines.length)}
+              <button class="small" onclick={resetLines} title={t("perspective.resetLinesTitle")}>{t("perspective.resetLines")}</button>
+            </p>
+            {#if !app.linesApplied}
+              <p class="line-status warn">
+                {t("perspective.notApplied")}
+                <button class="small" onclick={applyLines}>{t("perspective.apply")}</button>
+              </p>
+            {/if}
           {/if}
         {/if}
+        {#each perspectiveSliders as slider (slider.key)}
+          <label class="slider">
+            <span>
+              {t(`perspective.${slider.key}`)}
+              <output>{app.settings.perspective[slider.key]}{slider.unit ?? ""}</output>
+            </span>
+            <input
+              type="range"
+              min={-PERSPECTIVE_RANGES[slider.key]}
+              max={PERSPECTIVE_RANGES[slider.key]}
+              step={slider.step}
+              bind:value={app.settings.perspective[slider.key]}
+              oninput={() => perspectiveEdited(slider.key)}
+              ondblclick={() => resetPerspectiveSlider(slider.key)}
+              title={t(`perspective.${slider.key}Title`)}
+            />
+          </label>
+        {/each}
+        <p class="hint">{t("perspective.hint")}</p>
       {/if}
-      {#each perspectiveSliders as slider (slider.key)}
-        <label class="slider">
-          <span>
-            {t(`perspective.${slider.key}`)}
-            <output>{app.settings.perspective[slider.key]}{slider.unit ?? ""}</output>
-          </span>
-          <input
-            type="range"
-            min={-PERSPECTIVE_RANGES[slider.key]}
-            max={PERSPECTIVE_RANGES[slider.key]}
-            step={slider.step}
-            bind:value={app.settings.perspective[slider.key]}
-            oninput={() => perspectiveEdited(slider.key)}
-            ondblclick={() => resetPerspectiveSlider(slider.key)}
-            title={t(`perspective.${slider.key}Title`)}
-          />
-        </label>
-      {/each}
-      <p class="hint">{t("perspective.hint")}</p>
 
       <h2>{t("centerBloat.title")}</h2>
       <label class="check">
