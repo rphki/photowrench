@@ -145,7 +145,7 @@ same corrections and settings. Images are processed on the device and never uplo
   desktop) or *Open Images…* (file or photo picker; the picked images form the list).
 - **Save** without an opened folder: the corrected file is offered to *Share* (on iPhone, *Save
   Image* puts it into Photos) or to *Download*, named `<name>_corr.<ext>`.
-- HEIC opens only in Safari and is saved as JPEG. Closing the tab with unsaved changes shows the
+- HEIC opens only in Safari and is saved as JPEG; the iPhone photo picker hands over JPEG. Closing the tab with unsaved changes shows the
   browser's own warning.
 - **Phones** (narrow screens): no preview column, a tap opens an image, the correction panel sits
   below the image, swiping the image pages, holding *Hold: original* shows the original.
