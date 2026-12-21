@@ -122,7 +122,7 @@ submission steps with the new SHA and changed paths. The original PR receives th
 
 Ordinary PRs, pushes and merges allocate no Actions runners. Local checks remain the
 default verification. Only request remote verification when asked. For a release, follow
-the mandatory manual procedure below. Dispatch from **Actions → Platform Checks → Run
+the mandatory release procedure below. Dispatch from **Actions → Platform Checks → Run
 workflow** on a branch containing this workflow, or use the shared CLI.
 
 ```bash
@@ -160,14 +160,51 @@ No test publishes assets, creates tags or deploys a site.
   unsuccessful rounds and infrastructure retries to one per submission. Never weaken a
   test. Report unresolved failures, skips and blockers. Manual results are advisory.
 
-### Release and Pages during the transition
+### Release verification and Pages
 
-The current packaging workflow does not enforce tests. Before a version tag or manual
-release, run `npm run task:verify -- all --build` on the pushed release branch. Watch
-that run to success and compare its commit with the exact release revision. A source
-fix requires a fresh full run. Do not start packaging on missing or failed evidence.
-Deploy Pages separately only on request via **Actions → Deploy web → Run workflow**.
-Neither a merge nor creating a release automatically publishes the web app.
+**Release** is an explicit publishing preparation step. See the [version and trigger
+instructions](README.md#publishing-a-new-version). Review the selected commit first.
+A version tag must resolve to that commit. Manual dispatch derives the tag and pins
+the draft target to the selected SHA. An existing tag pointing elsewhere or an existing
+release for that version blocks creation. Never move a tag silently.
+
+Both routes require frontend checks and production build, Rust formatting, Clippy and
+tests, platform packaging on Linux, macOS and Windows, WASM lint, a fresh comparison
+of the generated TypeScript declarations and a production Pages build. Local results
+and optional checks cannot waive any of these. Only the last job creates a draft.
+Verify its commit and downloads (universal DMG, AppImage, deb, MSI and NSIS installer).
+Publishing remains a separate human decision. Preserve the final HTML comment in the
+notes, including the version, commit, successful run ID and web digest.
+
+**Recovery**
+
+- Inspect the failed job and SHA. Retry infrastructure failures at the same revision.
+  After a source fix, merge through a PR and rerun the entire release on the new
+  commit. Use a fresh version if the old tag already exists at another commit.
+- Interrupted uploads normally remove their own incomplete draft. A hard cancellation
+  or network outage may leave one behind. Inspect its ID, tag, target and run number
+  against the logs. Never publish it. With explicit authorization, remove only that
+  confirmed incomplete draft, then rerun the release. Preserve unrelated releases.
+- Publication starts a short handoff from the tag to **Deploy web** on `main`, the
+  branch permitted by the Pages environment. Inspect both runs. The deployment
+  verifies the tag, release evidence and successful release run before restoring
+  the matching web artifact. Expired artifacts trigger a fresh web build at that SHA.
+  Missing evidence, a moved tag or a digest mismatch stops deployment. Restore a lost
+  comment only from the release job’s verification record in the logs. Never substitute the newest main
+  revision for missing release evidence.
+- A Pages failure leaves the published desktop version intact. For an explicit retry
+  or rollback, start **Deploy web** on `main` with the verified published version tag
+  in `release`. Leave `published_sha` blank. This rechecks and rebuilds just Web
+  at the selected revision. For an independent deployment of current main, leave
+  both fields blank. A fresh request expresses rollback intent. Obsolete runs cannot
+  override a newer successful deployment. Verify the SHA and URL in the job summary.
+- If the release workflow itself must be reverted, require an explicit successful
+  `npm run task:verify -- all --build` at the exact release SHA before using the old
+  packaging workflow. Keep ordinary PRs and pushes free of remote checks.
+
+Run offline release tests with Python 3.11+ from the repository root using
+`python3 -B -m unittest discover -s scripts -p 'test_release.py'`. These use simulated
+GitHub responses. Never test a release change by publishing to the live site.
 
 ## Merge requirements for main
 

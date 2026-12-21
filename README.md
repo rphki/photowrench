@@ -76,7 +76,9 @@ npm run dev:web        # web app in development mode on http://localhost:1430
 npm run build:web      # production build into build-web/ (set BASE_PATH=/photowrench for a sub path)
 ```
 
-Deploy to GitHub Pages explicitly via **Actions → Deploy web → Run workflow** on the intended branch.
+GitHub Pages updates when you publish a verified release or explicitly request a web deployment.
+Use **Actions → Deploy web → Run workflow** on `main`. Leave the version blank for the current
+main revision, or enter a verified published tag for a retry or rollback.
 
 `git commit` runs the quick checks for the staged files, `git push` runs all of them
 (skip once with `--no-verify`). Ordinary PRs, pushes and merges start no GitHub jobs.
@@ -98,18 +100,22 @@ are optional for ordinary PRs.
 
 ### Publishing a new version
 
-1. Bump the version in `src-tauri/tauri.conf.json`, `Cargo.toml` (workspace root) and `package.json`.
-2. Commit and push the release revision through a PR. On the exact pushed revision to
-   release, run `npm run task:verify -- all --build`. Wait for success with
-   `npm run task:check -- --watch --run <id>`. Verify the SHA before tagging or starting
-   a manual release. Packaging alone does not run the test suite.
-3. Push a matching tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`.
-4. The workflow `.github/workflows/release.yml` builds for macOS, Windows and Linux (takes about 15–20 minutes)
-   and creates a draft release with all files.
-5. Under *Releases*, review the draft, add release notes and click *Publish release*.
+1. Set the same version in `src-tauri/tauri.conf.json`, the workspace `Cargo.toml` and
+   `package.json`. Refresh lockfiles as needed and merge the version change through a PR.
+2. On the intended commit, push a matching tag, for example
+   `git tag v0.2.0 && git push origin v0.2.0`. Alternatively select the reviewed branch
+   under **Actions → Release → Run workflow**. The manual path derives the tag from the version.
+3. Wait for **Release** to verify the frontend, all three desktop platforms and Web.
+   Both entry points always run the full suite. Check the SHA and all five installers
+   in the completed draft. Never publish a draft marked INCOMPLETE.
+4. Under **Releases**, edit the notes and **keep the hidden photowrench comment**.
+   It identifies the verified site. Click **Publish release** when ready.
+5. Check the separate **Deploy web** run on `main` for the deployed SHA and URL.
+   Publication selects the release revision even if main has advanced. Preparing a
+   draft leaves the live site unchanged.
 
-The workflow can also be started without a tag under *Actions → Release → Run workflow*; the tag is then derived
-from the version in `tauri.conf.json`.
+See [release verification and recovery](WORKFLOW.md#release-verification-and-pages)
+for missing evidence, interrupted uploads, independent web deployments and rollback.
 
 ## Usage
 

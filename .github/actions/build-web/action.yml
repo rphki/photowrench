@@ -1,0 +1,36 @@
+name: Verify web
+description: Lint the WASM crate, verify declarations and optionally build the Pages site
+inputs:
+  build:
+    description: Build the production site
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy
+        targets: wasm32-unknown-unknown
+    - uses: swatinem/rust-cache@v2
+      with:
+        key: wasm
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: wasm-bindgen@0.2.130
+    - uses: actions/setup-node@v4
+      with:
+        node-version: lts/*
+        cache: npm
+    - shell: bash
+      run: |
+        npm ci
+        cargo clippy -p photowrench-wasm --target wasm32-unknown-unknown -- -D warnings
+        npm run build:wasm
+        git ls-files --error-unmatch src/lib/wasm/photowrench_wasm.d.ts
+        test -s src/lib/wasm/photowrench_wasm.d.ts
+        git diff --exit-code HEAD -- src/lib/wasm/photowrench_wasm.d.ts
+    - if: inputs.build == 'true'
+      shell: bash
+      run: npx vite build --mode web
+      env:
+        BASE_PATH: /${{ github.event.repository.name }}

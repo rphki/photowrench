@@ -1,68 +1,63 @@
 name: Release
 
-# Builds PhotoWrench for macOS, Windows and Linux when a version tag (e.g. v0.1.0)
-# is pushed, and attaches the files to a draft release on GitHub.
-# The builds are not signed (macOS ad hoc only), see README.
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# Serialize draft creation across both entry points, including retries.
+concurrency:
+  group: photowrench-release
+  cancel-in-progress: false
+
 jobs:
-  build:
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest # one universal app for Apple Silicon and Intel
-            args: '--target universal-apple-darwin'
-          - platform: windows-latest
-            args: ''
-          - platform: ubuntu-22.04
-            args: ''
-    runs-on: ${{ matrix.platform }}
+  version:
+    if: github.event_name == 'workflow_dispatch' || !github.event.deleted
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Node einrichten
-        uses: actions/setup-node@v4
         with:
-          node-version: lts/*
-          cache: npm
-
-      - name: Rust einrichten
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ startsWith(matrix.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-
-      - name: Rust-Cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: '. -> target'
-
-      - name: Systempakete (nur Linux)
-        if: startsWith(matrix.platform, 'ubuntu')
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
-
-      - name: Frontend-Abhängigkeiten
-        run: npm ci
-
-      - name: App bauen und an den Release hängen
-        uses: tauri-apps/tauri-action@v1
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p 'test_release.py'
+      - run: python3 scripts/release.py preflight
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+
+  verify:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      linux: true
+      macos: true
+      windows: true
+      web: true
+      build: true
+      package: true
+
+  draft:
+    needs: [version, verify]
+    if: success() && needs.version.result == 'success' && needs.verify.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
         with:
-          # On a manual run (workflow_dispatch) the tag is derived from the app version.
-          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v__VERSION__' }}
-          releaseName: 'PhotoWrench __VERSION__'
-          releaseBody: |
-            Downloads for macOS (.dmg, Apple Silicon and Intel), Windows (.msi or -setup.exe) and Linux (.AppImage or .deb).
-            The builds are not signed. See "Download and installation" in the README for how to open them anyway.
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
+          persist-credentials: false
+      - name: Require each verification group
+        env:
+          RESULTS: ${{ toJSON(needs.verify.outputs) }}
+        run: python3 scripts/release.py gate
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.verify.outputs.linux }},${{ needs.verify.outputs.macos }},${{ needs.verify.outputs.windows }},${{ needs.verify.outputs.web }}
+          path: dist
+      - name: Verify the full set and create one review draft
+        run: python3 scripts/release.py draft
+        env:
+          GH_TOKEN: ${{ github.token }}
