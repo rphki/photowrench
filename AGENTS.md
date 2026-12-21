@@ -5,10 +5,28 @@ when the table says so, instead of scanning the code:
 
 | File | What it contains | Read it when |
 | --- | --- | --- |
+| [WORKFLOW.md](WORKFLOW.md) | Shared task commands, handoff, PR submission, checks and recovery. | Starting, resuming or submitting an implementation task, or changing the workflow. |
 | [README.md](README.md) | Short intro for users: download and installation, development commands, how to publish a release. | You need setup, build or release commands. |
 | [SPEC.md](SPEC.md) | What the app does today: features, shortcuts, correction settings and defaults, save behaviour, known limitations. | You change or add behaviour, or need to know how something should work. |
 | [change-specs/](change-specs/README.md) | One spec per change (`PW-nnnn-<slug>.md`) or bug fix (`FIX-nnnn-<slug>.md`), naming rules and template. | You start or implement a change. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | High-level structure: stack, frontend/backend split, Tauri commands, `pwimg://` protocol, module responsibilities, correction pipeline and its invariants. | Always loaded (see import at the end). |
+
+## Task lifecycle
+
+- Discussion, inspection and review are read-only by default. For a proposal, write only the
+  requested spec and wait. Respect pauses, cancellations and explicit local-only instructions.
+- For implementation, inspect the checkout and run `npm run task:start -- <spec-stem>` before
+  editing. Use `--local` for local-only work. Use one checkout and one writer, never work on
+  `main` directly. Resume the same branch and PR across agents. Read the spec, diff and feedback.
+- Preserve unrelated edits and index entries. Resolve uncertain ownership with the user.
+  Never silently stash, discard, force-push or include unrelated files.
+- By default, complete implementation requests through `npm run task:submit` as described in
+  [WORKFLOW.md](WORKFLOW.md). Return the verified ready-for-review PR URL and local results.
+  Only monitor GitHub Actions on explicit request. Never merge without explicit authorization.
+  These rules apply with or without hooks. Report blockers and a safe resume point.
+- Keep developer docs current. Update README for setup or command changes, WORKFLOW for
+  process, Git or CI, AGENTS for agent duties, ARCHITECTURE for structural changes and
+  change-specs/README for spec conventions. Keep detailed procedures in WORKFLOW.
 
 ## Commands
 

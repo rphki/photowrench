@@ -81,6 +81,15 @@ Pushes to `main` deploy the web app to GitHub Pages (`.github/workflows/web.yml`
 `git commit` runs the quick checks for the staged files, `git push` runs all of them
 (skip once with `--no-verify`). CI runs them on every pull request.
 
+### Contributing a change
+
+Use one checkout with one writer at a time. Install Git and GitHub CLI, authenticate with
+`gh auth login`, and run `npm ci`. Choose a free [change spec](change-specs/README.md) ID.
+Start with `npm run task:start -- PW-1234-example` and write the spec before implementing.
+Review the diff, stage only the intended files and use `npm run task:submit` with the reviewed
+commit, verification notes and exact paths. The default task ends with a verified PR link.
+See the [development workflow](WORKFLOW.md) for a complete example, agent setup and recovery.
+
 ### Publishing a new version
 
 1. Bump the version in `src-tauri/tauri.conf.json`, `Cargo.toml` (workspace root) and `package.json`.
