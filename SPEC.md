@@ -51,7 +51,7 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
   with a photo selected. The viewer shows the original on black, without corrections or
   controls. The pointer hides after inactivity. Double-click stays with the active face or
   guide tool while editing overlays.
-- **← / →** page through images. From the editor, paging respects unsaved changes.
+- Keyboard control starts on entry. **← / →** page through images. From the editor, paging respects unsaved changes.
 - **Esc** or **Space** returns to the previous view and window mode on the last viewed image.
   Viewing the same image preserves editor settings.
 
