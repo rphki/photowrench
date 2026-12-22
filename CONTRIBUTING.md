@@ -9,6 +9,8 @@ Thank you for your interest in PhotoWrench!
 - what you did, what you expected and what happened instead
 - the photo or a screenshot, if you are happy to share it (issues are public)
 
+**Security vulnerabilities do not belong in public issues.** Please follow [SECURITY.md](SECURITY.md).
+
 **Pull requests are not accepted.** PhotoWrench is a small personal project, and there is no time to
 review outside code properly. Please describe the problem or idea in an issue instead.
 
