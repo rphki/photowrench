@@ -29,3 +29,7 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # svelte-check supports TypeScript 7 only experimentally. Update by hand once it is stable.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
