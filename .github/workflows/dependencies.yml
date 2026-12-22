@@ -1,0 +1,56 @@
+name: Dependency Checks
+
+# Pull requests, pushes and merges start no checks: the local checks apply (AGENTS.md).
+# Dependabot is the exception, because nobody has tested its changes locally.
+on:
+  # Dependabot only. The jobs are skipped for every other author, see their `if`.
+  pull_request:
+    paths:
+      - "**/Cargo.toml"
+      - Cargo.lock
+      - package.json
+      - package-lock.json
+      - ".github/workflows/**"
+      - ".github/actions/**"
+  # Weekly, so that newly published advisories are noticed without a code change
+  # (Mondays, 06:00 UTC).
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+  # Called by release.yml.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-deny:
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check
+
+  npm-audit:
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: lts/*
+      - run: npm audit
+
+  # Formatting, lint, tests, frontend and WASM on Ubuntu.
+  checks:
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    uses: ./.github/workflows/ci.yml
+    with:
+      linux: true
+      web: true

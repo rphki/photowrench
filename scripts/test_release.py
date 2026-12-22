@@ -231,6 +231,8 @@ class ReleaseTest(unittest.TestCase):
     def test_triggers_and_permissions(self):
         text = (ROOT / ".github/workflows/release.yml").read_text()
         self.assertIn("needs.verify.result == 'success'", text)
+        self.assertIn("needs.dependencies.result == 'success'", text)
+        self.assertIn("needs.codeql.result == 'success'", text)
         self.assertEqual(text.count("contents: write"), 1)
         for option in ("linux", "macos", "windows", "web", "build", "package"):
             self.assertIn(f"      {option}: true", text)

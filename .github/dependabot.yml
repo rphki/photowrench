@@ -1,0 +1,31 @@
+# Dependabot opens pull requests for outdated dependencies. They are the only pull
+# requests that start checks on GitHub, see workflows/dependencies.yml.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+    ignore:
+      # Has to match the CLI version in actions/build-web/action.yml and the committed
+      # declarations. Update all of them together by hand.
+      - dependency-name: wasm-bindgen
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/build-web
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]

@@ -19,7 +19,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || !github.event.deleted
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts -p 'test_release.py'
@@ -38,22 +38,37 @@ jobs:
       build: true
       package: true
 
+  dependencies:
+    needs: version
+    uses: ./.github/workflows/dependencies.yml
+
+  # Has to finish before the draft is created, but does not fail on findings:
+  # check them before publishing (README.md).
+  codeql:
+    needs: version
+    uses: ./.github/workflows/codeql.yml
+    permissions:
+      contents: read
+      security-events: write
+
   draft:
-    needs: [version, verify]
-    if: success() && needs.version.result == 'success' && needs.verify.result == 'success'
+    needs: [version, verify, dependencies, codeql]
+    if: >-
+      success() && needs.version.result == 'success' && needs.verify.result == 'success' &&
+      needs.dependencies.result == 'success' && needs.codeql.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Require each verification group
         env:
           RESULTS: ${{ toJSON(needs.verify.outputs) }}
         run: python3 scripts/release.py gate
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           artifact-ids: ${{ needs.verify.outputs.linux }},${{ needs.verify.outputs.macos }},${{ needs.verify.outputs.windows }},${{ needs.verify.outputs.web }}
           path: dist
