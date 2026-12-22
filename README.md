@@ -131,7 +131,7 @@ Ordinary PRs, pushes and merges start no GitHub jobs.
 Request [platform checks](WORKFLOW.md#optional-platform-checks) with
 `npm run task:verify -- windows linux` or **Actions → Platform Checks → Run workflow**.
 
-### Contributing a change
+### Making a change (maintainers)
 
 Use one checkout with one writer at a time. Install Git and GitHub CLI, authenticate with
 `gh auth login`, and run `npm ci`. Choose a free [change spec](change-specs/README.md) ID.
@@ -162,6 +162,11 @@ are optional for ordinary PRs.
 
 See [release verification and recovery](WORKFLOW.md#release-verification-and-pages)
 for missing evidence, interrupted uploads, independent web deployments and rollback.
+
+## Contributing
+
+Bug reports and ideas are welcome as [issues](https://github.com/rphki/photowrench/issues). Pull requests
+are not accepted, but you are free to fork the project. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
