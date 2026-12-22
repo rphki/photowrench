@@ -71,7 +71,7 @@ acceptance criteria separately, including manual behaviour that automated tests 
 
 | Change | Selected checks |
 | --- | --- |
-| Regular lowercase `.md` files anywhere and root `.gitignore` | None |
+| Regular lowercase `.md` files anywhere and root `.gitignore`, `LICENSE` and `NOTICE` | None |
 | `src/`, `static/` | Svelte and TypeScript, viewer tests |
 | `src-tauri/` | Native formatting, Clippy and Rust tests |
 | `crates/core/` | Native checks plus WASM formatting and Clippy |

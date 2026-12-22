@@ -16,7 +16,7 @@ export const inCloud = () => cloudKeys.some(k => process.env[k] && process.env[k
 
 export function groups(path, special = false) {
   if (special) return all;
-  if (path === '.gitignore' || path.endsWith('.md')) return [];
+  if (['.gitignore', 'LICENSE', 'NOTICE'].includes(path) || path.endsWith('.md')) return [];
   const base = path.split('/').at(-1);
   const config = /^(Cargo\.toml|build\.rs|package\.json|.*lock(?:\.json|\.yaml)?|.*\.config\..*|tsconfig.*\.json|rust-toolchain.*|tauri\.conf\.json|\.gitignore)$/;
   if (config.test(base) || /(^|\/)\.(cargo|github|githooks)\//.test(path)) return all;

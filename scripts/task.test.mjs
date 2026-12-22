@@ -323,11 +323,15 @@ test('ordinary events allocate no runners and the platform planner validates its
 test('selection: component defaults and cross-component overrides', () => {
   const full = groups('unknown');
   assert.equal(full.length, 8);
-  for (const file of ['.gitignore', 'docs/notes.md', 'src/README.md']) assert.deepEqual(groups(file), []);
+  for (const file of ['.gitignore', 'LICENSE', 'NOTICE', 'docs/notes.md', 'src/README.md']) {
+    assert.deepEqual(groups(file), []);
+  }
   for (const file of ['.github/workflows/ci.yml', 'crates/wasm/Cargo.toml', 'src/package-lock.json',
     'src-tauri/build.rs', 'src/lib/i18n/de.json', '.githooks/pre-commit', 'nested/.gitignore',
+    'nested/LICENSE', 'nested/NOTICE',
     'notes.mdx', 'src/service-worker/tsconfig.json']) assert.deepEqual(groups(file), full);
   assert.deepEqual(groups('notes.md', true), full);
+  assert.deepEqual(groups('LICENSE', true), full);
   const frontend = ['types', 'viewer'], native = ['native-fmt', 'native-lint', 'native-test'];
   const wasm = ['wasm-fmt', 'wasm-lint'];
   assert.deepEqual(groups('src/lib/Viewer.svelte'), frontend);
