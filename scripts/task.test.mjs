@@ -340,12 +340,15 @@ test('selection: component defaults and cross-component overrides', () => {
   for (const file of ['.gitignore', 'LICENSE', 'NOTICE', 'docs/notes.md', 'src/README.md']) {
     assert.deepEqual(groups(file), []);
   }
-  for (const file of ['.github/workflows/ci.yml', 'crates/wasm/Cargo.toml', 'src/package-lock.json',
+  for (const file of ['.github/workflows/ci.yml',
     'src-tauri/build.rs', 'src/lib/i18n/de.json', '.githooks/pre-commit', 'nested/.gitignore',
     'nested/LICENSE', 'nested/NOTICE',
     'notes.mdx', 'src/service-worker/tsconfig.json']) assert.deepEqual(groups(file), full);
-  assert.deepEqual(groups('notes.md', true), full);
-  assert.deepEqual(groups('LICENSE', true), full);
+  for (const file of ['Cargo.lock', 'crates/wasm/Cargo.toml', 'deny.toml']) {
+    assert.deepEqual(groups(file), [...full, 'cargo-deny']);
+  }
+  for (const file of ['package.json', 'src/package-lock.json']) assert.deepEqual(groups(file), [...full, 'npm-audit']);
+  for (const file of ['notes.md', 'LICENSE']) assert.deepEqual(groups(file, true), [...full, 'cargo-deny', 'npm-audit']);
   const frontend = ['types', 'viewer'], native = ['native-fmt', 'native-lint', 'native-test'];
   const wasm = ['wasm-fmt', 'wasm-lint'];
   assert.deepEqual(groups('src/lib/Viewer.svelte'), frontend);
@@ -461,14 +464,14 @@ test('local checks: unknown base, failure, edits during checks, tool flags and f
   run(...force);
   const first = calls().length;
   run(...force);
-  assert.equal(calls().length - first, 8);
+  assert.equal(calls().length - first, 10);
   assert.match(run(...force, '', true, { FAIL_CHECK: 'types' }), /checks.sh types/);
   run(...changes);
   assert.equal(calls().filter(c => c === 'types').length, 7);
   write('scripts/config.js', 'test definition changed');
   const previous = calls().length;
   run(...changes);
-  assert.equal(calls().length - previous, 8);
+  assert.equal(calls().length - previous, 10);
 });
 
 test('local checks: union of outgoing refs and unknown old tip, independent of stdin order', t => {
@@ -485,7 +488,7 @@ test('local checks: union of outgoing refs and unknown old tip, independent of s
   run(...pushHook, updateRef(head(), 'one', base) + updateRef(head(), 'two', old));
   assert.deepEqual(calls(), ['types', 'viewer']);
   run(...pushHook, updateRef(head(), 'two', '1'.repeat(40)));
-  assert.equal(calls().length, 8);
+  assert.equal(calls().length, 10);
 });
 
 test('local checks: an unavailable WASM check is never marked passed', t => {
@@ -497,4 +500,39 @@ test('local checks: an unavailable WASM check is never marked passed', t => {
   assert.equal(calls().length, 4);
   run(...changes);
   assert.deepEqual(calls().slice(4), ['wasm-lint']);
+});
+
+test('local checks: audits follow the manifests, are never reused and stay out of Stop', t => {
+  const { git, write, calls, run } = fixture(t);
+  git('switch', '-c', 'topic');
+  write('Cargo.lock', 'lock');
+  const audits = () => calls().filter(c => ['cargo-deny', 'npm-audit'].includes(c));
+  run(...stop);
+  assert.equal(calls().length, 8);
+  assert.deepEqual(audits(), []);
+  run(...changes);
+  run(...changes);
+  assert.deepEqual(audits(), ['cargo-deny', 'cargo-deny']);
+  assert.equal(calls().length, 10);
+  assert.match(run(...changes, '', true, { FAIL_CHECK: 'cargo-deny' }), /checks.sh cargo-deny/);
+});
+
+test('local checks: every lane finishes and all failures are named', t => {
+  const { write, calls, run } = fixture(t);
+  write('src/app.ts', 'code');
+  write('crates/core/x.rs', 'code');
+  const output = run(...changes, '', true, { FAIL_CHECK: 'types' });
+  assert.match(output, /Failed: scripts\/checks.sh types$/);
+  assert.equal(calls().length, 7);
+  run(...changes);
+  assert.equal(calls().length, 8, 'only the failed check runs again');
+});
+
+test('local checks: Stop reports a failure only once per turn', t => {
+  const { write, run } = fixture(t);
+  write('src/app.ts', 'code');
+  const fail = { FAIL_CHECK: 'types' };
+  assert.match(run(...stop, '{"stop_hook_active":false}', true, fail), /Local checks failed/);
+  run(...stop, '{"stop_hook_active": true}', false, fail);
+  assert.match(run(...stop, '{}', true, fail), /Local checks failed/);
 });

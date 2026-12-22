@@ -11,6 +11,8 @@ case "${1:-all}" in
   wasm-fmt) cargo fmt -p photowrench-wasm --check ;;
   wasm-lint) cargo clippy --quiet -p photowrench-wasm --target wasm32-unknown-unknown -- -D warnings ;;
   workflow) npm run --silent test:workflow ;;
+  cargo-deny) cargo deny check ;;
+  npm-audit) npm audit ;;
   all) exec node scripts/local-checks.mjs all ;;
   *) echo "Unknown check: $1" >&2; exit 64 ;;
 esac

@@ -47,10 +47,9 @@ when the table says so, instead of scanning the code:
 ## Local checks by change
 
 `npm run check:changes` selects the checks, see the table in
-[WORKFLOW.md](WORKFLOW.md#local-verification). It does not include the dependency audits: after
-changing `Cargo.toml`, `Cargo.lock` or `deny.toml` also run `cargo deny check`, after changing
-`package.json` or `package-lock.json` also run `npm audit`. How the GitHub workflows implement
-the standard is in [WORKFLOW.md](WORKFLOW.md#dependency-checks-and-codeql).
+[WORKFLOW.md](WORKFLOW.md#local-verification). It includes `cargo deny check` and `npm audit` when
+manifests or lockfiles change. Report them if they are listed as unavailable. How the GitHub
+workflows implement the standard is in [WORKFLOW.md](WORKFLOW.md#dependency-checks-and-codeql).
 
 ## Commands
 

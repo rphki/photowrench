@@ -77,17 +77,24 @@ acceptance criteria separately, including manual behaviour that automated tests 
 | `crates/core/` | Native checks plus WASM formatting and Clippy |
 | `crates/wasm/` | WASM formatting and Clippy |
 | `src/lib/wasm/photowrench_wasm.d.ts` | Frontend and WASM |
-| Shared `src/lib/i18n/*.json`, manifests, lockfiles, build and tool configuration, hooks, workflows, unknown paths | All of the above plus `npm run test:workflow` |
+| `Cargo.toml`, `Cargo.lock`, `deny.toml` | All of the above plus `npm run test:workflow` and `cargo deny check` |
+| `package.json`, `package-lock.json` | All of the above plus `npm run test:workflow` and `npm audit` |
+| Shared `src/lib/i18n/*.json`, build and tool configuration, hooks, workflows, unknown paths | All of the above plus `npm run test:workflow` |
 
 Combine rows for mixed changes. Specific overrides precede directory defaults.
-Unknown bases select all checks. A missing wasm32 target is reported as unavailable.
+Unknown bases select all checks. A missing wasm32 target or `cargo-deny` is reported as unavailable.
 Use `rustup target add wasm32-unknown-unknown` to enable that check. The automatic
-suite requires no local installer or Pages build. For release logic changes also run
+suite requires no local installer or Pages build. Frontend, Rust, workflow tests and audits
+run in parallel. A failed check prints its output, the others still finish. For release logic changes also run
 the [offline release fixtures](#release-verification-and-pages).
 
 - Review and Claude Stop checks include the branch diff from the cached `origin/main`
   merge base, index, working edits and non-ignored untracked files. Git uses both sides
   of moves and includes deleted inputs.
+- The audits need network access and run on every request, because new advisories appear
+  without a code change. Pre-commit and Claude Stop leave them out.
+- Claude Stop sends Claude back to a failed check once. If Claude is already continuing
+  after a Stop hook, the failure is only printed, so an unsolvable one cannot loop.
 - Pre-commit checks staged files for applicable types, formatting and lint. Submission
   considers the complete pending branch plus the reviewed selection. Pre-push combines
   the branch and outgoing differences for each ref, including new branches. Both require
