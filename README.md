@@ -46,9 +46,8 @@ your photos, with no library and no import.
 
 ## Download and installation
 
-There is no published version of the desktop app yet. Until the first one appears under
-[Releases](https://github.com/rphki/photowrench/releases), you can [build it yourself](#development)
-or use the [web app](https://rphki.github.io/photowrench/). Releases will contain these files:
+Download the desktop app from the
+[latest release](https://github.com/rphki/photowrench/releases/latest) and pick the file for your system:
 
 | System | File |
 | --- | --- |
