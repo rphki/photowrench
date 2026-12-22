@@ -302,6 +302,20 @@ test('ordinary events allocate no runners and the platform planner validates its
     assert.doesNotMatch(text, /^  (?:push|pull_request|pull_request_target):/m);
     assert.match(text, /^  workflow_dispatch:/m);
   }
+  const codeql = read('codeql');
+  assert.doesNotMatch(codeql, /^  (?:push|pull_request|pull_request_target):/m);
+  // Only Dependabot PRs may allocate runners: every job needs the author condition.
+  const deps = read('dependencies');
+  assert.doesNotMatch(deps, /^  (?:push|pull_request_target):/m);
+  const depJobs = deps.split('\njobs:\n')[1].split(/^(?=  [\w-]+:$)/m);
+  assert.equal(depJobs.length, 3);
+  for (const job of depJobs) {
+    assert.match(job, /^    if: .*github\.event\.pull_request\.user\.login == 'dependabot\[bot\]'$/m);
+  }
+  const action = readFileSync('.github/actions/build-web/action.yml', 'utf8');
+  for (const text of [ci, codeql, deps, action, read('release'), read('web')]) {
+    for (const [, ref] of text.matchAll(/uses: (?!\.\/)(\S+)/g)) assert.match(ref, /@[a-f0-9]{40}$/);
+  }
   assert.match(read('release'), /tags:\s*\n\s*- 'v\*'/);
   assert.doesNotMatch(ci, /: write|deploy-pages|upload-pages|tauri-action/);
   const code = ci.split("node <<'JS'")[1].split('\n          JS')[0].split('\n').slice(1).join('\n');

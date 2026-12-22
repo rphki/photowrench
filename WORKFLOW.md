@@ -168,9 +168,32 @@ submission steps with the new SHA and changed paths. The original PR receives th
 | Remote diverged or PR head is stale | Fetch and compare both histories. Resolve the discrepancy with the user before retrying. Never force-push. |
 | Existing PR is closed, merged, draft or ambiguous | Confirm the intended next step with the user. Do not silently reopen, publish or replace it. |
 
+### Dependency checks and CodeQL
+
+The rules are in [AGENTS.md](AGENTS.md#checks-and-security), the same in all of the
+maintainer's Tauri and Rust projects.
+
+| Trigger | What runs |
+| --- | --- |
+| Dependabot PR | **Dependency Checks**: `cargo deny`, `npm audit` and the platform checks for Linux and Web |
+| Weekly (Monday morning, UTC) | `cargo deny`, `npm audit` and **CodeQL** on `main` |
+| Release | The same audits and scan, in addition to the full platform checks |
+| On request | `gh workflow run dependencies.yml` or `gh workflow run codeql.yml` |
+
+- Other PRs that touch the same files show the dependency jobs as skipped. No runner starts.
+- A failed audit fails the run. Update the package (`cargo update -p <crate>`,
+  `npm audit fix`) and submit the change like any other.
+- CodeQL findings do not fail the run. They are listed under **Security → Code scanning**.
+  Resolve them before publishing a release.
+- `cargo deny` also checks licenses and sources against `deny.toml`. Discuss a new license
+  before allowing it. Install the tool with `cargo install cargo-deny --locked`.
+- Dependabot skips `wasm-bindgen`. Update the crate, the CLI version in
+  `.github/actions/build-web/action.yml` and the committed declarations together.
+- Pin new actions to a commit SHA with the version as a comment.
+
 ### Optional platform checks
 
-Ordinary PRs, pushes and merges allocate no Actions runners. Local checks remain the
+Ordinary PRs, pushes and merges allocate no Actions runners, except for Dependabot PRs. Local checks remain the
 default verification. Only request remote verification when asked. For a release, follow
 the mandatory release procedure below. Dispatch from **Actions → Platform Checks → Run
 workflow** on a branch containing this workflow, or use the shared CLI.
@@ -221,7 +244,8 @@ release for that version blocks creation. Never move a tag silently.
 
 Both routes require frontend checks and production build, Rust formatting, Clippy and
 tests, platform packaging on Linux, macOS and Windows, WASM lint, a fresh comparison
-of the generated TypeScript declarations and a production Pages build. Local results
+of the generated TypeScript declarations, a production Pages build, both dependency
+audits and a finished CodeQL scan. Local results
 and optional checks cannot waive any of these. Only the last job creates a draft.
 Verify its commit and downloads (universal DMG, AppImage, deb, MSI and NSIS installer).
 Publishing remains a separate human decision. Preserve the final HTML comment in the
@@ -267,7 +291,7 @@ can merge their own PR. The branch does not have to be up to date with `main`, b
 conflicts must be resolved. The ruleset adds no signing, linear history, merge queue or
 deployment requirement.
 
-There are no required status checks. GitHub does not independently enforce local
+There are no required status checks, CodeQL included. GitHub does not independently enforce local
 verification. A missing manual run is normal. If merging is blocked, compare
 `gh pr view --json headRefOid,mergeStateStatus` with the reviewed commit, inspect
 the merge panel for conflicts or unresolved reviews and check effective branch rules.

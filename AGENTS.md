@@ -33,6 +33,25 @@ when the table says so, instead of scanning the code:
   process, Git or CI, AGENTS for agent duties, ARCHITECTURE for structural changes and
   change-specs/README for spec conventions. Keep detailed procedures in WORKFLOW.
 
+<!-- Shared standard for the maintainer's Tauri and Rust projects. Keep this section identical in all of them. -->
+## Checks and security
+
+- **Local checks are the default.** Before a commit, run the checks that match the change (see *Local checks by change*) and report what ran and what did not.
+- **Pull requests, pushes and merges start no CI checks and no CodeQL scan.** This includes dependency changes made by hand: run the audits locally.
+- **Dependabot pull requests** are the exception, because nobody has tested them locally: audits, format, Clippy, tests and frontend run automatically, on Ubuntu only.
+- **Weekly:** `cargo deny`, the npm audit and the CodeQL security scan run on `main`; Dependabot proposes updates. Fix failed audits and CodeQL findings soon, they do not go away by themselves.
+- **Windows, macOS and Linux on request.** Suggest a manual run when a change contains platform-specific code, but start it only when the maintainer agrees.
+- **Releases** always require the full checks on all three systems. Never skip, weaken or work around them. Before tagging, run CodeQL on `main` and check that there are no open findings. Never start a release as a test without being asked.
+- **GitHub settings:** `main` accepts changes only through pull requests, and Dependabot alerts and security updates are on. Actions are pinned to commit SHAs.
+
+## Local checks by change
+
+`npm run check:changes` selects the checks, see the table in
+[WORKFLOW.md](WORKFLOW.md#local-verification). It does not include the dependency audits: after
+changing `Cargo.toml`, `Cargo.lock` or `deny.toml` also run `cargo deny check`, after changing
+`package.json` or `package-lock.json` also run `npm audit`. How the GitHub workflows implement
+the standard is in [WORKFLOW.md](WORKFLOW.md#dependency-checks-and-codeql).
+
 ## Commands
 
 - Frontend type check: `npm run check`

@@ -127,7 +127,8 @@ The [local verification rules](WORKFLOW.md#local-verification) apply across revi
 commit, push and submission. A documentation-only branch needs no application checks.
 Commit runs fast checks and push requires all selected tests. Both reuse matching
 local results. Force a refresh with `npm run check:all`.
-Ordinary PRs, pushes and merges start no GitHub jobs.
+Ordinary PRs, pushes and merges start no GitHub jobs. Only Dependabot PRs are checked there.
+[Dependency audits and CodeQL](WORKFLOW.md#dependency-checks-and-codeql) run weekly and in every release.
 Request [platform checks](WORKFLOW.md#optional-platform-checks) with
 `npm run task:verify -- windows linux` or **Actions → Platform Checks → Run workflow**.
 
@@ -151,12 +152,13 @@ are optional for ordinary PRs.
 2. On the intended commit, push a matching tag, for example
    `git tag v0.2.0 && git push origin v0.2.0`. Alternatively select the reviewed branch
    under **Actions → Release → Run workflow**. The manual path derives the tag from the version.
-3. Wait for **Release** to verify the frontend, all three desktop platforms and Web.
+3. Wait for **Release** to verify the frontend, all three desktop platforms, Web and the dependencies.
    Both entry points always run the full suite. Check the SHA and all five installers
    in the completed draft. Never publish a draft marked INCOMPLETE.
-4. Under **Releases**, edit the notes and **keep the hidden photowrench comment**.
+4. Check **Security → Code scanning** for open CodeQL findings. The release does not stop on them.
+5. Under **Releases**, edit the notes and **keep the hidden photowrench comment**.
    It identifies the verified site. Click **Publish release** when ready.
-5. Check the separate **Deploy web** run on `main` for the deployed SHA and URL.
+6. Check the separate **Deploy web** run on `main` for the deployed SHA and URL.
    Publication selects the release revision even if main has advanced. Preparing a
    draft leaves the live site unchanged.
 

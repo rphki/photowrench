@@ -206,6 +206,9 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
   dispatch rebuilds main or a verified release. Only the final job has Pages write
   access. The workflow serializes deployments and rejects stale requests.
 - Config: `src-tauri/tauri.conf.json`, permissions in `src-tauri/capabilities/default.json`.
+- `.github/workflows/dependencies.yml` runs `cargo deny` (`deny.toml`) and `npm audit`, and
+  the Linux and Web platform checks for Dependabot PRs. `.github/workflows/codeql.yml` runs the
+  security scan. `release.yml` calls both. `.github/dependabot.yml` configures the updates.
 - `.github/workflows/release.yml` requires the full reusable suite on a version tag
   or manual request. `scripts/release.py` validates versions, tag identity and artifacts,
   verifies installer digests after upload and binds the site digest, commit and run ID
