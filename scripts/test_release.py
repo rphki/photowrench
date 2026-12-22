@@ -97,7 +97,8 @@ class ReleaseTest(unittest.TestCase):
             if method == "DELETE":
                 self.record = None
             if method == "PATCH":
-                self.record.update(data)
+                # GitHub drops the tag of a draft when an update leaves it out.
+                self.record.update({"tag_name": "untagged-fixture", **data})
             return self.record
         if path == "actions/runs/17":
             return dict(path=".github/workflows/release.yml", conclusion="success",
@@ -130,6 +131,10 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             r.draft()
         self.assertEqual(self.new, 0)
+
+    def test_finished_draft_keeps_tag_and_target(self):
+        r.draft()
+        self.assertEqual((self.record["tag_name"], self.record["target_commitish"]), (TAG, SHA))
 
     def test_gate_requires_all_receipts(self):
         receipts = dict(frontend=SHA, linux="1", macos="2", windows="3", web="4")
