@@ -168,6 +168,10 @@ for missing evidence, interrupted uploads, independent web deployments and rollb
 Bug reports and ideas are welcome as [issues](https://github.com/rphki/photowrench/issues). Pull requests
 are not accepted, but you are free to fork the project. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Author
+
+PhotoWrench is made by Raphael Kirchner: [rphki.com](https://rphki.com)
+
 ## License
 
 The source code is licensed under [Apache-2.0](LICENSE).
