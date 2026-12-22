@@ -1,18 +1,54 @@
 # PhotoWrench
 
-Correct photos taken with your phone. A desktop app built with Tauri 2 (Rust backend, SvelteKit frontend),
-also available as a web app: **https://rphki.github.io/photowrench/** (runs in the browser, photos stay on
-your device; can be installed to the home screen).
+PhotoWrench fixes two kinds of distortion in phone photos that the standard photo apps on
+your phone usually offer no tool for:
 
-Documentation:
+- **People at the edge of the picture look too wide.** Wide-angle lenses stretch whatever is near
+  the edge, so the people on the outside of a group photo get broad faces and bodies.
+  *Edge Stretch Correction* gives them their natural proportions back.
+- **Faces in selfies look bloated.** At arm's length, the camera is so close that the middle of the
+  face bulges towards it and the nose looks too big. *Center Bloat Correction* finds the faces and
+  flattens them, as if the photo had been taken from further away.
 
-- [SPEC.md](SPEC.md): what the app does (features, shortcuts, save behaviour, limitations)
-- [ARCHITECTURE.md](ARCHITECTURE.md): how the code is structured
-- [AGENTS.md](AGENTS.md): entry point for coding agents
+**[Open the web app](https://rphki.github.io/photowrench/)**: nothing to install, free, and your photos
+never leave your device.
+
+## Web app or desktop app?
+
+**The web app is the right choice for most people.** It runs in the browser on your phone or computer:
+
+1. Open <https://rphki.github.io/photowrench/> and pick one or more photos.
+2. Turn on the correction you need and adjust it with the sliders. You can compare with the original
+   at any time.
+3. Save, share or download the corrected photo.
+
+You can also add it to your home screen. It then works offline, and on Android it appears in the
+share menu.
+
+**The desktop app is for working through many photos.** It opens a whole folder, so you can go from
+photo to photo, correct the ones that need it and save each as a copy or over the original. It has the
+same two corrections as the web app and runs on macOS, Windows and Linux.
+See [Download and installation](#download-and-installation).
+
+## Also a fast, lightweight photo browser
+
+The desktop app is a full photo browser too, even if you never correct a picture. It is built for the
+Mac first, for everyone who misses a small, quick image browser there: point it at a folder and look at
+your photos, with no library and no import.
+
+- Browse folders as thumbnails in any size, next to a large preview with camera and exposure details.
+- View photos in fullscreen, zoom from the whole picture down to single pixels, and page with the
+  arrow keys.
+- Do almost everything from the keyboard: **⌘O** opens a folder, **Space** shows a photo in
+  fullscreen, **Enter** opens it for editing and **⌘S** saves (**Ctrl** instead of **⌘** on Windows and Linux).
+
+[SPEC.md](SPEC.md) describes all features, settings and shortcuts.
 
 ## Download and installation
 
-Ready-to-use builds are available under [Releases](https://github.com/rphki/photowrench/releases):
+There is no published version of the desktop app yet. Until the first one appears under
+[Releases](https://github.com/rphki/photowrench/releases), you can [build it yourself](#development)
+or use the [web app](https://rphki.github.io/photowrench/). Releases will contain these files:
 
 | System | File |
 | --- | --- |
@@ -54,15 +90,21 @@ chmod +x PhotoWrench_*.AppImage
 Or install the `.deb` package: `sudo apt install ./PhotoWrench_*_amd64.deb`.
 
 **Note:** HEIC/HEIF images (the iPhone's default format) can currently only be opened and saved on macOS.
-On Windows and Linux, JPEG, PNG, TIFF, WebP, GIF and BMP are supported.
+On Windows and Linux, JPEG, PNG, TIFF, WebP, GIF and BMP are supported. In the web app, HEIC opens only
+in Safari and is saved as JPEG.
 
 ## Development
+
+PhotoWrench is built with Tauri 2: a Rust core shared by the desktop and web app, with a SvelteKit
+frontend. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code is structured, and
+[AGENTS.md](AGENTS.md) is the entry point for coding agents.
 
 Requirements: Rust (stable), Node.js 20+.
 
 ```bash
 npm install            # also enables the git hooks in .githooks/
 npm run tauri dev      # run the app in development mode
+npm run tauri build    # build the app and its installers for your system
 npm run check          # type-check the frontend
 npm run check:changes  # select local checks and reuse matching results
 npm run check:all      # force the full local suite, including workflow tests
@@ -89,7 +131,7 @@ Ordinary PRs, pushes and merges start no GitHub jobs.
 Request [platform checks](WORKFLOW.md#optional-platform-checks) with
 `npm run task:verify -- windows linux` or **Actions → Platform Checks → Run workflow**.
 
-### Contributing a change
+### Making a change (maintainers)
 
 Use one checkout with one writer at a time. Install Git and GitHub CLI, authenticate with
 `gh auth login`, and run `npm ci`. Choose a free [change spec](change-specs/README.md) ID.
@@ -121,10 +163,10 @@ are optional for ordinary PRs.
 See [release verification and recovery](WORKFLOW.md#release-verification-and-pages)
 for missing evidence, interrupted uploads, independent web deployments and rollback.
 
-## Usage
+## Contributing
 
-Open a folder with **⌘O**, double-click an image to edit it, save with **⌘S**.
-All shortcuts and features are described in [SPEC.md](SPEC.md).
+Bug reports and ideas are welcome as [issues](https://github.com/rphki/photowrench/issues). Pull requests
+are not accepted, but you are free to fork the project. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

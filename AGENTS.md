@@ -6,7 +6,7 @@ when the table says so, instead of scanning the code:
 | File | What it contains | Read it when |
 | --- | --- | --- |
 | [WORKFLOW.md](WORKFLOW.md) | Shared task commands, handoff, PR submission, checks and recovery. | Starting, resuming or submitting an implementation task, or changing the workflow. |
-| [README.md](README.md) | Short intro for users: download and installation, development commands, how to publish a release. | You need setup, build or release commands. |
+| [README.md](README.md) | What the app is for, web or desktop app, download and installation, development commands, how to publish a release. | You need setup, build or release commands. |
 | [SPEC.md](SPEC.md) | What the app does today: features, shortcuts, correction settings and defaults, save behaviour, known limitations. | You change or add behaviour, or need to know how something should work. |
 | [change-specs/](change-specs/README.md) | One spec per change (`PW-nnnn-<slug>.md`) or bug fix (`FIX-nnnn-<slug>.md`), naming rules and template. | You start or implement a change. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | High-level structure: stack, frontend/backend split, Tauri commands, `pwimg://` protocol, module responsibilities, correction pipeline and its invariants. | Always loaded (see import at the end). |
