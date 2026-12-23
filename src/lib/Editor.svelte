@@ -338,7 +338,7 @@
     <Brand />
     <span class="divider"></span>
     <button class="back" onclick={() => app.closeEditor()} title={t("editor.backTitle")} aria-label={t("editor.backTitle")}>
-      <Icon name="left" /><span>{t("editor.back")}</span>
+      <Icon name="up" /><span>{t("editor.back")}</span>
     </button>
     <span class="spacer"></span>
     <button
@@ -689,6 +689,9 @@
   }
   .spacer {
     flex: 1;
+  }
+  .back {
+    gap: 12px;
   }
   .nav {
     width: 44px;

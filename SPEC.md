@@ -77,7 +77,8 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
   length, auto crop), see below. The circled **?** at the right of each tool heading opens help
   directly below it across the width of the panel (higher up if the panel is too low, as on phones),
   for these two with the drawing from the start page. **Esc** closes help and keeps the editor open.
-- The header shows the file name and its position (*Image 1 of 8*).
+- The header shows the file name and its position (*Image 1 of 8*). A triangle pointing up leads to the
+  overview, triangles pointing left and right page.
 - **C** or *Show original* toggles between the corrected image and the original (before/after comparison).
 - Double-clicking a slider resets it to its default value.
 
