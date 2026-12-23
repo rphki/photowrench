@@ -132,7 +132,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/UpdateHint.svelte` | Bar offering to reload into a new version (web app). |
 | `service-worker/` | Service worker of the web app (own `tsconfig.json`, checked by `npm run check`). |
 | `lib/correction.ts` | `CorrectionSettings` and `CorrectionMapping` types (mirror Rust), defaults and ranges, `correctionMapping`, `solvePerspective`, `renderCorrected`, `saveCorrected`, `correctionKey` for dirty checks. |
-| `lib/Brand.svelte`, `lib/Icon.svelte` | App icon and name in the header (`static/pwa/header-icon.png`); line icons for buttons. |
+| `lib/Brand.svelte`, `lib/Icon.svelte` | App icon and name in the header (`static/pwa/header-icon.png`); icons for buttons. |
 | `lib/Browser.svelte` | Combined desktop grid with directory selection and scroll restoration, image-only paging indexes, size slider, resizable preview column, keyboard navigation, start page (pictures in `lib/assets/`). |
 | `lib/Preview.svelte` | Preview image and file/EXIF info of the selected image. |
 | `lib/Thumbnail.svelte` | Thumbnail in the grid, or a short text if it cannot be shown. |
