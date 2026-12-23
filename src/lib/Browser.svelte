@@ -6,6 +6,7 @@
   import Brand from "./Brand.svelte";
   import Icon from "./Icon.svelte";
   import Preview from "./Preview.svelte";
+  import Thumbnail from "./Thumbnail.svelte";
   import centerBloatImage from "./assets/center-bloat.svg";
   import edgeStretchImage from "./assets/edge-stretch.svg";
   import { t, tn } from "./i18n";
@@ -144,11 +145,6 @@
   }
 </script>
 
-{#snippet thumb(src: string, name: string)}
-  <!-- An empty URL means the thumbnail is still being made (web app): keep the space empty. -->
-  {#if src}<img {src} alt={name} loading="lazy" decoding="async" draggable="false" />{/if}
-{/snippet}
-
 {#snippet openButtons()}
   {#each platform.openModes as mode, i (mode)}
     <button class={{ primary: i === 0 }} onclick={() => app.chooseFolder(mode)} aria-label={openLabel(mode)}>
@@ -236,7 +232,7 @@
             >
               <div class="thumb">
                 {#if "modified" in image}
-                  {@render thumb(imageUrl(image, THUMB), image.name)}
+                  <Thumbnail src={imageUrl(image, THUMB)} alt={image.name} />
                 {:else}
                   <svg width="70%" viewBox="0 0 96 76" aria-hidden="true">
                     <path fill="#559acc" d="M3 15Q3 7 11 7H36L46 16H85Q93 16 93 24V60H3Z"/>
@@ -361,13 +357,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-  }
-  .thumb img {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
-    background: var(--placeholder);
   }
   .name {
     margin-top: 6px;

@@ -73,7 +73,7 @@ call `platform` from `#platform`, which implements `Platform` (`src/lib/platform
 | --- | --- | --- |
 | Selected by | `imports` in `package.json` (default) | `resolveId` plugin in `vite.config.js` (`--mode web`) |
 | Open | Tauri commands, folder dialog | `showDirectoryPicker` (Chromium desktop) or `<input type=file>` |
-| Image URLs | `pwimg://` | Blob URLs made with `createImageBitmap` + canvas (queue of 2, in memory) |
+| Image URLs | `pwimg://` | Blob URLs made with `createImageBitmap` + canvas (in memory; queue of 2, on phones 1, with retries) |
 | Mapping, line solver, EXIF | Tauri commands (native core) | WASM core on the main thread |
 | Export, face detection | Tauri commands | WASM core in `platform/renderWorker.ts` (module worker) |
 | Save | `save_corrected` (atomic write) | `createWritable` into the folder, else share sheet / download |
@@ -134,11 +134,12 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/Brand.svelte`, `lib/Icon.svelte` | App icon and name in the header (`static/pwa/header-icon.png`); line icons for buttons. |
 | `lib/Browser.svelte` | Combined desktop grid with directory selection and scroll restoration, image-only paging indexes, size slider, resizable preview column, keyboard navigation, start page (pictures in `lib/assets/`). |
 | `lib/Preview.svelte` | Preview image and file/EXIF info of the selected image. |
+| `lib/Thumbnail.svelte` | Thumbnail in the grid, or a short text if it cannot be shown. |
 | `lib/ProgressiveImage.svelte` | Shows the small cached image first, fades in the large one. |
 | `lib/Viewer.svelte` | Original-only modal over the mounted grid or editor. Platform.enterViewer restores webview focus after switching window modes and supplies its restore callback. Native `viewer-zoom` events and keyboard input share the same actions. |
 | `lib/viewerZoom.js` | Physical-pixel zoom steps and bounded layout around a normalized image center. Tested by `scripts/viewer-zoom.test.mjs`. |
 | `lib/Editor.svelte` | Editor view: correction panel, focal length from EXIF, guide line mode, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |
-| `lib/CorrectionCanvas.svelte` | WebGL2 canvas that renders the corrections live from a 2048 px texture; optional overlay snippet on top of the image. |
+| `lib/CorrectionCanvas.svelte` | WebGL2 canvas that renders the corrections live from a 2048 px texture; optional overlay snippet on top of the image. Redraws after a lost GPU context. |
 | `lib/GuideLines.svelte` | SVG overlay to draw and move perspective guide lines (preview pixel coordinates). |
 | `lib/FaceEditor.svelte` | SVG overlay to move, resize, rotate, add and remove the Center Bloat face ellipses. |
 | `lib/correctionShader.ts` | GLSL shaders for the GPU preview. |

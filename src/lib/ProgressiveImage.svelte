@@ -37,7 +37,7 @@
   {:else}
     <!-- An empty URL means the image is still being prepared (web app): show nothing yet. -->
     {#key low}
-      {#if low}<img class="low" src={low} {alt} draggable="false" onerror={() => (lowFailed = true)} />{/if}
+      {#if low && !lowFailed}<img class="low" src={low} {alt} draggable="false" onerror={() => (lowFailed = true)} />{/if}
     {/key}
     {#key high}
       {#if high}<img

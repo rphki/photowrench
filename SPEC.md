@@ -172,6 +172,7 @@ same corrections and settings. Images are processed on the device and never uplo
 
 - **Open:** *Open Folder…* (Chrome and Edge on desktop: folder view, overwrite and copies as on
   desktop) or *Open Images…* (file or photo picker; the picked images form the list).
+- An image that cannot be read or decoded is tried again a few times, then a short text replaces it.
 - **Save** without an opened folder: the corrected file is offered to *Share* (on iPhone, *Save
   Image* puts it into Photos) or to *Download*, named `<name>_corr.<ext>`.
 - HEIC opens only in Safari and is saved as JPEG; the iPhone photo picker hands over JPEG. Closing the tab with unsaved changes shows the
