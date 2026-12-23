@@ -491,7 +491,7 @@
     .start {
       justify-content: flex-start;
       gap: 32px;
-      padding: 32px 24px calc(28px + env(safe-area-inset-bottom));
+      padding: 32px 24px 28px;
     }
     .start h2 {
       font-size: 30px;
@@ -520,7 +520,7 @@
     .grid {
       grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
       gap: 6px;
-      padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+      padding: 8px;
     }
     .cell {
       width: auto;

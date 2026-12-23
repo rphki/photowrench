@@ -128,6 +128,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/api.ts` | Re-exports the platform types and `platform`, size constants, `imageUrl()`, `imageInfo()`. |
 | `lib/platform/` | Platform layer, see [above](#platform-layer-desktop-vs-web). |
 | `lib/dialogs.svelte.ts`, `lib/Dialog.svelte` | In-app dialog (web app). |
+| `lib/Footer.svelte` | Copyright line with a link to the author (web app). |
 | `lib/UpdateHint.svelte` | Bar offering to reload into a new version (web app). |
 | `service-worker/` | Service worker of the web app (own `tsconfig.json`, checked by `npm run check`). |
 | `lib/correction.ts` | `CorrectionSettings` and `CorrectionMapping` types (mirror Rust), defaults and ranges, `correctionMapping`, `solvePerspective`, `renderCorrected`, `saveCorrected`, `correctionKey` for dirty checks. |
