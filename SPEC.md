@@ -38,7 +38,10 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
   on Windows/Linux go up, restoring the child selection and previous scroll position.
 - Only images directly in the folder are listed (not recursive, hidden entries skipped),
   sorted by file name in natural order (`IMG_2` before `IMG_10`).
-- Thumbnail grid with a slider for the thumbnail size.
+- Without an open folder, a start page offers the open buttons and says what Edge Stretch Correction
+  and Center Bloat Correction are for.
+- The header shows the app icon and name, the open buttons, the folder with its number of folders
+  and images, and a slider for the thumbnail size.
 - Preview column on the right with an adjustable width (drag the splitter). It shows a larger
   preview of the selected image plus file and EXIF information (size, date, camera, lens,
   focal length, aperture, exposure time, ISO).
@@ -73,7 +76,8 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 - Correction panel with the sections Edge Stretch Correction, Perspective (currently hidden), Center Bloat Correction and General (focal
   length, auto crop), see below. The circled **?** at the right of each tool heading opens help
   directly below it across the width of the panel. **Esc** closes help and keeps the editor open.
-- **C** toggles between the corrected image and the original (before/after comparison).
+- The header shows the file name and its position (*Image 1 of 8*).
+- **C** or *Show original* toggles between the corrected image and the original (before/after comparison).
 - Double-clicking a slider resets it to its default value.
 
 ## Edge Stretch Correction
@@ -172,7 +176,7 @@ same corrections and settings. Images are processed on the device and never uplo
   Image* puts it into Photos) or to *Download*, named `<name>_corr.<ext>`.
 - HEIC opens only in Safari and is saved as JPEG; the iPhone photo picker hands over JPEG. Closing the tab with unsaved changes shows the
   browser's own warning.
-- **Phones** (narrow screens): no preview column, a tap opens an image, the correction panel sits
+- **Phones** (narrow screens): two header rows with large buttons, no preview column, a tap opens an image, the correction panel sits
   below the image, swiping the image pages, holding *Hold: original* shows the original.
 - **Install:** can be added to the home screen and then works offline. On Android, the installed
   app appears in the share sheet; a shared image opens in the editor.

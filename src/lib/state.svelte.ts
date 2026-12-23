@@ -20,6 +20,8 @@ const LAST_FOLDER = "photowrench.lastFolder";
 /** Central app state: opened folder, selection, view, unsaved changes. */
 class AppState {
   folder = $state<string | null>(null);
+  /** Picked images instead of a folder; `folder` is then a label with their number. */
+  picked = $state(false);
   images = $state<ImageEntry[]>([]);
   directories = $state<Directory[]>([]);
   directoryIndex = $state<number | null>(null);
@@ -154,6 +156,7 @@ class AppState {
       const opened = await open();
       if (!opened) return;
       this.folder = opened.folder;
+      this.picked = opened.picked ?? false;
       this.images = opened.images;
       this.directories = opened.directories ?? [];
       this.directoryIndex = this.images.length || !this.directories.length ? null : 0;

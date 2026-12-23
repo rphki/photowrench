@@ -67,11 +67,13 @@
     --border: #3a3a3c;
     --text: #e8e8ea;
     --muted: #9a9aa0;
-    --accent: #0a84ff;
-    --selection: rgba(10, 132, 255, 0.35);
+    --accent: #ff914d;
+    --on-accent: #1c1c1e;
+    --selection: rgba(255, 145, 77, 0.24);
     --placeholder: #2c2c2e;
     --danger: #ff6b6b;
     color-scheme: dark;
+    accent-color: var(--accent);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
     font-size: 13px;
     color: var(--text);
@@ -85,9 +87,9 @@
   :global(button) {
     font: inherit;
     color: var(--text);
-    background: #3a3a3c;
-    border: 1px solid #4a4a4e;
-    border-radius: 6px;
+    background: #38383b;
+    border: 1px solid transparent;
+    border-radius: 8px;
     padding: 4px 12px;
   }
   :global(button:hover:not(:disabled)) {
@@ -95,6 +97,52 @@
   }
   :global(button:disabled) {
     opacity: 0.4;
+  }
+  /* Header of overview and editor. */
+  :global(.toolbar) {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    box-sizing: border-box;
+    min-height: 72px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  :global(.toolbar button) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+  :global(button.primary) {
+    color: var(--on-accent);
+    background: var(--accent);
+    font-weight: 650;
+  }
+  :global(button.primary:hover:not(:disabled)) {
+    background: #ffa56d;
+  }
+  @media (max-width: 700px) {
+    :global(.toolbar) {
+      gap: 8px;
+      min-height: 0;
+      padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 12px
+        calc(12px + env(safe-area-inset-left));
+    }
+    :global(.toolbar button) {
+      height: 46px;
+      font-size: 16px;
+    }
   }
   .root {
     position: fixed;

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { FULL, PREVIEW, THUMB, imageInfo, imageUrl } from "./api";
   import { app, touchScreen } from "./state.svelte";
+  import Brand from "./Brand.svelte";
+  import Icon from "./Icon.svelte";
   import ProgressiveImage from "./ProgressiveImage.svelte";
   import CorrectionCanvas from "./CorrectionCanvas.svelte";
   import GuideLines from "./GuideLines.svelte";
@@ -327,15 +329,33 @@
 
 <div class="editor">
   <header class="toolbar">
-    <button onclick={() => app.closeEditor()} title={t("editor.backTitle")}>{t("editor.back")}</button>
+    <Brand />
+    <span class="divider"></span>
+    <button class="back" onclick={() => app.closeEditor()} title={t("editor.backTitle")} aria-label={t("editor.backTitle")}>
+      <Icon name="left" /><span>{t("editor.back")}</span>
+    </button>
     <span class="spacer"></span>
-    <button class="nav" onclick={() => app.step(-1)} disabled={app.selected === 0} title={t("editor.previous")}>◀</button>
-    <span class="title">
-      {app.current?.name}
-      {#if app.dirty}<span class="dirty" title={t("editor.unsaved")}>●</span>{/if}
-      <span class="pos">{app.selected + 1} / {app.images.length}</span>
-    </span>
-    <button class="nav" onclick={() => app.step(1)} disabled={app.selected >= app.images.length - 1} title={t("editor.next")}>▶</button>
+    <button
+      class="nav previous"
+      onclick={() => app.step(-1)}
+      disabled={app.selected === 0}
+      title={t("editor.previous")}
+      aria-label={t("editor.previous")}><Icon name="left" /></button
+    >
+    <div class="title">
+      <div class="file">
+        <span class="name" title={app.current?.name}>{app.current?.name}</span>
+        {#if app.dirty}<span class="dirty" title={t("editor.unsaved")}>●</span>{/if}
+      </div>
+      <div class="pos">{t("editor.position", { index: app.selected + 1, count: app.images.length })}</div>
+    </div>
+    <button
+      class="nav next"
+      onclick={() => app.step(1)}
+      disabled={app.selected >= app.images.length - 1}
+      title={t("editor.next")}
+      aria-label={t("editor.next")}><Icon name="right" /></button
+    >
     <span class="spacer"></span>
     <button
       class={["compare", { on: app.showOriginal }]}
@@ -347,10 +367,10 @@
       disabled={!app.active}
       title={t("editor.compareTitle")}
     >
-      {app.showOriginal ? t("editor.original") : touchScreen ? t("editor.holdForOriginal") : t("editor.corrected")}
+      {touchScreen ? t("editor.holdForOriginal") : app.showOriginal ? t("editor.showCorrected") : t("editor.showOriginal")}
     </button>
     <button
-      class="save"
+      class="save primary"
       onclick={() => app.save()}
       disabled={!app.active || app.saving}
       title={t("editor.saveTitle", { shortcut: saveShortcut })}
@@ -556,7 +576,7 @@
           </div>
           {#if app.faceMode}
             <p class="hint">{t("centerBloat.editHint")}</p>
-            <button class="done" onclick={() => (app.faceMode = false)}>{t("perspective.done")}</button>
+            <button class="done primary" onclick={() => (app.faceMode = false)}>{t("perspective.done")}</button>
           {/if}
         {/if}
         <label class="slider">
@@ -644,30 +664,59 @@
     flex-direction: column;
     height: 100%;
   }
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border);
-    background: var(--panel);
+  .divider {
+    width: 1px;
+    height: 32px;
+    background: var(--border);
   }
   .spacer {
     flex: 1;
   }
+  .nav {
+    width: 44px;
+    padding: 0;
+  }
+  .nav:not(:hover) {
+    background: transparent;
+  }
   .title {
-    font-weight: 600;
-    min-width: 200px;
+    min-width: 120px;
+    line-height: 1.3;
     text-align: center;
+  }
+  .file {
+    display: flex;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 650;
+  }
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .pos {
     color: var(--muted);
-    font-weight: normal;
-    margin-left: 8px;
   }
   .dirty {
     color: var(--accent);
-    margin-left: 4px;
+    margin-left: 6px;
+    font-size: 10px;
+    align-self: center;
+  }
+  /* Narrow windows: only the icon, so the header stays in one row. */
+  @media (max-width: 1100px) {
+    .toolbar {
+      flex-wrap: nowrap;
+    }
+    .toolbar :global(.brand h1) {
+      display: none;
+    }
+  }
+  @media (max-width: 900px) {
+    .back span {
+      display: none;
+    }
   }
   .body {
     flex: 1;
@@ -681,21 +730,20 @@
     min-width: 0;
   }
   .panel {
-    width: 280px;
+    box-sizing: border-box;
+    width: 320px;
     overflow-y: auto;
     flex: none;
     border-left: 1px solid var(--border);
     background: var(--panel);
-    padding: 12px 16px;
+    padding: 18px 20px;
   }
   h2 {
-    font-size: 13px;
+    font-size: 15px;
+    font-weight: 650;
     border-top: 1px solid var(--border);
-    padding-top: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--muted);
-    margin: 4px 0 12px;
+    padding-top: 18px;
+    margin: 4px 0 14px;
   }
   h2:first-child {
     border-top: none;
@@ -709,8 +757,8 @@
   }
   .help {
     flex: none;
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     border-color: currentColor;
     background: transparent;
@@ -744,36 +792,58 @@
   }
   .hint {
     color: var(--muted);
-    font-size: 12px;
-  }
-  .save:not(:disabled) {
-    border-color: var(--accent);
+    font-size: 13px;
+    line-height: 1.45;
   }
   .compare.on {
     color: var(--accent);
   }
   /* Phones: image on top, the correction panel as a sheet below it. */
   @media (max-width: 700px) {
+    /* First row: back, file name, save. Second row: previous, compare, next. */
     .toolbar {
-      gap: 6px;
-      padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px
-        calc(8px + env(safe-area-inset-left));
+      flex-wrap: wrap;
+      row-gap: 4px;
     }
-    /* Paging is by swiping the image. */
+    .toolbar::before {
+      content: "";
+      flex: 0 0 100%;
+      order: 1;
+    }
     .toolbar > .spacer,
-    .nav {
+    .divider,
+    .toolbar :global(.brand) {
       display: none;
+    }
+    .back {
+      width: 46px;
+      padding: 0;
     }
     .title {
-      flex: 1;
+      flex: 1 1 0;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 13px;
+      padding: 0 4px;
+      text-align: left;
     }
-    .pos {
-      display: none;
+    .file {
+      justify-content: flex-start;
+      font-size: 17px;
+    }
+    .previous,
+    .compare,
+    .next {
+      order: 2;
+    }
+    .toolbar .nav {
+      width: 56px;
+      background: #38383b;
+    }
+    .toolbar .compare {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .next {
+      order: 3;
     }
     .body {
       flex-direction: column;
@@ -788,8 +858,8 @@
       height: 42%;
       border-left: none;
       border-top: 1px solid var(--border);
-      border-radius: 12px 12px 0 0;
-      padding-bottom: calc(12px + env(safe-area-inset-bottom));
+      border-radius: 16px 16px 0 0;
+      padding: 18px 16px calc(12px + env(safe-area-inset-bottom));
     }
     .compare {
       user-select: none;
@@ -815,11 +885,26 @@
   .modes {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    margin-bottom: 16px;
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+  .modes button,
+  .lines button {
+    min-height: 40px;
+    border-color: #4a4a4e;
+    border-radius: 10px;
+    background: #323235;
+    font-size: 15px;
   }
   .modes button {
+    padding: 0 14px;
     text-align: left;
+  }
+  @media (max-width: 700px) {
+    .modes button,
+    .lines button {
+      min-height: 44px;
+    }
   }
   .lines {
     display: flex;
@@ -832,15 +917,16 @@
   .modes button.selected,
   .lines button.selected {
     border-color: var(--accent);
-    color: var(--accent);
+    background: #3d2c22;
+    color: #ffb185;
   }
   .slider,
   .focal {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    margin-bottom: 14px;
-    font-size: 12px;
+    gap: 8px;
+    margin-bottom: 16px;
+    font-size: 15px;
   }
   .slider span {
     display: flex;
@@ -852,10 +938,19 @@
   }
   .check {
     display: flex;
-    gap: 6px;
+    gap: 10px;
     align-items: center;
     margin-bottom: 18px;
-    font-size: 12px;
+    font-size: 15px;
+  }
+  .check input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+  .slider input {
+    height: 24px;
+    margin: 0;
   }
   .focal .row {
     display: flex;
@@ -864,20 +959,21 @@
   }
   .focal input {
     width: 64px;
+    font-size: 15px;
   }
   small {
     color: var(--muted);
   }
   .small {
-    font-size: 11px;
-    padding: 1px 8px;
+    font-size: 13px;
+    padding: 4px 10px;
   }
   .done {
     display: block;
     width: 100%;
-    padding: 6px 12px;
+    min-height: 40px;
     margin: 4px 0 20px;
-    border-color: var(--accent);
+    font-size: 15px;
   }
   .slider:has(input:disabled),
   .focal:has(input:disabled) {
@@ -888,7 +984,7 @@
     gap: 8px;
     align-items: center;
     justify-content: space-between;
-    font-size: 12px;
+    font-size: 13px;
     margin: 0 0 10px;
   }
   .line-status.warn {

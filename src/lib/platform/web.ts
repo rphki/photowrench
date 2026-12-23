@@ -292,7 +292,7 @@ function openFiles(picked: File[]): Opened | null {
     items.set(id, { file });
     return entryOf(id, file);
   });
-  return { folder: tn("web.picked", images.length), images };
+  return { folder: tn("web.picked", images.length), picked: true, images };
 }
 
 // --- Platform ----------------------------------------------------------------------------------
