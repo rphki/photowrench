@@ -35,7 +35,4 @@
     background: var(--panel);
     border-top: 1px solid var(--accent);
   }
-  .primary {
-    border-color: var(--accent);
-  }
 </style>

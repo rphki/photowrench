@@ -66,7 +66,4 @@
     justify-content: flex-end;
     gap: 8px;
   }
-  .primary {
-    border-color: var(--accent);
-  }
 </style>

@@ -57,6 +57,8 @@ export interface Opened {
   directories?: Directory[];
   /** Folder path or display name ("3 images" for picked files). */
   folder: string;
+  /** The list holds picked images; `folder` is a label with their number. */
+  picked?: boolean;
   images: ImageEntry[];
 }
 

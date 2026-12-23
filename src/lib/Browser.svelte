@@ -3,7 +3,11 @@
   import { THUMB, imageUrl, platform } from "./api";
   import type { Directory, ImageEntry, OpenMode } from "./platform/types";
   import { app, storedNumber, touchScreen } from "./state.svelte";
+  import Brand from "./Brand.svelte";
+  import Icon from "./Icon.svelte";
   import Preview from "./Preview.svelte";
+  import centerBloatImage from "./assets/center-bloat.svg";
+  import edgeStretchImage from "./assets/edge-stretch.svg";
   import { t, tn } from "./i18n";
 
   const THUMB_KEY = "photowrench.thumbSize";
@@ -145,24 +149,49 @@
   {#if src}<img {src} alt={name} loading="lazy" decoding="async" draggable="false" />{/if}
 {/snippet}
 
+{#snippet openButtons()}
+  {#each platform.openModes as mode, i (mode)}
+    <button class={{ primary: i === 0 }} onclick={() => app.chooseFolder(mode)} aria-label={openLabel(mode)}>
+      <Icon name={mode} />
+      <span class={{ long: platform.openModes.length === 1 }}>{openLabel(mode)}</span>
+      {#if platform.openModes.length === 1}<span class="short">{t("browser.open")}</span>{/if}
+    </button>
+  {/each}
+{/snippet}
+
+{#snippet tool(image: string, title: string, text: string)}
+  <div class="tool">
+    <img src={image} alt="" />
+    <div>
+      <h3>{title}</h3>
+      <p>{text}</p>
+    </div>
+  </div>
+{/snippet}
+
 <svelte:window onkeydown={onKeydown} onresize={() => (previewWidth = clampPreview(previewWidth))} />
 
 <div class={["browser", { dragging }]}>
   <header class="toolbar">
-    {#each platform.openModes as mode (mode)}
-      <button onclick={() => app.chooseFolder(mode)}>{openLabel(mode)}</button>
-    {/each}
-    {#if app.folder}
-      <span class="folder" title={app.folder}>{folderName(app.folder)}</span>
-      {#if folderCount}<span class="count">{tn("browser.folderCount", folderCount)}</span>{/if}
-      <span class="count">{tn("browser.imageCount", app.images.length)}</span>
+    <Brand />
+    {#if app.folder || app.error}
+      <span class="divider"></span>
+      {@render openButtons()}
     {/if}
-    <span class="spacer"></span>
-    <label class="slider" title={t("browser.thumbSize")}>
-      <span aria-hidden="true">▫︎</span>
-      <input type="range" min="80" max="400" step="10" bind:value={thumbSize} aria-label={t("browser.thumbSize")} />
-      <span aria-hidden="true" class="big">◻︎</span>
-    </label>
+    {#if app.folder}
+      <div class="folder" title={app.folder}>
+        <span class="folder-name">{folderName(app.folder)}</span>
+        {#if !app.picked}
+          <span class="count">
+            {[folderCount && tn("browser.folderCount", folderCount), tn("browser.imageCount", app.images.length)].filter(Boolean).join(" · ")}
+          </span>
+        {/if}
+      </div>
+      <label class="slider" title={t("browser.thumbSize")}>
+        <span>{t("browser.thumbSize")}</span>
+        <input type="range" min="80" max="400" step="10" bind:value={thumbSize} aria-label={t("browser.thumbSize")} />
+      </label>
+    {/if}
   </header>
 
   <div class="main" bind:this={main}>
@@ -170,12 +199,15 @@
       {#if app.error}
         <p class="empty error">{app.error}</p>
       {:else if !app.folder}
-        <div class="empty">
-          <p>{platform.kind === "web" ? t("web.start") : t("browser.start")}</p>
-          <div class="open-buttons">
-            {#each platform.openModes as mode (mode)}
-              <button onclick={() => app.chooseFolder(mode)}>{openLabel(mode)}</button>
-            {/each}
+        <div class="start">
+          <h2>{platform.kind === "web" ? t("web.start") : t("browser.start")}</h2>
+          <div class="open">
+            <div class="open-buttons">{@render openButtons()}</div>
+            {#if platform.kind === "web"}<p>{t("web.private")}</p>{/if}
+          </div>
+          <div class="tools">
+            {@render tool(edgeStretchImage, t("edgeStretch.title"), t("start.edgeStretch"))}
+            {@render tool(centerBloatImage, t("centerBloat.title"), t("start.centerBloat"))}
           </div>
         </div>
       {:else if app.loading}
@@ -222,18 +254,20 @@
       {/if}
     </div>
 
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="splitter" onpointerdown={startDrag} title={t("browser.resizePreview")}></div>
-
-    <aside class="preview" style:width="{previewWidth}px">
-      {#if app.directoryIndex !== null}
-        <p class="empty">{app.directories[app.directoryIndex]?.name}</p>
-      {:else if app.current}
-        <Preview entry={app.current} />
-      {:else}
-        <p class="empty">{t("browser.noSelection")}</p>
-      {/if}
-    </aside>
+    {#if app.folder}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="splitter" onpointerdown={startDrag} title={t("browser.resizePreview")}></div>
+  
+      <aside class="preview" style:width="{previewWidth}px">
+        {#if app.directoryIndex !== null}
+          <p class="empty">{app.directories[app.directoryIndex]?.name}</p>
+        {:else if app.current}
+          <Preview entry={app.current} />
+        {:else}
+          <p class="empty">{t("browser.noSelection")}</p>
+        {/if}
+      </aside>
+    {/if}
   </div>
 </div>
 
@@ -247,16 +281,20 @@
     cursor: col-resize;
     user-select: none;
   }
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border);
-    background: var(--panel);
+  .divider {
+    width: 1px;
+    height: 32px;
+    background: var(--border);
   }
   .folder {
-    font-weight: 600;
+    flex: 1 1 120px;
+    min-width: 0;
+    line-height: 1.3;
+  }
+  .folder-name {
+    display: block;
+    font-size: 16px;
+    font-weight: 650;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -264,20 +302,31 @@
   .count {
     color: var(--muted);
   }
-  .spacer {
-    flex: 1;
-  }
   .slider {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 10px;
+    margin-left: auto;
+    font-size: 14px;
     color: var(--muted);
   }
-  .slider .big {
-    font-size: 1.3em;
-  }
   .slider input {
-    width: 140px;
+    width: 150px;
+    margin: 0;
+  }
+  @media (max-width: 1200px) {
+    .slider span {
+      display: none;
+    }
+  }
+  /* Narrow windows: only the icon. */
+  @media (min-width: 701px) and (max-width: 920px) {
+    .toolbar :global(.brand h1) {
+      display: none;
+    }
+  }
+  .short {
+    display: none;
   }
   .main {
     flex: 1;
@@ -360,24 +409,124 @@
     text-align: center;
     padding: 40px 20px;
   }
+  .start {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 24px;
+    box-sizing: border-box;
+    min-height: 100%;
+    max-width: 984px;
+    margin: 0 auto;
+    padding: 32px;
+  }
+  .start h2 {
+    margin: 0;
+    font-size: 44px;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .start p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .open {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
   .open-buttons {
     display: flex;
-    gap: 8px;
-    justify-content: center;
     flex-wrap: wrap;
+    gap: 12px;
+  }
+  .open-buttons button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 52px;
+    padding: 0 24px;
+    border-radius: 12px;
+    font-size: 17px;
+  }
+  .tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 32px;
+    margin-top: 20px;
+    padding-top: 36px;
+    border-top: 1px solid var(--border);
+  }
+  .tool {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .tool img {
+    flex: none;
+    width: 112px;
+    height: 112px;
+    border-radius: 14px;
+  }
+  .tool h3 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 650;
   }
   /* Phones: grid only (no preview column), thumbnails fill the width. */
   @media (max-width: 700px) {
-    .toolbar {
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px
-        calc(8px + env(safe-area-inset-left));
+    .toolbar :global(.brand) {
+      flex: 1 0 auto;
     }
-    .toolbar .slider,
+    .toolbar .long,
+    .divider,
+    .slider,
     .splitter,
     .preview {
       display: none;
+    }
+    .toolbar .short {
+      display: inline;
+    }
+    .folder {
+      display: flex;
+      flex: 1 0 100%;
+      align-items: baseline;
+      gap: 10px;
+    }
+    /* Start page: the open button is at the bottom, within reach of the thumb. */
+    .start {
+      justify-content: flex-start;
+      gap: 32px;
+      padding: 32px 24px calc(28px + env(safe-area-inset-bottom));
+    }
+    .start h2 {
+      font-size: 30px;
+    }
+    .open {
+      order: 1;
+      gap: 16px;
+      margin-top: auto;
+      text-align: center;
+    }
+    .open-buttons button {
+      flex: 1 1 100%;
+      height: 56px;
+      font-size: 18px;
+    }
+    .tools {
+      grid-template-columns: 1fr;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .tool img {
+      width: 88px;
+      height: 88px;
     }
     .grid {
       grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
@@ -391,8 +540,5 @@
   }
   .empty.error {
     color: var(--danger);
-  }
-  .empty button {
-    margin-top: 8px;
   }
 </style>
