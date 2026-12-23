@@ -189,6 +189,8 @@ same corrections and settings. Images are processed on the device and never uplo
   app appears in the share sheet; a shared image opens in the editor.
 - **Updates:** starting the app online loads the newest version. If one is published while the app
   is open, a bar offers to reload; unsaved changes are asked about first.
+- **Footer:** copyright line with the current year and a link to https://rphki.com; hidden in the
+  editor on phones.
 
 ## Distribution
 

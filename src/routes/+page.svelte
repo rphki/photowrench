@@ -6,6 +6,7 @@
   import Viewer from "#lib/Viewer.svelte";
   import Dialog from "#lib/Dialog.svelte";
   import Editor from "#lib/Editor.svelte";
+  import Footer from "#lib/Footer.svelte";
   import UpdateHint from "#lib/UpdateHint.svelte";
   import { app } from "#lib/state.svelte.ts";
 
@@ -55,6 +56,7 @@
       <div class="view"><Editor /></div>
     {/if}
   </div>
+  {#if platform.kind === "web"}<Footer />{/if}
   <UpdateHint />
 </div>
 {#if app.viewer}<Viewer />{/if}
