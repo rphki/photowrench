@@ -142,11 +142,14 @@ def draft():
                 "Tag changed during upload")
         proof = f"<!-- photowrench {tag} {sha} {run} {web_hash} -->"
         print("Release verification record:", proof, flush=True)
+        # Always send the tag: without it GitHub replaces the tag of a draft with "untagged-...".
         api(endpoint, "PATCH", {
+            "tag_name": tag, "target_commitish": sha,
             "name": "PhotoWrench " + tag[1:],
             "body": "macOS universal DMG, Windows MSI and NSIS, Linux AppImage and deb.\n"
                     "Unsigned builds (macOS ad hoc only). See README for installation.\n\n" + proof,
         })
+        require(api(endpoint)["tag_name"] == tag, "Draft lost its version tag")
     except Exception:
         print("Upload failed. Inspect draft", release["html_url"], file=sys.stderr)
         current = api(endpoint)
