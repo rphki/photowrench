@@ -457,7 +457,7 @@
   }
   .tool img {
     flex: none;
-    width: 112px;
+    width: 168px;
     height: 112px;
     border-radius: 14px;
   }
@@ -514,7 +514,7 @@
       border: 0;
     }
     .tool img {
-      width: 88px;
+      width: 132px;
       height: 88px;
     }
     .grid {

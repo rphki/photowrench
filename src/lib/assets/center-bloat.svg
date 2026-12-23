@@ -1,5 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 144 640 640">
-<defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#e6d8c5"/><stop offset="1" stop-color="#c9b79f"/></linearGradient></defs>
-<rect width="640" height="960" fill="url(#s)"/><rect x="380" y="90" width="190" height="270" fill="#a8c6cf"/><path d="M380 300L450 220L510 280L570 240V360H380Z" fill="#6f8d78"/>
-<g transform="translate(300 470) scale(3)"><path d="M-62 -10Q-66 -86 0 -88Q66 -86 62 -10L68 74H-68Z" fill="#6b4128"/><path d="M-120 330Q-124 122 -60 104L0 92L60 104Q124 122 120 330Z" fill="#4f7d74"/><path d="M-22 50H22V100Q0 122 -22 100Z" fill="#efc3a0"/><ellipse rx="48" ry="60" cy="4" fill="#efc3a0"/><path d="M-50 2Q-56 -70 0 -72Q56 -70 50 2Q42 -34 8 -36Q-34 -36 -50 2Z" fill="#6b4128"/><path d="M-20 28Q0 46 20 28" stroke="#7a3b2e" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="-18" cy="2" r="4.5" fill="#2b2320"/><circle cx="18" cy="2" r="4.5" fill="#2b2320"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1000">
+<!-- A selfie from too close: nose and middle of the face are far too big, ears, hair and shoulders too small. -->
+<defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#e6d8c5"/><stop offset="1" stop-color="#c9b79f"/></linearGradient>
+<radialGradient id="f" cx=".5" cy=".56" r=".55"><stop stop-color="#f8d3b3"/><stop offset=".55" stop-color="#efc3a0"/><stop offset="1" stop-color="#d9a582"/></radialGradient>
+<radialGradient id="n" cx=".45" cy=".4" r=".62"><stop stop-color="#fde0c6"/><stop offset=".6" stop-color="#f1bd99"/><stop offset="1" stop-color="#dc9a78"/></radialGradient></defs>
+<rect width="1500" height="1000" fill="url(#s)"/><rect x="1130" y="90" width="250" height="300" fill="#a8c6cf"/><path d="M1130 320L1215 220L1290 300L1340 250L1380 290V390H1130Z" fill="#6f8d78"/>
+<!-- hair behind the head, shoulders, neck -->
+<path d="M480 420Q470 60 750 56Q1030 60 1020 420L1046 850H454Z" fill="#6b4128"/>
+<path d="M330 1000Q345 885 520 868L750 850L980 868Q1155 885 1170 1000Z" fill="#4f7d74"/>
+<path d="M660 800H840V880Q750 940 660 880Z" fill="#c98f6d"/>
+<!-- small ears, bulged face -->
+<ellipse cx="497" cy="470" rx="24" ry="46" fill="#d9a582"/><ellipse cx="1003" cy="470" rx="24" ry="46" fill="#d9a582"/>
+<path d="M750 130C600 130 520 250 500 420C478 610 560 900 750 900C940 900 1022 610 1000 420C980 250 900 130 750 130Z" fill="url(#f)"/>
+<path d="M494 450Q470 90 750 84Q1030 90 1006 450Q975 235 790 200Q560 215 494 450Z" fill="#6b4128"/>
+<ellipse cx="622" cy="668" rx="58" ry="50" fill="#e88f74" opacity=".3"/><ellipse cx="878" cy="668" rx="58" ry="50" fill="#e88f74" opacity=".3"/>
+<!-- eyes and brows -->
+<path d="M566 338Q616 304 672 326M828 326Q884 304 934 338" stroke="#5a3520" stroke-width="16" fill="none" stroke-linecap="round"/>
+<ellipse cx="628" cy="424" rx="32" ry="37" fill="#2b2320"/><ellipse cx="872" cy="424" rx="32" ry="37" fill="#2b2320"/><circle cx="639" cy="410" r="10" fill="#fff"/><circle cx="883" cy="410" r="10" fill="#fff"/>
+<!-- mouth -->
+<path d="M604 742Q750 868 896 742" stroke="#7a3b2e" stroke-width="24" fill="none" stroke-linecap="round"/>
+<!-- nose -->
+<path d="M706 400Q700 480 640 540H860Q800 480 794 400Q750 380 706 400Z" fill="#f3c7a5"/>
+<ellipse cx="636" cy="630" rx="62" ry="56" fill="#e5a684"/><ellipse cx="864" cy="630" rx="62" ry="56" fill="#e5a684"/>
+<ellipse cx="750" cy="594" rx="142" ry="122" fill="url(#n)"/>
+<ellipse cx="686" cy="678" rx="34" ry="19" fill="#8f4f3a"/><ellipse cx="814" cy="678" rx="34" ry="19" fill="#8f4f3a"/>
+<ellipse cx="712" cy="540" rx="40" ry="24" fill="#fff" opacity=".55"/>
 </svg>
