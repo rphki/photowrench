@@ -39,7 +39,7 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 - Only images directly in the folder are listed (not recursive, hidden entries skipped),
   sorted by file name in natural order (`IMG_2` before `IMG_10`).
 - Without an open folder, a start page offers the open buttons and says what Edge Stretch Correction
-  and Center Bloat Correction are for.
+  and Center Bloat Correction are for, each with a drawing of the problem.
 - The header shows the app icon and name, the open buttons, the folder with its number of folders
   and images, and a slider for the thumbnail size.
 - Preview column on the right with an adjustable width (drag the splitter). It shows a larger
@@ -75,7 +75,8 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
   **Esc** returns to the overview.
 - Correction panel with the sections Edge Stretch Correction, Perspective (currently hidden), Center Bloat Correction and General (focal
   length, auto crop), see below. The circled **?** at the right of each tool heading opens help
-  directly below it across the width of the panel. **Esc** closes help and keeps the editor open.
+  directly below it across the width of the panel (higher up if the panel is too low, as on phones),
+  for these two with the drawing from the start page. **Esc** closes help and keeps the editor open.
 - The header shows the file name and its position (*Image 1 of 8*).
 - **C** or *Show original* toggles between the corrected image and the original (before/after comparison).
 - Double-clicking a slider resets it to its default value.

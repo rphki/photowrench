@@ -9,6 +9,8 @@
   import FaceEditor from "./FaceEditor.svelte";
   import { t, tn } from "./i18n";
   import { features } from "./features";
+  import centerBloatImage from "./assets/center-bloat.svg";
+  import edgeStretchImage from "./assets/edge-stretch.svg";
   import {
     DEFAULT_FOCAL_LENGTH,
     EDGE_STRETCH_DEFAULTS,
@@ -213,6 +215,8 @@
   }
 
   type Tool = "edgeStretch" | "perspective" | "centerBloat";
+  /** Pictures of the problem each tool corrects, shown in its help. */
+  const helpImages: Partial<Record<Tool, string>> = { edgeStretch: edgeStretchImage, centerBloat: centerBloatImage };
   let panel: HTMLElement;
   let helpDialog: HTMLDialogElement;
   let help = $state<{ tool: Tool; button: HTMLButtonElement } | null>(null);
@@ -226,9 +230,11 @@
     // Scroll just enough to fit the help below its trigger, keeping the heading visible.
     const rect = button.getBoundingClientRect();
     helpDialog.style.maxHeight = "none";
-    const overflow = rect.bottom + 8 + helpDialog.getBoundingClientRect().height - bounds.bottom;
+    const height = helpDialog.getBoundingClientRect().height;
+    const overflow = rect.bottom + 8 + height - bounds.bottom;
     panel.scrollTop += Math.min(rect.top - bounds.top - 8, Math.max(0, Math.ceil(overflow)));
-    const top = button.getBoundingClientRect().bottom + 8;
+    // In a panel that is too low for the help (phones), let it reach up over the image.
+    const top = Math.min(button.getBoundingClientRect().bottom + 8, Math.max(8, bounds.bottom - height));
     helpDialog.style.top = `${top}px`;
     helpDialog.style.maxHeight = `${bounds.bottom - top}px`;
   }
@@ -662,6 +668,7 @@
       }}
     >
       {#if help}
+        {#if helpImages[help.tool]}<img src={helpImages[help.tool]} alt="" />{/if}
         <p>{t(`${help.tool}.hint`)}</p>
         <button onclick={() => helpDialog.close()}>{t("dialog.ok")}</button>
       {/if}
@@ -795,6 +802,15 @@
   }
   dialog::backdrop {
     background: #0005;
+  }
+  /* The fixed ratio reserves the height before the picture is loaded, for positionHelp(). */
+  dialog img {
+    display: block;
+    width: 100%;
+    max-width: 360px;
+    aspect-ratio: 3 / 2;
+    margin: 0 auto 12px;
+    border-radius: 8px;
   }
   dialog p {
     text-align: left;

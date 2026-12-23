@@ -138,7 +138,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/ProgressiveImage.svelte` | Shows the small cached image first, fades in the large one. |
 | `lib/Viewer.svelte` | Original-only modal over the mounted grid or editor. Platform.enterViewer restores webview focus after switching window modes and supplies its restore callback. Native `viewer-zoom` events and keyboard input share the same actions. |
 | `lib/viewerZoom.js` | Physical-pixel zoom steps and bounded layout around a normalized image center. Tested by `scripts/viewer-zoom.test.mjs`. |
-| `lib/Editor.svelte` | Editor view: correction panel, focal length from EXIF, guide line mode, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |
+| `lib/Editor.svelte` | Editor view: correction panel with tool help (pictures in `lib/assets/`), focal length from EXIF, guide line mode, before/after, paging, ⌘S; chooses GPU preview or CPU fallback. |
 | `lib/CorrectionCanvas.svelte` | WebGL2 canvas that renders the corrections live from a 2048 px texture; optional overlay snippet on top of the image. Redraws after a lost GPU context. |
 | `lib/GuideLines.svelte` | SVG overlay to draw and move perspective guide lines (preview pixel coordinates). |
 | `lib/FaceEditor.svelte` | SVG overlay to move, resize, rotate, add and remove the Center Bloat face ellipses. |
