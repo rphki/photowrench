@@ -165,7 +165,7 @@ function selection(paths) {
   return paths.length ? git('diff', '--cached', '--binary', '--', ...paths) : '';
 }
 
-function submit(name, task) {
+async function submit(name, task) {
   // A submission attempt either completes the task or reports a blocker.
   reminder(null);
   const [reviewed, notes, ...paths] = args;
@@ -186,7 +186,7 @@ function submit(name, task) {
   const tip = remote(name);
   if (tip) git('merge-base', '--is-ancestor', tip, 'HEAD');
   requireThat(!pr || pr.headRefOid === tip, 'Remote and PR head disagree. Inspect before retrying.');
-  const verification = localChecks('submit', paths);
+  const verification = await localChecks('submit', paths);
   requireThat(branch() === name && sha() === reviewed && selection(paths) === diff &&
     readFileSync(spec, 'utf8') === text,
     'Selection changed during checks. Review again.');
@@ -277,7 +277,7 @@ try {
   if (command === 'start') await start();
   else if (command === 'verify') await verify(name, task);
   else if (command === 'check') await check(name, task);
-  else if (command === 'submit' && task && name === branchFor(task.stem)) submit(name, task);
+  else if (command === 'submit' && task && name === branchFor(task.stem)) await submit(name, task);
   else throw new Error('Start or resume the task on its own branch first.');
 } catch (error) {
   console.error(error.message, '\nInspect git status and npm run task:check before retrying.');

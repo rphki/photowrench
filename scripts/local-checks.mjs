@@ -1,5 +1,5 @@
 // Selection is based on Git changes. Reuse depends on the contents actually checked.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync } from 'node:fs';
 import { hostname, homedir } from 'node:os';
@@ -9,7 +9,12 @@ import { pathToFileURL } from 'node:url';
 const front = ['types', 'viewer'];
 const native = ['native-fmt', 'native-lint', 'native-test'];
 const wasm = ['wasm-fmt', 'wasm-lint'];
-const all = [...front, ...native, ...wasm, 'workflow'];
+const core = [...front, ...native, ...wasm, 'workflow'];
+// Audits depend on newly published advisories, so their results are never reused.
+const audits = ['cargo-deny', 'npm-audit'];
+const all = [...core, ...audits];
+// Checks of one lane share build output and run in order. The lanes run in parallel.
+const lanes = [front, [...native, ...wasm], ['workflow'], audits];
 const fast = new Set(['types', 'native-fmt', 'native-lint', 'wasm-fmt', 'wasm-lint']);
 const cloudKeys = ['CI', 'CODESPACES', 'CODEX_CLOUD', 'CLAUDE_CODE_REMOTE', 'CURSOR_CLOUD_AGENT'];
 export const inCloud = () => cloudKeys.some(k => process.env[k] && process.env[k] !== 'false');
@@ -18,15 +23,17 @@ export function groups(path, special = false) {
   if (special) return all;
   if (['.gitignore', 'LICENSE', 'NOTICE'].includes(path) || path.endsWith('.md')) return [];
   const base = path.split('/').at(-1);
-  const config = /^(Cargo\.toml|build\.rs|package\.json|.*lock(?:\.json|\.yaml)?|.*\.config\..*|tsconfig.*\.json|rust-toolchain.*|tauri\.conf\.json|\.gitignore)$/;
-  if (config.test(base) || /(^|\/)\.(cargo|github|githooks)\//.test(path)) return all;
-  if (/^src\/lib\/i18n\/[^/]+\.json$/.test(path)) return all;
+  if (['Cargo.toml', 'Cargo.lock', 'deny.toml'].includes(base)) return [...core, 'cargo-deny'];
+  if (['package.json', 'package-lock.json'].includes(base)) return [...core, 'npm-audit'];
+  const config = /^(build\.rs|.*lock(?:\.json|\.yaml)?|.*\.config\..*|tsconfig.*\.json|rust-toolchain.*|tauri\.conf\.json|\.gitignore)$/;
+  if (config.test(base) || /(^|\/)\.(cargo|github|githooks)\//.test(path)) return core;
+  if (/^src\/lib\/i18n\/[^/]+\.json$/.test(path)) return core;
   if (path === 'src/lib/wasm/photowrench_wasm.d.ts') return [...front, ...wasm];
   if (/^(src|static)\//.test(path)) return front;
   if (path.startsWith('src-tauri/')) return native;
   if (path.startsWith('crates/core/')) return [...native, ...wasm];
   if (path.startsWith('crates/wasm/')) return wasm;
-  return all;
+  return core;
 }
 
 const git = (...args) => execFileSync('git', ['--literal-pathspecs', ...args], {
@@ -101,7 +108,8 @@ function plan(mode, selected, input) {
     }
   }
   const wanted = new Set(changes.flatMap(c => groups(c.path, c.special)));
-  const checks = all.filter(c => wanted.has(c) && (mode !== 'commit' || fast.has(c)));
+  const checks = all.filter(c => wanted.has(c) && (mode !== 'commit' || fast.has(c)) &&
+    (mode !== 'stop' || !audits.includes(c)));
   const conflict = mismatches.find(c => groups(c.path, c.special).some(g => checks.includes(g)));
   if (conflict) throw new Error('Working tree differs from the intended ' + mode +
     ' inputs at ' + JSON.stringify(conflict.path) + '. Align those inputs before retrying.');
@@ -170,7 +178,19 @@ export function nativeVerified() {
   } catch { return false; }
 }
 
-export function localChecks(mode, selected = [], input = '') {
+function runCheck(check) {
+  return new Promise(resolve => {
+    const child = spawn('bash', ['scripts/checks.sh', check], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.setEncoding('utf8').on('data', data => { output += data; });
+    }
+    child.on('error', error => resolve({ ok: false, output: error.message }));
+    child.on('close', code => resolve({ ok: code === 0, output: output.trimEnd() }));
+  });
+}
+
+export async function localChecks(mode, selected = [], input = '') {
   const checks = plan(mode, selected, input);
   const summary = { ran: [], reused: [], unavailable: [], outside: all.filter(c => !checks.includes(c)) };
   const report = () => Object.entries(summary).filter(([, list]) => list.length)
@@ -191,7 +211,12 @@ export function localChecks(mode, selected = [], input = '') {
       console.warn('WASM Clippy unavailable. Install with rustup target add wasm32-unknown-unknown.');
       return false;
     }
-    if (mode !== 'all' && before.reusable && hit(dir, c, before.keys[c])) {
+    if (c === 'cargo-deny' && !version('cargo', 'deny', '--version')) {
+      summary.unavailable.push(c);
+      console.warn('cargo deny unavailable. Install with cargo install cargo-deny --locked.');
+      return false;
+    }
+    if (mode !== 'all' && !audits.includes(c) && before.reusable && hit(dir, c, before.keys[c])) {
       summary.reused.push(c);
       return false;
     }
@@ -204,17 +229,23 @@ export function localChecks(mode, selected = [], input = '') {
   // Invalidate before execution, including a forced rerun that fails or is interrupted.
   for (const c of pending) rmSync(join(dir, c), { force: true });
   try {
-    for (const c of pending) {
-      console.log('==>', c);
-      execFileSync('bash', ['scripts/checks.sh', c], { stdio: 'inherit' });
-      summary.ran.push(c);
-    }
+    const failed = [];
+    await Promise.all(lanes.map(async lane => {
+      for (const c of lane.filter(c => pending.includes(c))) {
+        const { ok, output } = await runCheck(c);
+        console.log('==>', c, ok ? 'passed' : 'failed');
+        if (!ok && output) console.error(output);
+        (ok ? summary.ran : failed).push(c);
+      }
+    }));
+    summary.ran.sort((a, b) => all.indexOf(a) - all.indexOf(b));
+    if (failed.length) throw new Error('Failed: ' + failed.map(c => 'scripts/checks.sh ' + c).join(', '));
   } finally {
     const after = fingerprint(checks);
     if (JSON.stringify(before) !== JSON.stringify(after) ||
         JSON.stringify(plan(mode, selected, input)) !== JSON.stringify(checks))
       throw new Error('Check inputs changed while verifying. Review the changes and retry.');
-    if (after.reusable) for (const c of summary.ran) {
+    if (after.reusable) for (const c of summary.ran.filter(c => !audits.includes(c))) {
       const file = join(dir, c);
       const tmp = file + '.' + randomUUID();
       writeFileSync(tmp, after.keys[c]);
@@ -229,7 +260,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const mode = process.argv[2];
     if (!['all', 'review', 'commit', 'push', 'stop'].includes(mode)) throw new Error('Invalid check mode');
-    localChecks(mode, [], mode === 'push' ? readFileSync(0, 'utf8') : '');
+    await localChecks(mode, [], mode === 'push' ? readFileSync(0, 'utf8') : '');
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

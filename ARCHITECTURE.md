@@ -186,8 +186,8 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
 - `npm run tauri dev` for development, `npm run check` for the frontend type check.
 - `scripts/local-checks.mjs` selects checks from Git changes and shares results across
   `check:changes`, submission, Git hooks and Claude Stop. `scripts/checks.sh` executes
-  individual type, viewer, native and WASM formatting and lint, Rust test and workflow
-  checks. `check:all` forces a fresh full run. See the [selection table](WORKFLOW.md#local-verification).
+  individual type, viewer, native and WASM formatting and lint, Rust test, workflow and
+  audit checks. Independent groups run in parallel. `check:all` forces a fresh full run. See the [selection table](WORKFLOW.md#local-verification).
 - Separate content fingerprints in the Git directory under `photowrench-checks/` bind
   each check to its inputs and environment. Successful records are replaced atomically
   after input revalidation. Git hooks in `.githooks/` use the staged index for fast
