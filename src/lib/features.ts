@@ -20,4 +20,6 @@ function flag(name: Feature): boolean {
 
 export const features: Record<Feature, boolean> = {
   perspective: flag("perspective"),
+  /** The Diagonal mode of Edge Stretch Correction; without it the tool is a simple on/off setting. */
+  diagonal: flag("diagonal"),
 };

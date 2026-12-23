@@ -45,6 +45,7 @@
   "editor.savingFull": "Saving at full resolution…",
   "editor.noWebgl": "WebGL2 is not available, so the preview is computed on the CPU.",
   "edgeStretch.title": "Edge Stretch Correction",
+  "edgeStretch.enable": "Correct edges",
   "edgeStretch.modeGroup": "Correction type",
   "edgeStretch.mode.off": "Off",
   "edgeStretch.mode.offTitle": "No correction",

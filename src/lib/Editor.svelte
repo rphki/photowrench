@@ -438,17 +438,28 @@
 
     <aside class="panel" bind:this={panel}>
       {@render toolHeading("edgeStretch")}
-      <div class="modes" role="radiogroup" aria-label={t("edgeStretch.modeGroup")}>
-        {#each modes as m (m.value)}
-          <button
-            role="radio"
-            aria-checked={app.settings.edgeStretch.mode === m.value}
-            class={{ selected: app.settings.edgeStretch.mode === m.value }}
-            title={m.title}
-            onclick={() => setMode(m.value)}>{m.label}</button
-          >
-        {/each}
-      </div>
+      {#if features.diagonal}
+        <div class="modes" role="radiogroup" aria-label={t("edgeStretch.modeGroup")}>
+          {#each modes as m (m.value)}
+            <button
+              role="radio"
+              aria-checked={app.settings.edgeStretch.mode === m.value}
+              class={{ selected: app.settings.edgeStretch.mode === m.value }}
+              title={m.title}
+              onclick={() => setMode(m.value)}>{m.label}</button
+            >
+          {/each}
+        </div>
+      {:else}
+        <label class="check" title={t("edgeStretch.mode.hvTitle")}>
+          <input
+            type="checkbox"
+            checked={app.settings.edgeStretch.mode !== "off"}
+            onchange={(e) => setMode(e.currentTarget.checked ? "horizontal-vertical" : "off")}
+          />
+          {t("edgeStretch.enable")}
+        </label>
+      {/if}
 
       {#if app.settings.edgeStretch.mode === "horizontal-vertical"}
         <label class="slider">

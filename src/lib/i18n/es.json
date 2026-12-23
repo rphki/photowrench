@@ -45,6 +45,7 @@
   "editor.savingFull": "Guardando a resolución completa…",
   "editor.noWebgl": "WebGL2 no está disponible; la vista previa se calcula en la CPU.",
   "edgeStretch.title": "Edge Stretch Correction",
+  "edgeStretch.enable": "Corregir bordes",
   "edgeStretch.modeGroup": "Tipo de corrección",
   "edgeStretch.mode.off": "Desactivada",
   "edgeStretch.mode.offTitle": "Sin corrección",
