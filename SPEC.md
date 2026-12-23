@@ -176,6 +176,8 @@ same corrections and settings. Images are processed on the device and never uplo
   below the image, swiping the image pages, holding *Hold: original* shows the original.
 - **Install:** can be added to the home screen and then works offline. On Android, the installed
   app appears in the share sheet; a shared image opens in the editor.
+- **Updates:** starting the app online loads the newest version. If one is published while the app
+  is open, a bar offers to reload; unsaved changes are asked about first.
 
 ## Distribution
 

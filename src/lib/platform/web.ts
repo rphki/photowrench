@@ -5,8 +5,6 @@
  * computed in the browser, the export in a Web Worker (`renderWorker.ts`).
  */
 import { SvelteMap } from "svelte/reactivity";
-import { dev } from "$app/env";
-import { resolve } from "$app/paths";
 import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
 import { dialogs } from "../dialogs.svelte";
 import { t, tn } from "../i18n";
@@ -14,6 +12,7 @@ import init, * as core from "../wasm/photowrench_wasm.js";
 // One copy of the .wasm file for the page and the worker (the glue has no default URL, see
 // scripts/build-wasm.sh).
 import wasmUrl from "../wasm/photowrench_wasm_bg.wasm?url";
+import { onUpdateReady, registerServiceWorker } from "./serviceWorker";
 import type { ImageEntry, ImageInfo, Opened, Platform, SaveResult, SaveTarget } from "./types";
 
 // --- WebAssembly core on the main thread (small, fast calls) ---------------------------------
@@ -26,9 +25,7 @@ function wasm(): Promise<typeof core> {
 
 // --- Service worker (offline use, installation, Android share sheet) ---------------------------
 
-if (!dev && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register(`${resolve("/")}service-worker.js`).catch((e) => console.warn("service worker:", e));
-}
+registerServiceWorker();
 
 /** Must match `SHARE_CACHE` in `src/service-worker/index.ts`. */
 const SHARE_CACHE = "photowrench-share";
@@ -304,6 +301,7 @@ export const platform: Platform = {
   kind: "web",
   enterViewer: null,
   popupZoomMenu: null,
+  onUpdateReady,
   remembersFolder: false,
   // Folders need the File System Access API (Chromium on desktop).
   openModes: showDirectoryPicker && !matchMedia("(pointer: coarse)").matches ? ["folder", "images"] : ["images"],

@@ -79,6 +79,10 @@ call `platform` from `#platform`, which implements `Platform` (`src/lib/platform
 | Save | `save_corrected` (atomic write) | `createWritable` into the folder, else share sheet / download |
 | Dialogs, close guard | native dialogs, window close event | `Dialog.svelte` (`dialogs.svelte.ts`), `beforeunload` |
 
+A new service worker waits after installing, so an open page keeps the files of its version.
+`platform/serviceWorker.ts` checks for updates (start, return to foreground, hourly) and reports a
+waiting version through `platform.onUpdateReady` (`null` on the desktop) to `UpdateHint.svelte`.
+
 Web-only pieces: `static/manifest.webmanifest` and `static/pwa/` (icons, rendered by
 `scripts/pwa-icons.cjs`), `src/service-worker/` (pre-cache per build version, network-first page,
 Android `share_target` POST → cache → `?share-target`, picked up by `platform.sharedImages()`).
@@ -124,6 +128,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/api.ts` | Re-exports the platform types and `platform`, size constants, `imageUrl()`, `imageInfo()`. |
 | `lib/platform/` | Platform layer, see [above](#platform-layer-desktop-vs-web). |
 | `lib/dialogs.svelte.ts`, `lib/Dialog.svelte` | In-app dialog (web app). |
+| `lib/UpdateHint.svelte` | Bar offering to reload into a new version (web app). |
 | `service-worker/` | Service worker of the web app (own `tsconfig.json`, checked by `npm run check`). |
 | `lib/correction.ts` | `CorrectionSettings` and `CorrectionMapping` types (mirror Rust), defaults and ranges, `correctionMapping`, `solvePerspective`, `renderCorrected`, `saveCorrected`, `correctionKey` for dirty checks. |
 | `lib/Browser.svelte` | Combined desktop grid with directory selection and scroll restoration, image-only paging indexes, size slider, resizable preview column, keyboard navigation. |

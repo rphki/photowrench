@@ -13,6 +13,7 @@ async function openFolder(path: string): Promise<Opened> {
 
 export const platform: Platform = {
   kind: "desktop",
+  onUpdateReady: null,
   remembersFolder: true,
 
   async enterViewer(onZoom) {

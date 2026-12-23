@@ -6,6 +6,7 @@
   import Viewer from "#lib/Viewer.svelte";
   import Dialog from "#lib/Dialog.svelte";
   import Editor from "#lib/Editor.svelte";
+  import UpdateHint from "#lib/UpdateHint.svelte";
   import { app } from "#lib/state.svelte.ts";
 
   onMount(() => {
@@ -47,10 +48,15 @@
 </svelte:head>
 
 <!-- The overview stays in the DOM so the scroll position and loaded thumbnails are kept. -->
-<div class={["view", { hidden: app.view !== "browse" }]}><Browser /></div>
-{#if app.view === "edit"}
-  <div class="view"><Editor /></div>
-{/if}
+<div class="root">
+  <div class="views">
+    <div class={["view", { hidden: app.view !== "browse" }]}><Browser /></div>
+    {#if app.view === "edit"}
+      <div class="view"><Editor /></div>
+    {/if}
+  </div>
+  <UpdateHint />
+</div>
 {#if app.viewer}<Viewer />{/if}
 <Dialog />
 
@@ -90,8 +96,19 @@
   :global(button:disabled) {
     opacity: 0.4;
   }
-  .view {
+  .root {
     position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .views {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .view {
+    position: absolute;
     inset: 0;
   }
   .hidden {

@@ -79,6 +79,11 @@ export interface Platform {
   /** Desktop photo viewer. Returns a callback restoring the previous window state. */
   enterViewer: ((onZoom: (action: ZoomAction) => void) => Promise<() => Promise<void>>) | null;
   popupZoomMenu: (() => Promise<void>) | null;
+  /**
+   * Web app: calls `listener` when a newer version is ready, with a function that reloads into it.
+   * Returns a function to unsubscribe.
+   */
+  onUpdateReady: ((listener: (reload: () => void) => void) => () => void) | null;
   /** Language detected by the platform, if it knows better than `navigator.languages`. */
   uiLanguage(): Promise<string | undefined>;
 
