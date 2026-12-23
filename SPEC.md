@@ -82,13 +82,19 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 
 ## Edge Stretch Correction
 
-Modes (comparable to DxO ViewPoint):
+Off by default when an image is opened. *Correct edges* switches it on. It works cylindrically, along
+the horizontal axis only, so vertical lines stay straight. Meant for group photos with people at the
+left and right edges.
 
-| Mode | Effect | Settings |
-| --- | --- | --- |
-| Off | No correction (default when an image is opened) | – |
-| Horizontal/Vertical | Cylindrical: works along the horizontal axis only, vertical lines stay straight. Meant for group photos with people at the left and right edges. | *Horizontal* 0–200 (default 100: proportions at the edge preserved), *Vertical* 0–100 (default 0: squeezes content at the left/right edges vertically) |
-| Diagonal | Spherical/radial: works in all directions from the center. Meant for subjects stretched towards the corners. | *Intensity* 0–200 (default 150) |
+| Setting | Range | Default | Effect |
+| --- | --- | --- | --- |
+| Horizontal | 0–200 | 100 | 100 preserves the proportions at the edge. |
+| Vertical | 0–100 | 0 | Squeezes content at the left/right edges vertically. |
+
+A second mode, *Diagonal*, is currently switched off (feature flag `diagonal` in
+`src/lib/features.json`). When switched on, buttons for Off, Horizontal/Vertical and Diagonal replace
+the checkbox. Diagonal works spherically, in all directions from the center, for subjects stretched
+towards the corners; *Intensity* 0–200 (default 150).
 
 ## Perspective
 
