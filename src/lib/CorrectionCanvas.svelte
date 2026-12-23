@@ -35,6 +35,10 @@
   let imageSize = $state<{ width: number; height: number } | null>(null);
   let ready = $state(false);
   let failed = $state(false);
+  /** URL of a small image that failed to load; it is hidden instead of showing a broken icon. */
+  let failedLow = $state("");
+  /** Counts restored GPU contexts; each one needs the texture again. */
+  let restored = $state(0);
 
   let gl: WebGL2RenderingContext | null = null;
   let program: WebGLProgram | null = null;
@@ -85,12 +89,35 @@
 
   $effect(() => {
     if (!init()) unsupported();
+    // Phones take the GPU context away, e.g. in the background. The canvas would then show a
+    // broken image icon: hide it (`ready`) and draw again once the context is back.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const giveUp = () => {
+      if (document.visibilityState === "visible") unsupported();
+      else timer = setTimeout(giveUp, 5000);
+    };
+    const onLost = (e: Event) => {
+      e.preventDefault(); // allows the browser to restore it
+      ready = false;
+      clearTimeout(timer);
+      timer = setTimeout(giveUp, 5000);
+    };
+    const onRestored = () => {
+      clearTimeout(timer);
+      if (init()) restored++;
+      else unsupported();
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
+    canvas.addEventListener("webglcontextrestored", onRestored);
     const observer = new ResizeObserver(([entry]) => {
       box = { width: entry.contentRect.width, height: entry.contentRect.height };
     });
     observer.observe(stage);
     return () => {
       observer.disconnect();
+      clearTimeout(timer);
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
       gl?.getExtension("WEBGL_lose_context")?.loseContext();
     };
   });
@@ -98,6 +125,7 @@
   // Load the image and upload it as a texture.
   $effect(() => {
     const url = src;
+    restored;
     // "" = the web app is still preparing the image; the effect runs again when it is ready.
     if (!gl || failed || !url) return;
     ready = false;
@@ -105,7 +133,8 @@
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
-      if (cancelled || !gl) return;
+      // While the context is lost, `restored` triggers another load.
+      if (cancelled || !gl || gl.isContextLost()) return;
       const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
       let source: TexImageSource = img;
       if (img.naturalWidth > max || img.naturalHeight > max) {
@@ -185,8 +214,8 @@
 </script>
 
 <div class="stage" bind:this={stage}>
-  {#if !ready && low}
-    <img class="low" src={low} {alt} draggable="false" />
+  {#if !ready && low && low !== failedLow}
+    <img class="low" src={low} {alt} draggable="false" onerror={() => (failedLow = low)} />
   {/if}
   <div
     class={["frame", { hidden: !ready }]}

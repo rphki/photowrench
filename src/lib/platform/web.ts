@@ -86,6 +86,24 @@ let picker: HTMLInputElement | null = null;
 /** Up to this total size, picked files are copied into memory (see `pickFiles`). */
 const COPY_LIMIT = 400 * 1024 * 1024;
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Copies a picked file into memory. Reading can fail briefly on Android, so it tries again; if
+ * the file stays unreadable, the original is kept (decoding tries once more later).
+ */
+async function copied(file: File): Promise<File> {
+  for (const delay of [200, 800, 0]) {
+    try {
+      return new File([await file.arrayBuffer()], file.name, { type: file.type, lastModified: file.lastModified });
+    } catch (error) {
+      console.warn("Reading failed:", file.name, error);
+      if (delay) await wait(delay);
+    }
+  }
+  return file;
+}
+
 /** Opens a native file picker; resolves with the picked files (empty if cancelled). */
 function pickFiles(): Promise<File[]> {
   return new Promise((resolve) => {
@@ -104,15 +122,10 @@ function pickFiles(): Promise<File[]> {
       // once the picker is gone. A copy in memory stays readable.
       const total = files.reduce((sum, f) => sum + f.size, 0);
       if (total > COPY_LIMIT) return resolve(files);
-      try {
-        resolve(
-          await Promise.all(
-            files.map(async (f) => new File([await f.arrayBuffer()], f.name, { type: f.type, lastModified: f.lastModified })),
-          ),
-        );
-      } catch {
-        resolve(files);
-      }
+      // One after the other, to keep the memory peak low; each file succeeds or fails on its own.
+      const copies: File[] = [];
+      for (const file of files) copies.push(await copied(file));
+      resolve(copies);
     };
     input.oncancel = () => {
       input.remove();
@@ -127,18 +140,33 @@ function pickFiles(): Promise<File[]> {
 /** Ready URLs by `id|modified|size`. Reactive, so `imageUrl` callers update when one is ready. */
 const urls = new SvelteMap<string, string>();
 const pending = new Set<string>();
-const queue: (() => Promise<void>)[] = [];
+let queue: (() => Promise<void>)[] = [];
 let running = 0;
+/** Counts image lists; results for an earlier list are dropped. */
+let generation = 0;
+/** Phones have little memory for decoded photos (about 200 MB for 50 MP): one at a time there. */
+const PARALLEL = matchMedia("(pointer: coarse)").matches ? 1 : 2;
+/** Decoding can fail briefly, e.g. when memory is short: pauses in ms before the next attempts. */
+const RETRY_DELAYS = [500, 1500, 4000];
 /** Marks an image the browser cannot decode; makes <img> fail so the UI shows its error. */
 const BROKEN = "data:,";
 
+// Images that failed get another chance when the user returns to the app.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  for (const [key, url] of [...urls]) if (url === BROKEN) urls.delete(key);
+});
+
 function revokeAll() {
+  generation++;
+  queue = [];
+  pending.clear();
   for (const url of urls.values()) if (url.startsWith("blob:")) URL.revokeObjectURL(url);
   urls.clear();
 }
 
 function runQueue() {
-  while (running < 2 && queue.length > 0) {
+  while (running < PARALLEL && queue.length > 0) {
     const job = queue.shift()!;
     running++;
     job().finally(() => {
@@ -146,6 +174,32 @@ function runQueue() {
       runQueue();
     });
   }
+}
+
+/** Queues making the URL for `key`; failed attempts go back to the end of the queue. */
+function prepare(key: string, file: File, size: number, attempt = 0) {
+  const list = generation;
+  queue.push(async () => {
+    let url: string;
+    try {
+      const blob = await scaled(file, size);
+      if (list !== generation) return;
+      url = URL.createObjectURL(blob);
+    } catch (error) {
+      if (list !== generation) return;
+      console.warn("Decoding failed:", file.name, error);
+      if (attempt < RETRY_DELAYS.length) {
+        setTimeout(() => {
+          if (list === generation) prepare(key, file, size, attempt + 1);
+        }, RETRY_DELAYS[attempt]);
+        return;
+      }
+      url = BROKEN;
+    }
+    pending.delete(key);
+    urls.set(key, url);
+  });
+  runQueue();
 }
 
 /** A decoded image that can be drawn on a canvas; `close` frees it. */
@@ -182,14 +236,17 @@ async function decode(file: Blob): Promise<Decoded> {
 
 async function scaled(file: File, size: number): Promise<Blob> {
   const bitmap = await decode(file);
-  const f = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * f));
-  canvas.height = Math.max(1, Math.round(bitmap.height * f));
-  const ctx = canvas.getContext("2d")!;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bitmap.source, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
+  try {
+    const f = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * f));
+    canvas.height = Math.max(1, Math.round(bitmap.height * f));
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap.source, 0, 0, canvas.width, canvas.height);
+  } finally {
+    bitmap.close();
+  }
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/jpeg", 0.88),
   );
@@ -365,16 +422,7 @@ export const platform: Platform = {
     }
     if (!pending.has(key)) {
       pending.add(key);
-      queue.push(async () => {
-        try {
-          urls.set(key, URL.createObjectURL(await scaled(found.file, size)));
-        } catch {
-          urls.set(key, BROKEN);
-        } finally {
-          pending.delete(key);
-        }
-      });
-      runQueue();
+      prepare(key, found.file, size);
     }
     return "";
   },
