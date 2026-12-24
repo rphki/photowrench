@@ -88,6 +88,9 @@ pub enum Msg {
     NameTaken,
     RenameFailed,
     TrashFailed,
+    FolderNameInvalid,
+    TransferFailed,
+    UndoFailed,
     // Menu
     MenuFile,
     MenuEdit,
@@ -117,6 +120,9 @@ impl Msg {
             NameTaken => "backend.nameTaken",
             RenameFailed => "backend.renameFailed",
             TrashFailed => "backend.trashFailed",
+            FolderNameInvalid => "backend.folderNameInvalid",
+            TransferFailed => "backend.transferFailed",
+            UndoFailed => "backend.undoFailed",
             MenuFile => "menu.file",
             MenuEdit => "menu.edit",
             MenuView => "menu.view",
@@ -198,15 +204,21 @@ pub fn zoom_menu<R: Runtime>(app: &AppHandle<R>, enabled: bool) -> tauri::Result
 }
 
 /// Context menu of an image in the overview. The frontend handles the shortcuts.
-pub fn image_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+pub fn image_menu<R: Runtime>(app: &AppHandle<R>, marked: bool) -> tauri::Result<Menu<R>> {
     let menu = Menu::new(app)?;
     let trash_key = if cfg!(target_os = "macos") {
         "⌘⌫"
     } else {
         t("key.delete")
     };
+    let mark = if marked {
+        "menu.imageUnmark"
+    } else {
+        "menu.imageMark"
+    };
     for (action, label, key) in [
         ("open", "menu.imageOpen", t("key.enter")),
+        ("mark", mark, "M"),
         ("rename", "menu.imageRename", "F2"),
         ("trash", "menu.imageTrash", trash_key),
     ] {
@@ -400,6 +412,9 @@ mod tests {
             NameTaken,
             RenameFailed,
             TrashFailed,
+            FolderNameInvalid,
+            TransferFailed,
+            UndoFailed,
             MenuFile,
             MenuEdit,
             MenuView,

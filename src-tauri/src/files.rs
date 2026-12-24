@@ -1,30 +1,57 @@
-//! File actions of the overview: rename an image and move it to the system trash.
+//! File actions of the overview: rename images and move them to the system trash.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::i18n::{Msg, tr, tr_with};
+use crate::relocate::{Undo, exists, file_name, is_case_change, relocate};
 
 /// Renames an image inside its folder and returns the new path. The extension stays; an existing
 /// file is never replaced.
 pub fn rename(path: &Path, stem: &str) -> Result<PathBuf, String> {
+    let dest = renamed(path, stem)?;
+    if dest == path {
+        return Ok(dest);
+    }
+    if exists(&dest) && !is_case_change(path, &dest) {
+        return Err(tr_with(Msg::NameTaken, file_name(&dest)));
+    }
+    std::fs::rename(path, &dest).map_err(|e| tr_with(Msg::RenameFailed, e))?;
+    Ok(dest)
+}
+
+/// Renames images of one folder, each to its new name without the extension. All or none; the
+/// images may take each other's names.
+pub fn rename_all(files: &[(PathBuf, String)]) -> Result<Undo, String> {
+    let key = |path: &Path| file_name(path).to_lowercase();
+    let old: HashSet<_> = files.iter().map(|(path, _)| key(path)).collect();
+    let mut new = HashSet::new();
+    let mut moves = Vec::new();
+    for (path, stem) in files {
+        let dest = renamed(path, stem)?;
+        let taken = exists(&dest) && !old.contains(&key(&dest));
+        if taken || !new.insert(key(&dest)) {
+            return Err(tr_with(Msg::NameTaken, file_name(&dest)));
+        }
+        moves.push((path.clone(), dest));
+    }
+    relocate(&moves).map_err(|e| tr_with(Msg::RenameFailed, e))?;
+    Ok(Undo {
+        files: moves.into_iter().map(|(from, to)| (to, from)).collect(),
+        created: None,
+    })
+}
+
+/// `path` with the new name `stem`, the extension stays.
+fn renamed(path: &Path, stem: &str) -> Result<PathBuf, String> {
     let stem = stem.trim();
     if !is_valid_stem(stem) {
         return Err(tr(Msg::NameInvalid).into());
     }
-    let name = match path.extension() {
-        Some(ext) => format!("{stem}.{}", ext.to_string_lossy()),
-        None => stem.to_string(),
-    };
-    let dest = path.with_file_name(&name);
-    if dest == path {
-        return Ok(dest);
-    }
-    // symlink_metadata also sees dangling links.
-    if dest.symlink_metadata().is_ok() && !is_case_change(path, &dest) {
-        return Err(tr_with(Msg::NameTaken, name));
-    }
-    std::fs::rename(path, &dest).map_err(|e| tr_with(Msg::RenameFailed, e))?;
-    Ok(dest)
+    Ok(match path.extension() {
+        Some(ext) => path.with_file_name(format!("{stem}.{}", ext.to_string_lossy())),
+        None => path.with_file_name(stem),
+    })
 }
 
 /// Moves an image to the trash. Fails instead of deleting it where there is no trash.
@@ -42,16 +69,8 @@ pub fn trash(path: &Path) -> Result<(), String> {
         .map_err(|e| tr_with(Msg::TrashFailed, e))
 }
 
-/// `img.jpg` → `IMG.jpg` on a file system that ignores case: the target "exists", but it is the
-/// same file.
-fn is_case_change(from: &Path, to: &Path) -> bool {
-    let lower = |p: &Path| p.file_name().map(|n| n.to_string_lossy().to_lowercase());
-    lower(from) == lower(to)
-        && matches!((from.canonicalize(), to.canonicalize()), (Ok(a), Ok(b)) if a == b)
-}
-
 /// A leading dot would hide the image. Windows forbids more characters and some device names.
-fn is_valid_stem(stem: &str) -> bool {
+pub fn is_valid_stem(stem: &str) -> bool {
     let forbidden = if cfg!(windows) { "/\\:*?\"<>|" } else { "/\\:" };
     !stem.is_empty()
         && !stem.starts_with('.')
@@ -103,6 +122,26 @@ mod tests {
 
         let upper = rename(&new, "BEACH v1.2").unwrap();
         assert_eq!(std::fs::read_to_string(&upper).unwrap(), "one");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn renames_many_at_once() {
+        let dir = crate::relocate::test_folder("rename-all", &["b.jpg", "a.JPG", "other.jpg"]);
+        let to = |names: [&str; 2]| {
+            let files = [dir.join("b.jpg"), dir.join("a.JPG")];
+            files
+                .into_iter()
+                .zip(names.map(String::from))
+                .collect::<Vec<_>>()
+        };
+        for names in [["other", "y"], ["x", "a/b"], ["x", "x"]] {
+            assert!(rename_all(&to(names)).is_err(), "{names:?}");
+        }
+        let undo = rename_all(&to(["Trip_01", "b"])).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("b.JPG")).unwrap(), "a.JPG");
+        undo.run().unwrap();
+        assert!(dir.join("a.JPG").exists() && dir.join("b.jpg").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -4,6 +4,7 @@
   import { layout, nextScale, pinch, scrollPixels } from "#lib/viewerZoom.js";
   import type { ZoomAction } from "#lib/platform/types.ts";
   import { app, isTrashKey } from "#lib/state.svelte.ts";
+  import Icon from "#lib/Icon.svelte";
   import { t } from "#lib/i18n/index.ts";
 
   let dialog: HTMLDialogElement;
@@ -145,6 +146,14 @@
       return;
     }
     if (modified) return;
+    if (e.key.toLowerCase() === "m" && platform.files && app.view === "browse") {
+      if (!e.repeat && !paging && !closing) {
+        app.toggleMark();
+        // The last marked image was unmarked while only marked ones were shown.
+        if (!app.current) void close();
+      }
+      return;
+    }
     if (e.key === "Escape" || e.key === " ") {
       e.preventDefault();
       if (!e.repeat) void close();
@@ -211,6 +220,9 @@
         />
       {/if}
     {/key}
+    {#if app.marked.has(entry.name)}
+      <span class="marked" role="img" aria-label={t("mark.marked")}><Icon name="check" /></span>
+    {/if}
   {/if}
 </dialog>
 
@@ -243,6 +255,20 @@
   }
   dialog.idle {
     cursor: none;
+  }
+  .marked {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    display: flex;
+    padding: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    pointer-events: none;
+  }
+  .marked :global(svg) {
+    stroke-width: 3;
   }
   img {
     position: absolute;

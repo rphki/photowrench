@@ -2,6 +2,7 @@
   import { onMount, untrack } from "svelte";
   import { asset } from "$app/paths";
   import { platform } from "#lib/api.ts";
+  import Arrange from "#lib/Arrange.svelte";
   import Browser from "#lib/Browser.svelte";
   import Viewer from "#lib/Viewer.svelte";
   import Dialog from "#lib/Dialog.svelte";
@@ -56,11 +57,13 @@
 </svelte:head>
 
 <!-- The overview stays in the DOM so the scroll position and loaded thumbnails are kept. -->
-<div class="root">
+<div class={["root", { desktop: platform.kind === "desktop" }]}>
   <div class="views">
     <div class={["view", { hidden: app.view !== "browse" }]}><Browser /></div>
     {#if app.view === "edit"}
       <div class="view"><Editor /></div>
+    {:else if app.view === "arrange"}
+      <div class="view"><Arrange /></div>
     {/if}
   </div>
   {#if platform.kind === "web"}<Footer />{/if}
@@ -140,6 +143,72 @@
   }
   :global(button.primary:hover:not(:disabled)) {
     background: #ffa56d;
+  }
+  /* Slim header, text fields and buttons of the desktop app. */
+  .root.desktop {
+    font-size: 14px;
+  }
+  :global(.bar) {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 52px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    font-size: 14px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  :global(.bar button) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 9px;
+    white-space: nowrap;
+  }
+  :global(.bar button:not(.primary, .soft, :hover)) {
+    background: none;
+  }
+  :global(.bar button.icon) {
+    width: 36px;
+    padding: 0;
+  }
+  :global(.bar button.on) {
+    color: var(--accent);
+  }
+  :global(.bar .spacer) {
+    flex: 1;
+  }
+  :global(.bar select) {
+    height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 9px;
+    font: inherit;
+    color: var(--text);
+    background: #2a2a2e;
+  }
+  :global(:where(.desktop input:not([type="range"], [type="checkbox"]))) {
+    box-sizing: border-box;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid #4a4a50;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 15px;
+    color: var(--text);
+    background: var(--bg);
+  }
+  :global(:where(.desktop :focus-visible)) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   @media (max-width: 700px) {
     :global(.toolbar) {

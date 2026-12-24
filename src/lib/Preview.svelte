@@ -1,9 +1,13 @@
 <script lang="ts">
-  import { PREVIEW, THUMB, formatBytes, imageInfo, imageUrl, type ImageEntry, type ImageInfo } from "./api";
+  import { PREVIEW, THUMB, formatBytes, imageInfo, imageUrl, platform, type ImageEntry, type ImageInfo } from "./api";
   import ProgressiveImage from "./ProgressiveImage.svelte";
+  import Icon from "./Icon.svelte";
+  import { app } from "./state.svelte";
   import { formatDateTime, t } from "./i18n";
 
   let { entry }: { entry: ImageEntry } = $props();
+
+  const desktop = platform.files !== null;
 
   let info = $state<ImageInfo | null>(null);
 
@@ -27,7 +31,7 @@
 
   const rows = $derived.by(() => {
     const r: [string, string | undefined][] = [
-      [t("info.file"), entry.name],
+      [t("info.file"), desktop ? undefined : entry.name],
       [t("info.size"), formatBytes(entry.size)],
       [t("info.dimensions"), info?.width && info?.height ? `${info.width} × ${info.height}` : undefined],
       [t("info.taken"), formatDate(info?.dateTaken)],
@@ -45,8 +49,12 @@
   });
 </script>
 
-<div class="preview">
+<div class={["preview", { desktop }]}>
   <ProgressiveImage low={imageUrl(entry, THUMB)} high={imageUrl(entry, PREVIEW)} alt={entry.name} />
+  {#if desktop}
+    <h2 title={entry.name}>{entry.name}</h2>
+    <button class="primary" onclick={() => app.openEditor()}><Icon name="edit" size={18} />{t("info.edit")}</button>
+  {/if}
   <dl>
     {#each rows as [label, value] (label)}
       <dt>{label}</dt>
@@ -61,6 +69,42 @@
   }
   .preview :global(.progressive) {
     width: 100%;
+  }
+  .desktop {
+    padding: 16px;
+  }
+  .desktop :global(.progressive) {
+    overflow: hidden;
+    border-radius: 10px;
+  }
+  h2 {
+    overflow: hidden;
+    margin: 16px 0 14px;
+    font-size: 16px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+  .desktop dl {
+    display: block;
+    margin-top: 20px;
+    font-size: 14px;
+  }
+  .desktop dt {
+    font-size: 12px;
+  }
+  .desktop dd {
+    margin: 1px 0 12px;
   }
   dl {
     display: grid;
