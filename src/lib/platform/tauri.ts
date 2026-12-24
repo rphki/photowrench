@@ -1,4 +1,5 @@
 /** Desktop platform: Tauri commands, the `pwimg://` protocol and native dialogs. */
+import { getName, getVersion } from "@tauri-apps/api/app";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -21,6 +22,11 @@ export const platform: Platform = {
   kind: "desktop",
   onUpdateReady: null,
   remembersFolder: true,
+
+  about: {
+    info: async () => ({ name: await getName(), version: await getVersion() }),
+    close: () => getCurrentWindow().close(),
+  },
 
   async enterViewer(onZoom) {
     const win = getCurrentWindow();

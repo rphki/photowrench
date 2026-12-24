@@ -99,6 +99,7 @@ Layout switches to phone mode by CSS below 700 px; touch behaviour (`touchScreen
 | `main.rs` | Entry point, calls `photowrench_lib::run()`. |
 | `lib.rs` | Registers plugin, state, `pwimg` protocol, the localized desktop menu and all `#[tauri::command]`s. Heavy work runs in `spawn_blocking`. |
 | `i18n.rs` | Detects the UI language from the system (`sys-locale`), backend messages (`Msg`, `tr`, `tr_with`) and a localized copy of Tauri's default menu, with texts from the shared `src/lib/i18n/*.json`. |
+| `about.rs` | Opens the About window (frontend route `/about`, own capability `capabilities/about.json` with the allowed links, opened by `tauri-plugin-opener`). |
 | `library.rs` | Supported extensions, `scan_folder` (canonical folder, parent and naturally sorted child directories separate from images), `subfolders` and `drives` for the folder tree, `read_info` (opens the file, parsing is in the core). |
 | `imaging.rs` | `load_oriented` / `load_for_save` (file or HEIC via `sips`, then `codec`), thumbnail/preview cache, `pwimg://` handler, `is_allowed`. |
 | `files.rs` | `rename`, `rename_all` (keep the extension, never replace a file) and `trash` (fails where there is no trash). |
@@ -110,7 +111,7 @@ Layout switches to phone mode by CSS below 700 px; touch behaviour (`touchScreen
 **File associations** are platform configuration next to `tauri.conf.json`: `tauri.macos.conf.json`
 (rank `Alternate`) and `tauri.linux.conf.json` (MIME types). On Windows, Tauri's associations would replace
 the default app, so `tauri.windows.conf.json` adds `OpenWithProgids` entries through
-`windows/open-with.nsh` (NSIS) and `windows/open-with.wxs` (MSI). Keep the extensions in step with
+`windows/open-with.nsh` (NSIS). Keep the extensions in step with
 `IMAGE_EXTENSIONS` in `library.rs`.
 
 ## Core (`crates/core/src/`) and WASM wrapper (`crates/wasm/src/lib.rs`)
@@ -144,7 +145,10 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/api.ts` | Re-exports the platform types and `platform`, size constants, `imageUrl()`, `imageInfo()`. |
 | `lib/platform/` | Platform layer, see [above](#platform-layer-desktop-vs-web). |
 | `lib/dialogs.svelte.ts`, `lib/Dialog.svelte` | In-app dialog (web app). |
-| `lib/Footer.svelte` | Copyright line with a link to the author (web app). |
+| `routes/about/+page.svelte`, `lib/About.svelte` | Content of the About window (desktop). |
+| `lib/Licenses.svelte` | List of third-party licenses, in the About window and the web app's footer. |
+| `lib/base.css` | Colors, font and buttons shared by the pages. |
+| `lib/Footer.svelte` | Copyright line with a link to the author, third-party licenses (web app). |
 | `lib/UpdateHint.svelte` | Bar offering to reload into a new version (web app). |
 | `service-worker/` | Service worker of the web app (own `tsconfig.json`, checked by `npm run check`). |
 | `lib/correction.ts` | `CorrectionSettings` and `CorrectionMapping` types (mirror Rust), defaults and ranges, `correctionMapping`, `solvePerspective`, `renderCorrected`, `saveCorrected`, `correctionKey` for dirty checks. |
@@ -232,6 +236,11 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
   release publication to a main-branch dispatch pinned to the published SHA. Manual
   dispatch rebuilds main or a verified release. Only the final job has Pages write
   access. The workflow serializes deployments and rejects stale requests.
+- **Third-party licenses:** `npm run build` and `npm run build:site` end with `scripts/licenses.mjs`, which writes
+  `third-party-licenses.json` into the finished frontend. It combines `cargo-about` (Rust crates of all desktop
+  targets, or of the WASM crate), the npm packages in the bundle (recorded by a plugin in `vite.config.js`), the
+  Rust standard library and `third-party/` (components added by hand). The build stops at a license that is not
+  accepted in `about.toml`. AppImage and MSI are not built, because they would ship GPL, LGPL and MS-RL code.
 - Config: `src-tauri/tauri.conf.json`, permissions in `src-tauri/capabilities/default.json`.
 - `.github/workflows/dependencies.yml` runs `cargo deny` (`deny.toml`) and `npm audit`, and
   the Linux and Web platform checks for Dependabot PRs. `.github/workflows/codeql.yml` runs the

@@ -1,0 +1,20 @@
+# Configuration for cargo-about (https://embarkstudios.github.io/cargo-about/), which collects the
+# licenses of the Rust crates for the list of third-party licenses (scripts/licenses.mjs).
+
+# The approved licenses, for npm packages and the entries in third-party/ as well. The build stops
+# at any other one. Keep in step with deny.toml. Never add GPL, LGPL or an unclear license without
+# asking the maintainer.
+accepted = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Unicode-3.0",
+    "Zlib",
+    # Unmodified dependencies of Tauri. The list links to their source code.
+    "MPL-2.0",
+]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+private = { ignore = true }

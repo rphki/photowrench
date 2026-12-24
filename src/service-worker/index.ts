@@ -17,6 +17,8 @@ import { assets, immutable } from "$app/manifest";
 import { version } from "$app/env";
 
 const CACHE = `photowrench-${version}`;
+/** Written into the finished build by `scripts/licenses.mjs`. */
+const LICENSES = "third-party-licenses.json";
 /** Must match `SHARE_CACHE` in `src/lib/platform/web.ts`. */
 const SHARE_CACHE = "photowrench-share";
 
@@ -24,7 +26,7 @@ const SHARE_CACHE = "photowrench-share";
 const url = (path: string) => new URL(path.replace(/^\//, ""), self.registration.scope).href;
 const APP = url("");
 // The page itself bypasses the HTTP cache, which may still hold the previous version.
-const PRECACHE = [new Request(APP, { cache: "reload" }), ...immutable.map((f) => url(f.path)), ...assets.map((f) => url(f.path))];
+const PRECACHE = [new Request(APP, { cache: "reload" }), ...immutable.map((f) => url(f.path)), ...assets.map((f) => url(f.path)), url(LICENSES)];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));

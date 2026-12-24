@@ -58,8 +58,8 @@ Download the desktop app from the
 | System | File |
 | --- | --- |
 | macOS (Apple Silicon and Intel) | `PhotoWrench_<version>_universal.dmg` |
-| Windows | `PhotoWrench_<version>_x64-setup.exe` or `PhotoWrench_<version>_x64_en-US.msi` |
-| Linux | `PhotoWrench_<version>_amd64.AppImage` or `.deb` |
+| Windows | `PhotoWrench_<version>_x64-setup.exe` |
+| Linux (Debian, Ubuntu and relatives) | `PhotoWrench_<version>_amd64.deb` |
 
 The app is not signed with Apple or Microsoft, so the system shows a warning the first time you start it.
 This is common for open-source software without a developer certificate and only needs to be confirmed once.
@@ -85,14 +85,7 @@ Click *More info* and then *Run anyway*.
 
 **Linux**
 
-Make the AppImage executable and start it:
-
-```bash
-chmod +x PhotoWrench_*.AppImage
-./PhotoWrench_*.AppImage
-```
-
-Or install the `.deb` package: `sudo apt install ./PhotoWrench_*_amd64.deb`.
+Install the package: `sudo apt install ./PhotoWrench_*_amd64.deb`.
 
 **Note:** HEIC/HEIF images (the iPhone's default format) can currently only be opened and saved on macOS.
 On Windows and Linux, JPEG, PNG, TIFF, WebP, GIF and BMP are supported. In the web app, HEIC opens only
@@ -104,7 +97,8 @@ PhotoWrench is built with Tauri 2: a Rust core shared by the desktop and web app
 frontend. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code is structured, and
 [AGENTS.md](AGENTS.md) is the entry point for coding agents.
 
-Requirements: Rust (stable), Node.js 20+.
+Requirements: Rust (stable), Node.js 20+. Builds of the app also need
+`cargo install cargo-about --locked --features cli`, for the [list of third-party licenses](third-party/README.md).
 
 ```bash
 npm install            # also enables the git hooks in .githooks/
@@ -158,7 +152,7 @@ are optional for ordinary PRs.
    `git tag v0.2.0 && git push origin v0.2.0`. Alternatively select the reviewed branch
    under **Actions → Release → Run workflow**. The manual path derives the tag from the version.
 3. Wait for **Release** to verify the frontend, all three desktop platforms, Web and the dependencies.
-   Both entry points always run the full suite. Check the SHA and all five installers
+   Both entry points always run the full suite. Check the SHA and all three installers
    in the completed draft. Never publish a draft marked INCOMPLETE.
 4. Check **Security → Code scanning** for open CodeQL findings. The release does not stop on them.
 5. Under **Releases**, edit the notes and **keep the hidden photowrench comment**.
@@ -179,13 +173,18 @@ Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 ## Author
 
-PhotoWrench is made by Raphael Kirchner: [rphki.com](https://rphki.com)
+PhotoWrench is made by Raphael Kirchner.
+
+- Built with AI agents. I teach how in workshops: [rphki.com](https://rphki.com)
+- Consulting for your own software and AI projects: [customwebcode.com](https://customwebcode.com)
 
 ## License
 
 The source code is licensed under [Apache-2.0](LICENSE).
 
 The application icon in [`src-tauri/icons/`](src-tauri/icons/) (and its copies `static/favicon.png` and `static/pwa/`) is excluded: Copyright 2026 Raphael Kirchner, all rights reserved (see [its license](src-tauri/icons/LICENSE) and [NOTICE](NOTICE)). Forks and redistributed builds must use their own icon, for example via `npx tauri icon path/to/your-icon.svg -o src-tauri/icons`.
+
+The licenses of the libraries in the app are listed under *About PhotoWrench → Third-Party Licenses*, in the web app in the footer.
 
 ## Trademarks
 

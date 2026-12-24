@@ -193,7 +193,8 @@ maintainer's Tauri and Rust projects.
 - CodeQL findings do not fail the run. They are listed under **Security → Code scanning**.
   Resolve them before publishing a release.
 - `cargo deny` also checks licenses and sources against `deny.toml`. Discuss a new license
-  before allowing it. Install the tool with `cargo install cargo-deny --locked`.
+  before allowing it, and keep `about.toml` in step. Builds stop at any other license, also of npm
+  packages and of the components in [third-party/](third-party/README.md). Install the tool with `cargo install cargo-deny --locked`.
 - Dependabot skips `wasm-bindgen`. Update the crate, the CLI version in
   `.github/actions/build-web/action.yml` and the committed declarations together.
 - Pin new actions to a commit SHA with the version as a comment.
@@ -254,7 +255,7 @@ tests, platform packaging on Linux, macOS and Windows, WASM lint, a fresh compar
 of the generated TypeScript declarations, a production Pages build, both dependency
 audits and a finished CodeQL scan. Local results
 and optional checks cannot waive any of these. Only the last job creates a draft.
-Verify its commit and downloads (universal DMG, AppImage, deb, MSI and NSIS installer).
+Verify its commit and downloads (universal DMG, deb and NSIS installer).
 Publishing remains a separate human decision. Preserve the final HTML comment in the
 notes, including the version, commit, successful run ID and web digest.
 

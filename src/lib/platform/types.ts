@@ -131,6 +131,8 @@ export interface Platform {
    * Returns a function to unsubscribe.
    */
   onUpdateReady: ((listener: (reload: () => void) => void) => () => void) | null;
+  /** Name and version of the app and closing of the About window (desktop). */
+  readonly about: { info(): Promise<{ name: string; version: string }>; close(): Promise<void> } | null;
   /** Language detected by the platform, if it knows better than `navigator.languages`. */
   uiLanguage(): Promise<string | undefined>;
 

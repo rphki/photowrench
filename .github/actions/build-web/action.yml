@@ -16,7 +16,7 @@ runs:
         key: wasm
     - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
       with:
-        tool: wasm-bindgen@0.2.130
+        tool: wasm-bindgen@0.2.130,cargo-about@0.9.3
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: lts/*
@@ -31,6 +31,6 @@ runs:
         git diff --exit-code HEAD -- src/lib/wasm/photowrench_wasm.d.ts
     - if: inputs.build == 'true'
       shell: bash
-      run: npx vite build --mode web
+      run: npm run build:site
       env:
         BASE_PATH: /${{ github.event.repository.name }}

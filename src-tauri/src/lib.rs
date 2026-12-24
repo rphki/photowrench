@@ -1,3 +1,4 @@
+mod about;
 mod files;
 mod i18n;
 mod imaging;
@@ -490,13 +491,22 @@ pub fn run() {
     builder
         .menu(i18n::menu)
         .on_menu_event(|app, event| {
-            if let Some(action) = event.id().as_ref().strip_prefix("zoom-") {
+            if event.id().as_ref() == about::ID {
+                about::open(app);
+            } else if let Some(action) = event.id().as_ref().strip_prefix("zoom-") {
                 let _ = app.emit("viewer-zoom", action);
             } else if let Some(action) = event.id().as_ref().strip_prefix("image-") {
                 let _ = app.emit("image-action", action);
             }
         })
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                about::close(window.app_handle());
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
+        // Opens links in the browser, limited to those of the About window (capabilities/about.json).
+        .plugin(tauri_plugin_opener::init())
         .manage(OpenFolder::default())
         .manage(LastChange::default())
         .manage(OpenRequest(Mutex::new(request)))

@@ -3,7 +3,7 @@
 //! backend always agree. English is the base language and the fallback.
 //!
 //! The texts are not defined here: frontend and backend share the dictionaries in
-//! `src/lib/i18n/<lang>.json`. Backend keys start with `backend.`, `menu.` or `about.`.
+//! `src/lib/i18n/<lang>.json`. Backend keys start with `backend.` or `menu.`.
 
 // Some menu and HEIC messages are only used on macOS.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use tauri::menu::{
-    AboutMetadata, HELP_SUBMENU_ID, Menu, MenuItem, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID,
+    HELP_SUBMENU_ID, Menu, MenuItem, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID,
 };
 use tauri::{AppHandle, Runtime};
 
@@ -97,7 +97,6 @@ pub enum Msg {
     MenuView,
     MenuWindow,
     MenuHelp,
-    AboutLicense,
 }
 
 impl Msg {
@@ -128,7 +127,6 @@ impl Msg {
             MenuView => "menu.view",
             MenuWindow => "menu.window",
             MenuHelp => "menu.help",
-            AboutLicense => "about.license",
         }
     }
 }
@@ -178,8 +176,6 @@ pub fn tr(msg: Msg) -> &'static str {
 pub fn tr_with(msg: Msg, detail: impl std::fmt::Display) -> String {
     tr(msg).replace("{detail}", &detail.to_string())
 }
-
-const COPYRIGHT: &str = "Copyright 2026 Raphael Kirchner";
 
 /// Shortcuts are handled by the viewer, so plain digits never intercept editor input.
 /// Show the same shortcuts in both the menu bar and the fullscreen context menu.
@@ -234,21 +230,23 @@ pub fn image_menu<R: Runtime>(app: &AppHandle<R>, marked: bool) -> tauri::Result
     Ok(menu)
 }
 
+/// "About PhotoWrench" in the UI language, for the menu item and the window.
+pub fn about_title<R: Runtime>(app: &AppHandle<R>) -> String {
+    t("menu.about").replace("{app}", &app.package_info().name)
+}
+
 /// Localized desktop menu with viewer-only zoom controls.
 pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
-    let pkg = app.package_info();
-    let name = pkg.name.clone();
+    let name = app.package_info().name.clone();
     let named = |key: &'static str| t(key).replace("{app}", &name);
-    let about_metadata = AboutMetadata {
-        name: Some(name.clone()),
-        version: Some(pkg.version.to_string()),
-        // An empty string hides the build number (CFBundleVersion), which would repeat the version.
-        short_version: Some(String::new()),
-        copyright: Some(format!("{COPYRIGHT}\n{}", tr(Msg::AboutLicense))),
-        // Set explicitly: outside an app bundle (dev runs) macOS would show a generic icon.
-        icon: app.default_window_icon().cloned(),
-        ..Default::default()
-    };
+    // Opens the window in `about.rs`: the native panels have no links or buttons.
+    let about = MenuItem::with_id(
+        app,
+        crate::about::ID,
+        named("menu.about"),
+        true,
+        None::<&str>,
+    )?;
 
     let window_menu = Submenu::with_id_and_items(
         app,
@@ -271,11 +269,7 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         true,
         &[
             #[cfg(not(target_os = "macos"))]
-            &PredefinedMenuItem::about(
-                app,
-                Some(&named("menu.about")),
-                Some(about_metadata.clone()),
-            )?,
+            &about,
         ],
     )?;
 
@@ -288,11 +282,7 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 name.clone(),
                 true,
                 &[
-                    &PredefinedMenuItem::about(
-                        app,
-                        Some(&named("menu.about")),
-                        Some(about_metadata),
-                    )?,
+                    &about,
                     &PredefinedMenuItem::separator(app)?,
                     &PredefinedMenuItem::services(app, Some(t("menu.services")))?,
                     &PredefinedMenuItem::separator(app)?,
@@ -420,7 +410,6 @@ mod tests {
             MenuView,
             MenuWindow,
             MenuHelp,
-            AboutLicense,
         ] {
             assert!(en.contains_key(msg.key()), "{msg:?}");
         }

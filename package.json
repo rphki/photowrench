@@ -9,9 +9,10 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && node scripts/licenses.mjs build",
     "build:wasm": "bash scripts/build-wasm.sh",
-    "build:web": "npm run build:wasm && vite build --mode web",
+    "build:web": "npm run build:wasm && npm run build:site",
+    "build:site": "vite build --mode web && node scripts/licenses.mjs build-web",
     "dev:web": "vite dev --mode web",
     "preview:web": "vite preview --mode web",
     "preview": "vite preview",
@@ -23,7 +24,7 @@
     "task:verify": "node scripts/task.mjs verify",
     "task:check": "node scripts/task.mjs check",
     "task:submit": "node scripts/task.mjs submit",
-    "test:workflow": "node --test scripts/task.test.mjs",
+    "test:workflow": "node --test scripts/task.test.mjs scripts/licenses.test.mjs",
     "check:changes": "node scripts/local-checks.mjs review",
     "check:all": "node scripts/local-checks.mjs all"
   },
