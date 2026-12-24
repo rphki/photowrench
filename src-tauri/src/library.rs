@@ -41,11 +41,64 @@ pub struct Directory {
     name: String,
 }
 
+impl Directory {
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn new(path: &Path, name: impl Into<String>) -> Self {
+        Directory {
+            path: path.to_string_lossy().into_owned(),
+            name: name.into(),
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct Listing {
     folder: String,
     directories: Vec<Directory>,
     pub images: Vec<ImageEntry>,
+}
+
+/// Drives with their names, for the folder tree.
+pub fn drives() -> Vec<(PathBuf, String)> {
+    #[cfg(windows)]
+    return ('C'..='Z')
+        .map(|letter| (PathBuf::from(format!("{letter}:\\")), format!("{letter}:")))
+        .collect();
+    #[cfg(not(windows))]
+    {
+        let user = std::env::var("USER").unwrap_or_default();
+        let parents = if cfg!(target_os = "macos") {
+            vec!["/Volumes".to_string()]
+        } else {
+            vec![format!("/media/{user}"), format!("/run/media/{user}")]
+        };
+        let mut drives: Vec<_> = parents
+            .iter()
+            .filter_map(|parent| std::fs::read_dir(parent).ok())
+            .flat_map(|entries| entries.flatten())
+            .map(|entry| (entry.path(), entry.file_name().to_string_lossy().into()))
+            .collect();
+        drives.sort();
+        if !cfg!(target_os = "macos") {
+            drives.push(("/".into(), "/".into()));
+        }
+        drives
+    }
+}
+
+/// Subfolders for the folder tree, sorted like in the overview.
+pub fn subfolders(dir: &Path) -> std::io::Result<Vec<Directory>> {
+    let mut directories: Vec<_> = std::fs::read_dir(dir)?
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| Directory::new(&entry.path(), entry.file_name().to_string_lossy()))
+        .filter(|dir| !dir.name.starts_with('.'))
+        .collect();
+    directories.sort_by_key(|dir| natural_key(&dir.name));
+    Ok(directories)
 }
 
 /// List immediate children only. The caller passes a canonical directory path.
@@ -191,6 +244,8 @@ mod tests {
         }
         let listing = scan_folder(&dir).unwrap();
         let child = scan_folder(&dir.join("Trip10")).unwrap();
+        let tree = subfolders(&dir).unwrap();
+        let tree: Vec<_> = tree.iter().map(|d| d.name.as_str()).collect();
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(
             listing
@@ -208,6 +263,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["2.png", "10.jpg"]
         );
+        assert_eq!(tree, ["folder.jpg", "Trip2", "Trip10"]);
         assert_eq!(child.directories[0].path, listing.folder);
         assert!(child.images.is_empty());
     }

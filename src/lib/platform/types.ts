@@ -65,16 +65,44 @@ export interface Opened {
 }
 
 /** Entries of the context menu of an image. */
-export type ImageAction = "open" | "rename" | "trash";
+export type ImageAction = "open" | "mark" | "rename" | "trash";
+
+/** A starting point of the folder tree; `kind` stands for a folder with a translated name. */
+export interface TreeRoot extends Directory {
+  kind: "pictures" | "desktop" | "downloads" | null;
+}
+
+export interface ChangeResult {
+  /** The opened folder afterwards. */
+  listing: { folder: string; directories: Directory[]; images: ImageEntry[] };
+  /** Names, before the change, of the images it was done for. */
+  done: string[];
+  /** Nothing was changed, as this many names are taken in the subfolder (`onConflict: "ask"`). */
+  conflicts: number;
+  /** Why it stopped early. */
+  error: string | null;
+}
+
+export type TransferMode = "move" | "copy";
+/** Existing files are never replaced: ask, add a number to the new file, or leave the image out. */
+export type OnConflict = "ask" | "keepBoth" | "skip";
 
 /** File actions in the opened folder. */
 export interface FileActions {
   /** Shows the native context menu of an image; the choice arrives at `onAction`. */
-  popupMenu(): Promise<void>;
+  popupMenu(marked: boolean): Promise<void>;
   onAction(listener: (action: ImageAction) => void): () => void;
   /** `stem` is the new name without the extension. */
   rename(path: string, stem: string): Promise<SaveResult>;
-  trash(path: string): Promise<SaveResult>;
+  /** Renames many images, all or none; `stems` in the order of `paths`. */
+  renameAll(paths: string[], stems: string[]): Promise<ChangeResult>;
+  trash(paths: string[]): Promise<ChangeResult>;
+  /** Moves or copies images into the subfolder `folder` of the opened one, all or none. */
+  transfer(paths: string[], folder: string, mode: TransferMode, onConflict: OnConflict): Promise<ChangeResult>;
+  /** Undoes the last `transfer` with "move" or `renameAll`. */
+  undo(): Promise<ChangeResult>;
+  treeRoots(): Promise<TreeRoot[]>;
+  subfolders(path: string): Promise<Directory[]>;
   /** EXIF dates taken ("2024-07-14 18:03:12"), in the order of `paths`. */
   datesTaken(paths: string[]): Promise<(string | null)[]>;
 }
@@ -118,7 +146,7 @@ export interface Platform {
   sharedImages(): Promise<Opened | null>;
   /** Images opened from the system's file manager (desktop). `take` returns a waiting path once. */
   readonly openRequests: { take(): Promise<string | null>; onRequest(listener: () => void): () => void } | null;
-  /** Rename, trash and dates for sorting (desktop only). */
+  /** File actions, folder tree and dates for sorting; also stands for the desktop layout. */
   readonly files: FileActions | null;
 
   imageInfo(path: string): Promise<ImageInfo>;

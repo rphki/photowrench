@@ -45,16 +45,42 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
   leaving the field applies it, **Esc** cancels. Existing files are never replaced.
 - **⌘⌫** on macOS or **Delete** (desktop) moves the selected image to the system trash without asking
   and selects the next one. Where there is no trash, the image stays and an error is shown.
-- Right-clicking an image (desktop) offers *Open*, *Rename…* and *Move to Trash*.
+- Right-clicking an image (desktop) offers *Open*, *Mark*, *Rename…* and *Move to Trash*.
 - Without an open folder, a start page offers the open buttons and says what Edge Stretch Correction
-  and Center Bloat Correction are for, each with a drawing of the problem.
-- The header shows the app icon and name, the open buttons, the folder with its number of folders
-  and images, and a slider for the thumbnail size.
+  and Center Bloat Correction are for, each with a drawing of the problem. On the desktop it also shows the
+  last four folders with pictures of their first images; the app icon in the header leads there, **Esc** back.
+- The header shows the open folder, the number of images and a slider for the thumbnail size. On the desktop the
+  parent folders are clickable. The web app also shows the open buttons there.
+- **Folder tree** (desktop, on the left): Pictures, Desktop, Downloads, the home folder and the drives. A click opens a
+  folder, the arrow or a double-click unfolds it. The opened folder is highlighted.
+- Buttons in the desktop header or **⌘B** and **⌘I** (**Ctrl** on Windows and Linux) hide the folder tree and the preview
+  column; this is remembered.
 - Preview column on the right with an adjustable width (drag the splitter). It shows a larger
   preview of the selected image plus file and EXIF information (size, date, camera, lens,
   focal length, aperture, exposure time, ISO).
-- Thumbnail size and preview width are remembered.
+- Thumbnail size and the widths of the columns are remembered.
 - Arrow keys move the selection; **Enter** or a double-click opens the image in the editor.
+
+## Marking images (desktop)
+
+- **M** marks the selected image or removes the mark, also in the fullscreen viewer opened from the overview. So
+  does the circle on a thumbnail.
+- Marks stay across clicks, folder changes and restarts, and follow renaming in PhotoWrench. They belong to the
+  file name, so renaming in another program loses them.
+- While images are marked, a bar shows their number and offers *Move* and *Copy* into a subfolder, *Sort and rename*,
+  showing only marked images, moving them to the trash (asks if there are several) and removing all marks.
+- The subfolder is created if needed. Existing files are never replaced: the app asks whether to keep both (the new file
+  gets a number), skip these images or cancel. Either all images are moved or none.
+- Moved, copied and trashed images are no longer marked. *Undo* after a move puts the images back and marks them again.
+
+## Sort and rename (desktop)
+
+- Opens from the header with all images, or from the bar with the marked ones. Dragging puts them in order; with the
+  keyboard, arrows choose an image and **Alt** with an arrow moves it.
+- The new names are a text (default: the folder name) and a running number with leading zeros, optionally followed by
+  the previous name. They are shown before renaming. Existing files are never replaced.
+- Afterwards the overview sorts by name, so it shows the same order as Finder and Explorer. *Undo* restores the names.
+  It is offered until the next move or renaming of this kind, or until it is closed.
 
 ## Fullscreen viewer (desktop)
 
@@ -94,9 +120,11 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
   length, auto crop), see below. The circled **?** at the right of each tool heading opens help
   directly below it across the width of the panel (higher up if the panel is too low, as on phones),
   for these two with the drawing from the start page. **Esc** closes help and keeps the editor open.
-- The header shows the file name and its position (*Image 1 of 8*). A triangle pointing up leads to the
-  overview, triangles pointing left and right page.
-- **C** or *Show original* toggles between the corrected image and the original (before/after comparison).
+- The header shows the file name and, in the web app, its position (*Image 1 of 8*). A triangle pointing up leads to the
+  overview (desktop: *Overview*), triangles pointing left and right page.
+- On the desktop, each correction has its picture and a switch, *Reset* removes all corrections, and a strip of
+  images below the photo opens another one. Tools (**⌘I / Ctrl+I**) and strip can be hidden; this is remembered.
+- **C** or *Show original* (desktop: *Original*) toggles between the corrected image and the original (before/after comparison).
 - Double-clicking a slider resets it to its default value.
 
 ## Edge Stretch Correction

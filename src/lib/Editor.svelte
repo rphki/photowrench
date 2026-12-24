@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { FULL, PREVIEW, THUMB, imageInfo, imageUrl } from "./api";
+  import { FULL, PREVIEW, THUMB, imageInfo, imageUrl, platform } from "./api";
+  import { layout } from "./layout.svelte";
   import { app, touchScreen } from "./state.svelte";
   import Brand from "./Brand.svelte";
   import Icon from "./Icon.svelte";
@@ -28,6 +29,21 @@
     type LineKind,
     type PerspectiveSettings,
   } from "./correction";
+
+  /** The desktop app has a slim header, a filmstrip and tools with a picture and a switch. */
+  const desktop = platform.files !== null;
+  /** Images in the filmstrip on each side of the opened one. */
+  const STRIP = 12;
+  const stripStart = $derived(Math.max(0, app.selected - STRIP));
+  const strip = $derived(app.images.slice(stripStart, app.selected + STRIP + 1));
+
+  /** Keeps the opened image in the middle of the filmstrip where possible. */
+  function centered(node: HTMLElement) {
+    $effect(() => {
+      const current = node.children[app.selected - stripStart] as HTMLElement | undefined;
+      if (current) node.scrollLeft = current.offsetLeft - (node.clientWidth - current.clientWidth) / 2;
+    });
+  }
 
   // Preload neighbouring images so paging is smooth.
   $effect(() => {
@@ -124,6 +140,10 @@
     app.showOriginal = false;
   }
 
+  function toggleEdgeStretch(on: boolean) {
+    setMode(on ? "horizontal-vertical" : "off");
+  }
+
   function resetSlider(key: keyof typeof EDGE_STRETCH_DEFAULTS) {
     app.settings.edgeStretch[key] = EDGE_STRETCH_DEFAULTS[key];
   }
@@ -217,12 +237,13 @@
   type Tool = "edgeStretch" | "perspective" | "centerBloat";
   /** Pictures of the problem each tool corrects, shown in its help. */
   const helpImages: Partial<Record<Tool, string>> = { edgeStretch: edgeStretchImage, centerBloat: centerBloatImage };
-  let panel: HTMLElement;
+  let panel: HTMLElement | undefined = $state();
   let helpDialog: HTMLDialogElement;
   let help = $state<{ tool: Tool; button: HTMLButtonElement } | null>(null);
 
   function positionHelp() {
     if (!help) return;
+    if (!panel) return;
     const bounds = panel.getBoundingClientRect();
     const button = help.button;
     helpDialog.style.left = `${bounds.left}px`;
@@ -252,6 +273,11 @@
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "s") {
       e.preventDefault();
       app.save();
+      return;
+    }
+    if (desktop && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "i") {
+      e.preventDefault();
+      layout.toggle("tools");
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -321,19 +347,81 @@
 
 <svelte:window onkeydown={onKeydown} onresize={positionHelp} />
 
-{#snippet toolHeading(tool: Tool)}
+{#snippet toolHeading(tool: Tool, on?: boolean, toggle?: (on: boolean) => void)}
   <h2 class="tool">
-    {t(`${tool}.title`)}
+    {#if desktop && helpImages[tool]}<img src={helpImages[tool]} alt="" />{/if}
+    <span>{t(`${tool}.title`)}</span>
     <button
       class="help"
       aria-label={t("editor.toolHelp", { tool: t(`${tool}.title`) })}
       aria-haspopup="dialog"
       onclick={(e) => (help = { tool, button: e.currentTarget })}
     >?</button>
+    {#if desktop && toggle}
+      <input
+        class="switch"
+        type="checkbox"
+        role="switch"
+        aria-label={t(`${tool}.title`)}
+        checked={on}
+        onchange={(e) => toggle(e.currentTarget.checked)}
+      />
+    {/if}
   </h2>
 {/snippet}
 
-<div class="editor">
+{#snippet nav(delta: number)}
+  <button
+    class={["nav", "icon", delta < 0 ? "previous" : "next"]}
+    onclick={() => app.step(delta)}
+    disabled={!app.images[app.selected + delta]}
+    title={t(delta < 0 ? "editor.previous" : "editor.next")}
+    aria-label={t(delta < 0 ? "editor.previous" : "editor.next")}><Icon name={delta < 0 ? "left" : "right"} /></button
+  >
+{/snippet}
+
+<div class={["editor", { desktop }]}>
+  {#if desktop}
+    <header class="bar">
+      <button onclick={() => app.closeEditor()} title={t("editor.backTitle")}><Icon name="grid" size={18} />{t("editor.back")}</button>
+      <span class="spacer"></span>
+      {@render nav(-1)}
+      <span class="name" title={app.current?.name}><strong>{app.current?.name}</strong></span>
+      {#if app.dirty}<span class="changed" title={t("editor.unsaved")}>{t("editor.changed")}</span>{/if}
+      {@render nav(1)}
+      <span class="spacer"></span>
+      <button
+        class={{ on: app.showOriginal }}
+        aria-pressed={app.showOriginal}
+        onclick={() => (app.showOriginal = !app.showOriginal)}
+        disabled={!app.active}
+        title={t("editor.compareTitle")}><Icon name="compare" size={18} /><span class="label">{t("editor.original")}</span></button
+      >
+      <button onclick={() => app.resetEdits()} disabled={!app.active || app.saving} title={t("editor.resetTitle")}
+        ><Icon name="undo" size={18} /><span class="label">{t("editor.reset")}</span></button
+      >
+      <button
+        class="primary"
+        onclick={() => app.save()}
+        disabled={!app.active || app.saving}
+        title={t("editor.saveTitle", { shortcut: saveShortcut })}>{app.saving ? t("editor.saving") : t("editor.save")}</button
+      >
+      <button
+        class={["icon", { on: layout.shown.filmstrip }]}
+        onclick={() => layout.toggle("filmstrip")}
+        aria-pressed={layout.shown.filmstrip}
+        title={t("layout.filmstrip")}
+        aria-label={t("layout.filmstrip")}><Icon name="filmstrip" /></button
+      >
+      <button
+        class={["icon", { on: layout.shown.tools }]}
+        onclick={() => layout.toggle("tools")}
+        aria-pressed={layout.shown.tools}
+        title={t("layout.tools")}
+        aria-label={t("layout.tools")}><Icon name="sidebarRight" /></button
+      >
+    </header>
+  {:else}
   <header class="toolbar">
     <Brand />
     <span class="divider"></span>
@@ -341,13 +429,7 @@
       <Icon name="up" /><span>{t("editor.back")}</span>
     </button>
     <span class="spacer"></span>
-    <button
-      class="nav previous"
-      onclick={() => app.step(-1)}
-      disabled={app.selected === 0}
-      title={t("editor.previous")}
-      aria-label={t("editor.previous")}><Icon name="left" /></button
-    >
+    {@render nav(-1)}
     <div class="title">
       <div class="file">
         <span class="name" title={app.current?.name}>{app.current?.name}</span>
@@ -355,13 +437,7 @@
       </div>
       <div class="pos">{t("editor.position", { index: app.selected + 1, count: app.images.length })}</div>
     </div>
-    <button
-      class="nav next"
-      onclick={() => app.step(1)}
-      disabled={app.selected >= app.images.length - 1}
-      title={t("editor.next")}
-      aria-label={t("editor.next")}><Icon name="right" /></button
-    >
+    {@render nav(1)}
     <span class="spacer"></span>
     <button
       class={["compare", { on: app.showOriginal }]}
@@ -384,8 +460,10 @@
       {app.saving ? t("editor.saving") : t("editor.save")}
     </button>
   </header>
+  {/if}
 
   <div class="body">
+    <div class="center">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="stage"
@@ -442,8 +520,28 @@
       {/if}
     </div>
 
+      {#if desktop && layout.shown.filmstrip && app.images.length > 1}
+        <div class="filmstrip" {@attach centered}>
+          {#each strip as image, i (image.path)}
+            <button
+              class={{ current: stripStart + i === app.selected }}
+              aria-current={stripStart + i === app.selected ? "true" : undefined}
+              title={image.name}
+              aria-label={image.name}
+              onclick={(e) => {
+                e.currentTarget.blur();
+                void app.step(stripStart + i - app.selected);
+              }}><img src={imageUrl(image, THUMB)} alt="" draggable="false" /></button
+            >
+          {/each}
+        </div>
+      {/if}
+    </div>
+
+    {#if !desktop || layout.shown.tools}
     <aside class="panel" bind:this={panel}>
-      {@render toolHeading("edgeStretch")}
+      <section class={["card", { on: app.settings.edgeStretch.mode !== "off" }]}>
+      {@render toolHeading("edgeStretch", app.settings.edgeStretch.mode !== "off", features.diagonal ? undefined : toggleEdgeStretch)}
       {#if features.diagonal}
         <div class="modes" role="radiogroup" aria-label={t("edgeStretch.modeGroup")}>
           {#each modes as m (m.value)}
@@ -456,12 +554,12 @@
             >
           {/each}
         </div>
-      {:else}
+      {:else if !desktop}
         <label class="check" title={t("edgeStretch.mode.hvTitle")}>
           <input
             type="checkbox"
             checked={app.settings.edgeStretch.mode !== "off"}
-            onchange={(e) => setMode(e.currentTarget.checked ? "horizontal-vertical" : "off")}
+            onchange={(e) => toggleEdgeStretch(e.currentTarget.checked)}
           />
           {t("edgeStretch.enable")}
         </label>
@@ -506,9 +604,10 @@
           />
         </label>
       {/if}
-
+      </section>
 
       {#if features.perspective}
+        <section class="card on">
         {@render toolHeading("perspective")}
         {#if gpu}
           <div class="lines">
@@ -563,17 +662,21 @@
             />
           </label>
         {/each}
+        </section>
       {/if}
 
-      {@render toolHeading("centerBloat")}
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={app.settings.centerBloat.enabled}
-          onchange={(e) => toggleCenterBloat(e.currentTarget.checked)}
-        />
-        {t("centerBloat.enable")}
-      </label>
+      <section class={["card", { on: app.settings.centerBloat.enabled }]}>
+      {@render toolHeading("centerBloat", app.settings.centerBloat.enabled, toggleCenterBloat)}
+      {#if !desktop}
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={app.settings.centerBloat.enabled}
+            onchange={(e) => toggleCenterBloat(e.currentTarget.checked)}
+          />
+          {t("centerBloat.enable")}
+        </label>
+      {/if}
       {#if app.settings.centerBloat.enabled}
         {#if detecting}
           <p class="line-status">{t("centerBloat.detecting")}</p>
@@ -633,6 +736,9 @@
         </label>
       {/if}
 
+      </section>
+
+      <section class="common">
       <h2>{t("correction.common")}</h2>
       <label class="check">
         <input type="checkbox" bind:checked={app.settings.autoCrop} />
@@ -653,7 +759,9 @@
       {#if !gpu}
         <p class="hint">{t("editor.noWebgl")}</p>
       {/if}
+      </section>
     </aside>
+    {/if}
     <dialog
       bind:this={helpDialog}
       aria-label={help && t("editor.toolHelp", { tool: t(`${help.tool}.title`) })}
@@ -744,11 +852,18 @@
     display: flex;
     min-height: 0;
   }
+  .center {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
   .stage {
     flex: 1;
     position: relative;
     margin: 16px;
-    min-width: 0;
+    min-height: 0;
   }
   .panel {
     box-sizing: border-box;
@@ -766,7 +881,7 @@
     padding-top: 18px;
     margin: 4px 0 14px;
   }
-  h2:first-child {
+  section:first-child h2 {
     border-top: none;
     padding-top: 0;
   }
@@ -895,6 +1010,146 @@
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
+    }
+  }
+  /* Desktop: slim header, filmstrip and tool cards. */
+  .bar .name {
+    font-size: 14px;
+  }
+  .bar strong {
+    font-weight: 600;
+  }
+  .changed {
+    color: var(--accent);
+    font-size: 13px;
+  }
+  @media (max-width: 1000px) {
+    .bar .label {
+      display: none;
+    }
+  }
+  .filmstrip {
+    position: relative;
+    display: flex;
+    flex: none;
+    gap: 10px;
+    padding: 6px 16px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .filmstrip::-webkit-scrollbar {
+    display: none;
+  }
+  .filmstrip button {
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    opacity: 0.65;
+  }
+  /* Centers a strip that is narrower than the window. */
+  .filmstrip button:first-child {
+    margin-left: auto;
+  }
+  .filmstrip button:last-child {
+    margin-right: auto;
+  }
+  .filmstrip button:hover {
+    opacity: 1;
+  }
+  .filmstrip .current {
+    opacity: 1;
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 4px var(--accent);
+  }
+  .filmstrip img {
+    display: block;
+    width: 76px;
+    height: 52px;
+    border-radius: 6px;
+    background: var(--placeholder);
+    object-fit: cover;
+  }
+  .desktop .panel {
+    width: 330px;
+    padding: 14px;
+  }
+  .desktop .card {
+    box-sizing: border-box;
+    margin-bottom: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  .desktop .card.on {
+    border-color: #45454b;
+    background: #28282c;
+  }
+  .desktop h2 {
+    border: 0;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .desktop h2.tool {
+    gap: 10px;
+    margin: 0;
+  }
+  .desktop h2.tool span {
+    flex: 1;
+    line-height: 1.3;
+  }
+  .desktop h2.tool img {
+    width: 54px;
+    height: 36px;
+    border-radius: 7px;
+  }
+  .desktop .card.on h2.tool {
+    margin-bottom: 14px;
+  }
+  .desktop .card > :last-child {
+    margin-bottom: 0;
+  }
+  .desktop .common {
+    padding: 8px 14px;
+  }
+  .desktop .slider,
+  .desktop .check,
+  .desktop .focal {
+    font-size: 14px;
+  }
+  .switch {
+    flex: none;
+    appearance: none;
+    width: 40px;
+    height: 24px;
+    margin: 0;
+    border-radius: 12px;
+    background: #55555c;
+    transition: background 0.15s;
+  }
+  .switch::before {
+    content: "";
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 3px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s;
+  }
+  .switch:checked {
+    background: var(--accent);
+  }
+  .switch:checked::before {
+    transform: translateX(16px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .switch,
+    .switch::before {
+      transition: none;
     }
   }
   .badge {

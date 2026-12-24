@@ -3,7 +3,9 @@ mod i18n;
 mod imaging;
 mod library;
 mod open_request;
+mod relocate;
 mod save;
+mod transfer;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -15,7 +17,8 @@ use photowrench_core::center_bloat::{self, Face};
 use photowrench_core::correction::{self, Mapping, Settings};
 use photowrench_core::metadata::ImageInfo;
 use photowrench_core::perspective::{self, GuideLine, PerspectiveSettings};
-use tauri::{Emitter, State};
+use relocate::LastChange;
+use tauri::{Emitter, Manager, State};
 
 #[derive(serde::Serialize)]
 struct Opened {
@@ -83,15 +86,6 @@ async fn rename_image(
     change_image(app, path, move |path| files::rename(path, &stem)).await
 }
 
-/// Moves an image to the system trash.
-#[tauri::command]
-async fn trash_image(path: PathBuf, app: tauri::AppHandle) -> Result<SaveResult, String> {
-    change_image(app, path, |path| {
-        files::trash(path).map(|_| path.to_path_buf())
-    })
-    .await
-}
-
 /// Runs a file action on an image of the opened folder and lists the folder again.
 async fn change_image(
     app: tauri::AppHandle,
@@ -111,6 +105,184 @@ async fn change_image(
             path: path.to_string_lossy().to_string(),
             images,
         })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Result of a change to several images.
+#[derive(serde::Serialize, Default)]
+struct ChangeResult {
+    /// The opened folder afterwards.
+    listing: Option<library::Listing>,
+    /// Names, before the change, of the images it was done for.
+    done: Vec<String>,
+    /// Nothing was changed, as this many names are taken in the target.
+    conflicts: usize,
+    /// Why it stopped early.
+    error: Option<String>,
+}
+
+/// Moves images to the system trash, one after the other until the first error.
+#[tauri::command]
+async fn trash_images(paths: Vec<PathBuf>, app: tauri::AppHandle) -> Result<ChangeResult, String> {
+    change_images(app, paths, |_, _, paths| {
+        let mut result = ChangeResult::default();
+        for path in paths {
+            match files::trash(path) {
+                Ok(()) => result.done.push(relocate::file_name(path)),
+                Err(e) => {
+                    result.error = Some(e);
+                    break;
+                }
+            }
+        }
+        Ok(result)
+    })
+    .await
+}
+
+/// Moves or copies images into the subfolder `folder` of the opened one.
+#[tauri::command]
+async fn transfer_images(
+    paths: Vec<PathBuf>,
+    folder: String,
+    mode: transfer::Mode,
+    on_conflict: transfer::OnConflict,
+    app: tauri::AppHandle,
+) -> Result<ChangeResult, String> {
+    change_images(app, paths, move |app, dir, paths| {
+        let mut result = ChangeResult::default();
+        match transfer::transfer(dir, paths, &folder, mode, on_conflict)? {
+            transfer::Outcome::Conflicts(count) => result.conflicts = count,
+            transfer::Outcome::Done(done, undo) => {
+                if undo.is_some() {
+                    remember(app, undo)?;
+                }
+                result.done = done;
+            }
+        }
+        Ok(result)
+    })
+    .await
+}
+
+/// Renames images; `stems` are the new names without the extension, in the order of `paths`.
+#[tauri::command]
+async fn rename_images(
+    paths: Vec<PathBuf>,
+    stems: Vec<String>,
+    app: tauri::AppHandle,
+) -> Result<ChangeResult, String> {
+    change_images(app, paths, move |app, _, paths| {
+        let files: Vec<_> = paths.iter().cloned().zip(stems).collect();
+        remember(app, Some(files::rename_all(&files)?))?;
+        Ok(ChangeResult {
+            done: paths.iter().map(|p| relocate::file_name(p)).collect(),
+            ..Default::default()
+        })
+    })
+    .await
+}
+
+/// Undoes the last move or renaming of several images, also when another folder is open.
+#[tauri::command]
+async fn undo_change(app: tauri::AppHandle) -> Result<ChangeResult, String> {
+    change_images(app, Vec::new(), |app, _, _| {
+        let state = app.state::<LastChange>();
+        let mut last = state.0.lock().map_err(|e| e.to_string())?;
+        if let Some(undo) = last.as_ref() {
+            undo.run()?;
+            *last = None;
+        }
+        Ok(ChangeResult::default())
+    })
+    .await
+}
+
+fn remember(app: &tauri::AppHandle, undo: Option<relocate::Undo>) -> Result<(), String> {
+    *app.state::<LastChange>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())? = undo;
+    Ok(())
+}
+
+/// Runs a change on images of the opened folder and lists the folder again.
+async fn change_images(
+    app: tauri::AppHandle,
+    paths: Vec<PathBuf>,
+    action: impl FnOnce(&tauri::AppHandle, &Path, &[PathBuf]) -> Result<ChangeResult, String>
+    + Send
+    + 'static,
+) -> Result<ChangeResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !paths.iter().all(|path| imaging::is_allowed(&app, path)) {
+            return Err(tr(Msg::ImageNotInFolder).to_string());
+        }
+        let dir = app
+            .state::<OpenFolder>()
+            .0
+            .lock()
+            .map_err(|e| e.to_string())?
+            .clone()
+            .ok_or(tr(Msg::NoFolderOpen))?;
+        let mut result = action(&app, &dir, &paths)?;
+        let listing = library::scan_folder(&dir).map_err(|e| tr_with(Msg::FolderUnreadable, e))?;
+        result.listing = Some(listing);
+        Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Starting points of the folder tree. `kind` names the user's folders for translation.
+#[derive(serde::Serialize)]
+struct TreeRoot {
+    #[serde(flatten)]
+    directory: library::Directory,
+    kind: Option<&'static str>,
+}
+
+#[tauri::command]
+async fn tree_roots(app: tauri::AppHandle) -> Vec<TreeRoot> {
+    let paths = app.path();
+    let mut roots: Vec<TreeRoot> = Vec::new();
+    let mut add = |path: &Path, name: Option<String>, kind| {
+        // Canonical like the opened folder, so that the paths can be compared.
+        let Ok(path) = path.canonicalize() else {
+            return;
+        };
+        let text = path.to_string_lossy();
+        if path.is_dir() && !roots.iter().any(|root| root.directory.path() == text) {
+            let name = name.unwrap_or_else(|| relocate::file_name(&path));
+            roots.push(TreeRoot {
+                directory: library::Directory::new(&path, name),
+                kind,
+            });
+        }
+    };
+    for (path, kind) in [
+        (paths.picture_dir(), Some("pictures")),
+        (paths.desktop_dir(), Some("desktop")),
+        (paths.download_dir(), Some("downloads")),
+        (paths.home_dir(), None),
+    ] {
+        if let Ok(path) = path {
+            add(&path, None, kind);
+        }
+    }
+    for (path, name) in library::drives() {
+        add(&path, Some(name), None);
+    }
+    roots
+}
+
+/// Subfolders of a folder in the tree.
+#[tauri::command]
+async fn subfolders(path: PathBuf) -> Result<Vec<library::Directory>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        library::subfolders(&path).map_err(|e| tr_with(Msg::FolderUnreadable, e))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -294,8 +466,12 @@ fn popup_zoom_menu(window: tauri::Window, app: tauri::AppHandle) -> tauri::Resul
 }
 
 #[tauri::command]
-fn popup_image_menu(window: tauri::Window, app: tauri::AppHandle) -> tauri::Result<()> {
-    window.popup_menu(&i18n::image_menu(&app)?)
+fn popup_image_menu(
+    marked: bool,
+    window: tauri::Window,
+    app: tauri::AppHandle,
+) -> tauri::Result<()> {
+    window.popup_menu(&i18n::image_menu(&app, marked)?)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -322,6 +498,7 @@ pub fn run() {
         })
         .plugin(tauri_plugin_dialog::init())
         .manage(OpenFolder::default())
+        .manage(LastChange::default())
         .manage(OpenRequest(Mutex::new(request)))
         .register_asynchronous_uri_scheme_protocol("pwimg", |ctx, request, responder| {
             imaging::handle(ctx.app_handle().clone(), request, responder)
@@ -333,7 +510,12 @@ pub fn run() {
             take_open_request,
             dates_taken,
             rename_image,
-            trash_image,
+            rename_images,
+            trash_images,
+            transfer_images,
+            undo_change,
+            tree_roots,
+            subfolders,
             popup_image_menu,
             image_info,
             correction_mapping,

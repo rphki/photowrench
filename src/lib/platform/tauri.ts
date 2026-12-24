@@ -5,7 +5,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { message, open } from "@tauri-apps/plugin-dialog";
 import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
-import type { ImageAction, ImageInfo, MessageAnswer, MessageOptions, Opened, Platform, SaveMode, SaveResult, SaveTarget, ZoomAction } from "./types";
+import type { ChangeResult, Directory, ImageAction, ImageInfo, MessageAnswer, MessageOptions, Opened, Platform, SaveMode, SaveResult, SaveTarget, TreeRoot, ZoomAction } from "./types";
 
 async function openFolder(path: string): Promise<Opened> {
   return invoke<Opened>("open_folder", { path });
@@ -65,10 +65,16 @@ export const platform: Platform = {
   },
 
   files: {
-    popupMenu: () => invoke<void>("popup_image_menu"),
+    popupMenu: (marked) => invoke<void>("popup_image_menu", { marked }),
     onAction: (listener) => subscribe<ImageAction>("image-action", listener),
     rename: (path, stem) => invoke<SaveResult>("rename_image", { path, stem }),
-    trash: (path) => invoke<SaveResult>("trash_image", { path }),
+    renameAll: (paths, stems) => invoke<ChangeResult>("rename_images", { paths, stems }),
+    trash: (paths) => invoke<ChangeResult>("trash_images", { paths }),
+    transfer: (paths, folder, mode, onConflict) =>
+      invoke<ChangeResult>("transfer_images", { paths, folder, mode, onConflict }),
+    undo: () => invoke<ChangeResult>("undo_change"),
+    treeRoots: () => invoke<TreeRoot[]>("tree_roots"),
+    subfolders: (path) => invoke<Directory[]>("subfolders", { path }),
     datesTaken: (paths) => invoke<(string | null)[]>("dates_taken", { paths }),
   },
 

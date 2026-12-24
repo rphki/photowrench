@@ -42,6 +42,9 @@ your photos, with no library and no import.
 - Open a photo straight from Finder, Explorer or your Linux file manager with *Open with*, and page
   through the rest of its folder.
 - Sort by name or date, rename photos and move them to the trash.
+- Mark the good ones with **M** and move them into a subfolder in one step.
+- Drag photos into your own order and rename them, so that Finder and Explorer show the same order.
+- Jump between folders with the folder tree.
 - Do almost everything from the keyboard: **⌘O** opens a folder, **Space** shows a photo in
   fullscreen, **Enter** opens it for editing, **F2** renames it and **⌘S** saves (**Ctrl** instead of **⌘** on Windows and Linux).
 
