@@ -1,0 +1,64 @@
+{
+  "components": [
+    {
+      "name": "SeetaFace Detection (face detection model)",
+      "version": "1.0",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/seetaface/SeetaFaceEngine",
+      "file": "crates/core/models/LICENSE-seetaface",
+      "copyright": "Copyright (c) 2016, Visual Information Processing and Learning (VIPL) group, Institute of Computing Technology, Chinese Academy of Sciences, Beijing, China",
+      "apps": ["desktop", "web"]
+    },
+    {
+      "name": "Microsoft WebView2 Loader (Windows)",
+      "version": "1.0.3800.47",
+      "license": "BSD-3-Clause",
+      "url": "https://www.nuget.org/packages/Microsoft.Web.WebView2",
+      "file": "third-party/texts/webview2-loader.txt",
+      "apps": ["desktop"],
+      "tied": "webview2-com-sys@0.39.1"
+    },
+    {
+      "name": "NSIS (Windows installer)",
+      "version": "3.13",
+      "license": "Zlib",
+      "url": "https://nsis.sourceforge.io",
+      "file": "third-party/texts/nsis.txt",
+      "apps": ["desktop"],
+      "tied": "@tauri-apps/cli@2.13.1"
+    },
+    {
+      "name": "nsis-tauri-utils (Windows installer)",
+      "version": "bundled with Tauri CLI 2.13.1",
+      "license": "MIT",
+      "url": "https://github.com/tauri-apps/nsis-tauri-utils",
+      "file": "third-party/texts/nsis-tauri-utils.txt",
+      "apps": ["desktop"],
+      "tied": "@tauri-apps/cli@2.13.1"
+    },
+    {
+      "name": "gst-plugin-tauri (Linux)",
+      "version": "0.0.2",
+      "license": "MIT",
+      "url": "https://github.com/tauri-apps/tauri-gstreamer-plugin",
+      "file": "third-party/texts/gst-plugin-tauri.txt",
+      "apps": ["desktop"],
+      "tied": "@tauri-apps/cli@2.13.1"
+    }
+  ],
+  "overrides": {
+    "alloc-stdlib": { "file": "third-party/texts/alloc-stdlib.txt" },
+    "dlopen2": { "file": "third-party/texts/dlopen2.txt" },
+    "dlopen2_derive": { "file": "third-party/texts/dlopen2.txt" },
+    "webview2-com": { "file": "third-party/texts/webview2-com.txt" },
+    "webview2-com-macros": { "file": "third-party/texts/webview2-com.txt" },
+    "webview2-com-sys": { "file": "third-party/texts/webview2-com.txt" },
+    "objc2-app-kit": { "copyright": "Mads Marquart" },
+    "objc2-core-foundation": { "copyright": "Mads Marquart" },
+    "objc2-foundation": { "copyright": "Mads Marquart" },
+    "objc2-quartz-core": { "copyright": "Mads Marquart" },
+    "objc2-uniform-type-identifiers": { "copyright": "Mads Marquart" },
+    "objc2-web-kit": { "copyright": "Mads Marquart" },
+    "@tauri-apps/plugin-dialog": { "file": "third-party/texts/gst-plugin-tauri.txt", "copyright": "Tauri Programme within The Commons Conservancy" }
+  }
+}

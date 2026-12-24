@@ -173,7 +173,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_complete_draft_and_duplicate(self):
         r.draft()
-        self.assertEqual(len(self.record["assets"]), 5)
+        self.assertEqual(len(self.record["assets"]), 3)
         self.assertEqual(self.record["name"], "PhotoWrench 1.2.3")
         with self.assertRaises(ValueError):
             r.draft()

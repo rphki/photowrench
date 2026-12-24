@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "#lib/base.css";
   import { onMount, untrack } from "svelte";
   import { asset } from "$app/paths";
   import { platform } from "#lib/api.ts";
@@ -73,43 +74,6 @@
 <Dialog />
 
 <style>
-  :global(:root) {
-    --bg: #1c1c1e;
-    --panel: #242426;
-    --border: #3a3a3c;
-    --text: #e8e8ea;
-    --muted: #9a9aa0;
-    --accent: #ff914d;
-    --on-accent: #1c1c1e;
-    --selection: rgba(255, 145, 77, 0.24);
-    --placeholder: #2c2c2e;
-    --danger: #ff6b6b;
-    color-scheme: dark;
-    accent-color: var(--accent);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-    font-size: 13px;
-    color: var(--text);
-    background: var(--bg);
-  }
-  :global(html, body) {
-    margin: 0;
-    height: 100%;
-    overflow: hidden;
-  }
-  :global(button) {
-    font: inherit;
-    color: var(--text);
-    background: #38383b;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    padding: 4px 12px;
-  }
-  :global(button:hover:not(:disabled)) {
-    background: #48484c;
-  }
-  :global(button:disabled) {
-    opacity: 0.4;
-  }
   /* Header of overview and editor. */
   :global(.toolbar) {
     display: flex;

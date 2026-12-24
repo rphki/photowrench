@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 ENV = os.environ
 VERSION = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"
-PACKAGES = {"Linux": [".deb", ".AppImage"], "macOS": [".dmg"], "Windows": [".msi", ".exe"]}
+PACKAGES = {"Linux": [".deb"], "macOS": [".dmg"], "Windows": [".exe"]}
 
 
 def require(ok, message):
@@ -146,7 +146,7 @@ def draft():
         api(endpoint, "PATCH", {
             "tag_name": tag, "target_commitish": sha,
             "name": "PhotoWrench " + tag[1:],
-            "body": "macOS universal DMG, Windows MSI and NSIS, Linux AppImage and deb.\n"
+            "body": "macOS universal DMG, Windows installer (NSIS), Linux deb.\n"
                     "Unsigned builds (macOS ad hoc only). See README for installation.\n\n" + proof,
         })
         require(api(endpoint)["tag_name"] == tag, "Draft lost its version tag")

@@ -22,8 +22,10 @@ All corrections are combined and computed in one pass.
 The UI, native dialogs, error messages and the desktop menu bar are in English, German, Spanish, Italian
 or French, chosen from the system's preferred languages; any other system language gives English.
 
-*About PhotoWrench* (app menu on macOS, Help menu elsewhere) shows the app icon, the version and the
-copyright, with the note that the code is licensed under Apache-2.0 and the icon is all rights reserved.
+*About PhotoWrench* (app menu on macOS, Help menu elsewhere) opens a window with the app icon, the version, the
+copyright and license lines (the same in every language), a link to GitHub, two lines about the author's workshops
+and consulting, and *Third-Party Licenses*: name, version, copyright and full license text of every library in the
+app, readable offline. Links open in the browser. **Esc** goes back or closes the window.
 
 ## Supported formats
 
@@ -236,7 +238,7 @@ same corrections and settings. Images are processed on the device and never uplo
   app appears in the share sheet; a shared image opens in the editor.
 - **Updates:** starting the app online loads the newest version. If one is published while the app
   is open, a bar offers to reload; unsaved changes are asked about first.
-- **Footer:** copyright line with the current year and a link to https://rphki.com; hidden in the
+- **Footer:** copyright line with the current year and a link to https://rphki.com, and *Third-Party Licenses*; hidden in the
   editor on phones.
 
 ## Distribution

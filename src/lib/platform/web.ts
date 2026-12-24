@@ -362,6 +362,7 @@ export const platform: Platform = {
   files: null,
   onUpdateReady,
   remembersFolder: false,
+  about: null,
   // Folders need the File System Access API (Chromium on desktop).
   openModes: showDirectoryPicker && !matchMedia("(pointer: coarse)").matches ? ["folder", "images"] : ["images"],
 
