@@ -142,6 +142,23 @@ pub fn read_info(path: &Path) -> ImageInfo {
     }
 }
 
+/// EXIF dates taken, in the order of `paths`. Reads in parallel, as folders can hold thousands.
+pub fn dates_taken(paths: &[PathBuf]) -> Vec<Option<String>> {
+    let read = |path: &PathBuf| metadata::read_date_taken(BufReader::new(File::open(path).ok()?));
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get().clamp(2, 8));
+    let chunk = paths.len().div_ceil(threads).max(1);
+    std::thread::scope(|scope| {
+        let parts: Vec<_> = paths
+            .chunks(chunk)
+            .map(|part| scope.spawn(move || part.iter().map(read).collect::<Vec<_>>()))
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|part| part.join().unwrap_or_default())
+            .collect()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

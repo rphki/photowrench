@@ -358,6 +358,8 @@ export const platform: Platform = {
   kind: "web",
   enterViewer: null,
   popupZoomMenu: null,
+  openRequests: null,
+  files: null,
   onUpdateReady,
   remembersFolder: false,
   // Folders need the File System Access API (Chromium on desktop).

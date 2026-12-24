@@ -39,8 +39,11 @@ your photos, with no library and no import.
 - Browse folders as thumbnails in any size, next to a large preview with camera and exposure details.
 - View photos in fullscreen, zoom from the whole picture down to single pixels, and page with the
   arrow keys.
+- Open a photo straight from Finder, Explorer or your Linux file manager with *Open with*, and page
+  through the rest of its folder.
+- Sort by name or date, rename photos and move them to the trash.
 - Do almost everything from the keyboard: **⌘O** opens a folder, **Space** shows a photo in
-  fullscreen, **Enter** opens it for editing and **⌘S** saves (**Ctrl** instead of **⌘** on Windows and Linux).
+  fullscreen, **Enter** opens it for editing, **F2** renames it and **⌘S** saves (**Ctrl** instead of **⌘** on Windows and Linux).
 
 [SPEC.md](SPEC.md) describes all features, settings and shortcuts.
 

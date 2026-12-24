@@ -32,12 +32,20 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 
 ## Browser (overview)
 
-- **⌘O / Ctrl+O** opens a folder. The last opened folder is restored on startup.
+- **⌘O / Ctrl+O** opens a folder. Images can also be opened from the
+  [file manager](#opening-from-the-file-manager-desktop). The last opened folder is restored on startup.
 - Desktop shows `..` (except at a root), then immediate subfolders, then images. Each group
   uses natural order. Enter or double-click opens a folder. **⌘↑** on macOS and **Backspace**
   on Windows/Linux go up, restoring the child selection and previous scroll position.
 - Only images directly in the folder are listed (not recursive, hidden entries skipped),
   sorted by file name in natural order (`IMG_2` before `IMG_10`).
+- The desktop header offers sorting by name, date taken or file date, ascending or descending;
+  the choice is remembered. Images without a date taken use their file date. Folders stay in name order.
+- **F2** (desktop) edits the name of the selected image in place, without the extension. **Enter** or
+  leaving the field applies it, **Esc** cancels. Existing files are never replaced.
+- **⌘⌫** on macOS or **Delete** (desktop) moves the selected image to the system trash without asking
+  and selects the next one. Where there is no trash, the image stays and an error is shown.
+- Right-clicking an image (desktop) offers *Open*, *Rename…* and *Move to Trash*.
 - Without an open folder, a start page offers the open buttons and says what Edge Stretch Correction
   and Center Bloat Correction are for, each with a drawing of the problem.
 - The header shows the app icon and name, the open buttons, the folder with its number of folders
@@ -57,6 +65,7 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
 - Keyboard control starts on entry. **← / →** page through images. From the editor, paging respects unsaved changes.
 - **Esc** or **Space** returns to the previous view and window mode on the last viewed image.
   Viewing the same image preserves editor settings.
+- Opened from the overview, **⌘⌫** or **Delete** moves the image to the trash and shows the next one.
 
 ### Viewer zoom
 
@@ -68,6 +77,14 @@ copyright, with the note that the code is licensed under Apache-2.0 and the icon
   preserve zoom and the relative center when paging, subject to the new image bounds.
 - Right-click for the native Zoom menu. It is also available in the macOS menu bar.
   Zoom only affects fullscreen viewing.
+
+## Opening from the file manager (desktop)
+
+- PhotoWrench is listed under *Open with* for the supported formats in Finder, Explorer and Linux
+  file managers (`.deb` package). It does not make itself the default app.
+- The image opens in the editor, and its folder in the overview, so paging goes through the folder.
+  With several files, the first one opens.
+- A running app is reused; it asks about unsaved changes first.
 
 ## Editor
 

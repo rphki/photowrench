@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { asset } from "$app/paths";
   import { platform } from "#lib/api.ts";
   import Browser from "#lib/Browser.svelte";
@@ -10,7 +10,13 @@
   import UpdateHint from "#lib/UpdateHint.svelte";
   import { app } from "#lib/state.svelte.ts";
 
+  // Opens an image from the file manager as soon as the app is free.
+  $effect(() => {
+    if (app.request && !app.loading && !app.saving) untrack(() => app.handleRequest());
+  });
+
   onMount(() => {
+    const offRequests = platform.openRequests?.onRequest(() => app.takeRequest());
     app.startup();
 
     // Warn about unsaved changes when the window is closed.
@@ -32,6 +38,7 @@
     window.addEventListener("keydown", onKeydown);
 
     return () => {
+      offRequests?.();
       unlisten();
       window.removeEventListener("keydown", onKeydown);
     };
