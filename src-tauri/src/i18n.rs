@@ -84,6 +84,10 @@ pub enum Msg {
     HeicSaveFailed,
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     HeicSaveUnsupported,
+    NameInvalid,
+    NameTaken,
+    RenameFailed,
+    TrashFailed,
     // Menu
     MenuFile,
     MenuEdit,
@@ -109,6 +113,10 @@ impl Msg {
             HeicOpenUnsupported => "backend.heicOpenUnsupported",
             HeicSaveFailed => "backend.heicSaveFailed",
             HeicSaveUnsupported => "backend.heicSaveUnsupported",
+            NameInvalid => "backend.nameInvalid",
+            NameTaken => "backend.nameTaken",
+            RenameFailed => "backend.renameFailed",
+            TrashFailed => "backend.trashFailed",
             MenuFile => "menu.file",
             MenuEdit => "menu.edit",
             MenuView => "menu.view",
@@ -187,6 +195,31 @@ pub fn zoom_menu<R: Runtime>(app: &AppHandle<R>, enabled: bool) -> tauri::Result
         )?)?;
     }
     Ok(zoom)
+}
+
+/// Context menu of an image in the overview. The frontend handles the shortcuts.
+pub fn image_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    let menu = Menu::new(app)?;
+    let trash_key = if cfg!(target_os = "macos") {
+        "⌘⌫"
+    } else {
+        t("key.delete")
+    };
+    for (action, label, key) in [
+        ("open", "menu.imageOpen", t("key.enter")),
+        ("rename", "menu.imageRename", "F2"),
+        ("trash", "menu.imageTrash", trash_key),
+    ] {
+        let title = format!("{}    {key}", t(label));
+        menu.append(&MenuItem::with_id(
+            app,
+            format!("image-{action}"),
+            title,
+            true,
+            None::<&str>,
+        )?)?;
+    }
+    Ok(menu)
 }
 
 /// Localized desktop menu with viewer-only zoom controls.
@@ -363,6 +396,10 @@ mod tests {
             HeicOpenUnsupported,
             HeicSaveFailed,
             HeicSaveUnsupported,
+            NameInvalid,
+            NameTaken,
+            RenameFailed,
+            TrashFailed,
             MenuFile,
             MenuEdit,
             MenuView,

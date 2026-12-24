@@ -1,3 +1,4 @@
+import { imageSort, sortImages, storeSort, type ImageSort } from "./imageSort";
 import { platform, type ImageEntry, type SaveMode } from "./api";
 import type { Directory, OpenMode, Opened } from "./platform/types";
 import { t } from "./i18n";
@@ -17,18 +18,39 @@ export const touchScreen = typeof matchMedia === "function" && matchMedia("(hove
 
 const LAST_FOLDER = "photowrench.lastFolder";
 
+const mac = typeof navigator === "object" && navigator.platform.startsWith("Mac");
+
+/** ⌘⌫ on macOS and the Delete key everywhere. Shift+Delete deletes for good elsewhere, so not that. */
+export function isTrashKey(e: KeyboardEvent): boolean {
+  if (!platform.files || e.shiftKey || e.altKey || e.ctrlKey) return false;
+  return mac && e.metaKey ? e.key === "Backspace" : e.key === "Delete" && !e.metaKey;
+}
+
 /** Central app state: opened folder, selection, view, unsaved changes. */
 class AppState {
   folder = $state<string | null>(null);
   /** Picked images instead of a folder; `folder` is then a label with their number. */
   picked = $state(false);
+  /** The images in the chosen order. */
   images = $state<ImageEntry[]>([]);
+  /** The same images by name, as the platform lists them. */
+  #listed: ImageEntry[] = [];
+  sort = $state<ImageSort>(imageSort());
   directories = $state<Directory[]>([]);
   directoryIndex = $state<number | null>(null);
   selected = $state(0);
   view = $state<"browse" | "edit">("browse");
   /** Keep the originating view mounted, including unsaved edits. */
   viewer = $state(false);
+  /** Closes the viewer and restores the window; set by the viewer while it is open. */
+  closeViewer: (() => Promise<void>) | null = null;
+  /** Path of the image whose name is being edited in the overview. */
+  renaming = $state<string | null>(null);
+  /** Renaming or trashing in progress. */
+  #changing = false;
+  /** Path the system asked to open; waits while the app is busy. */
+  request = $state<string | null>(null);
+  #handlingRequest = false;
   /** Correction settings for the opened image. */
   settings = $state<CorrectionSettings>(defaultSettings());
   /** Perspective guide lines of the opened image (preview pixel coordinates), kept in memory only. */
@@ -117,9 +139,7 @@ class AppState {
     try {
       const result = await saveCorrected(entry.path, settings, mode);
       if (result.cancelled) return false;
-      this.images = result.images;
-      const index = result.images.findIndex((i) => i.path === entry.path);
-      if (index >= 0) this.selected = index;
+      await this.#list(result.images, entry.path);
       if (mode === "overwrite") {
         // The file now contains the correction; applying it again would double it.
         this.resetEdits();
@@ -148,31 +168,124 @@ class AppState {
     await this.load(() => platform.choose(mode, this.folder));
   }
 
-  async load(open: () => Promise<Opened | null>) {
-    if (this.loading) return;
+  /** Returns what was opened, `null` if nothing was. */
+  async load(open: () => Promise<Opened | null>): Promise<Opened | null> {
+    if (this.loading) return null;
     this.loading = true;
     this.error = null;
     try {
       const opened = await open();
-      if (!opened) return;
+      if (!opened) return null;
+      const images = await sortImages(opened.images, this.sort);
       this.folder = opened.folder;
       this.picked = opened.picked ?? false;
-      this.images = opened.images;
+      this.renaming = null;
+      this.#listed = opened.images;
+      this.images = images;
       this.directories = opened.directories ?? [];
       this.directoryIndex = this.images.length || !this.directories.length ? null : 0;
-      this.selected = 0;
+      this.selected = Math.max(0, images.findIndex((i) => i.path === opened.selected));
       this.view = "browse";
       this.resetEdits();
       if (platform.remembersFolder) localStorage.setItem(LAST_FOLDER, opened.folder);
+      return opened;
     } catch (e) {
       this.error = String(e);
+      return null;
     } finally {
       this.loading = false;
     }
   }
 
-  /** Startup: opens images shared to the app (web), else the last folder (desktop). */
+  /** Shows a changed image list and keeps `path` selected, or else the position. */
+  async #list(listed: ImageEntry[], path?: string) {
+    this.#listed = listed;
+    const images = await sortImages(listed, this.sort);
+    // A newer list or order replaced this one meanwhile.
+    if (this.#listed !== listed) return;
+    this.images = images;
+    const index = images.findIndex((i) => i.path === path);
+    this.selected = index >= 0 ? index : Math.max(0, Math.min(this.selected, images.length - 1));
+  }
+
+  async setSort(sort: ImageSort) {
+    this.sort = sort;
+    storeSort(sort);
+    await this.#list([...this.#listed], this.images[this.selected]?.path);
+  }
+
+  /** Runs a file action on the selected image, one at a time, and shows its error. */
+  async #change(title: string, action: (entry: ImageEntry) => Promise<void>) {
+    const entry = this.current;
+    // The editor may hold unsaved changes of the image.
+    if (!entry || !platform.files || this.#changing || this.loading || this.view !== "browse") return;
+    this.#changing = true;
+    try {
+      await action(entry);
+    } catch (e) {
+      await platform.message(e instanceof Error ? e.message : String(e), { title, kind: "error" });
+    } finally {
+      this.#changing = false;
+    }
+  }
+
+  /** Renames the selected image; `stem` is the name without the extension. */
+  async rename(stem: string) {
+    await this.#change(t("rename.failed"), async (entry) => {
+      const result = await platform.files!.rename(entry.path, stem);
+      await this.#list(result.images, result.path);
+    });
+  }
+
+  /** Moves the selected image to the trash and selects the next one. */
+  async trash() {
+    await this.#change(t("trash.failed"), async (entry) => {
+      const result = await platform.files!.trash(entry.path);
+      await this.#list(result.images);
+      if (!this.images.length) {
+        this.directoryIndex = this.directories.length ? 0 : null;
+        await this.closeViewer?.();
+      }
+      this.showNotice(t("trash.done", { name: entry.name }));
+    });
+  }
+
+  /** Opens the image the system asked for in the editor, with its folder for paging. */
+  async handleRequest() {
+    const path = this.request;
+    if (!path || this.#handlingRequest || this.loading || this.saving) return;
+    this.#handlingRequest = true;
+    this.request = null;
+    try {
+      await this.closeViewer?.();
+      if (!(await this.confirmDiscard())) return;
+      const opened = await this.load(() => platform.reopen(path));
+      if (opened?.selected && this.current?.path === opened.selected) this.openEditor();
+      if (this.error) {
+        const error = this.error;
+        this.error = null;
+        await platform.message(error, { kind: "error", title: t("menu.imageOpen") });
+      }
+    } finally {
+      this.#handlingRequest = false;
+    }
+    // Another request may have arrived meanwhile.
+    if (this.request) await this.handleRequest();
+  }
+
+  /** Takes a path the system asked for; `handleRequest` opens it. */
+  async takeRequest() {
+    const path = await platform.openRequests?.take().catch(() => null);
+    if (path) this.request = path;
+  }
+
+  /** Startup: opens an image from the file manager or images shared to the app (web), else the last folder (desktop). */
   async startup() {
+    await this.takeRequest();
+    if (this.request) {
+      await this.handleRequest();
+      if (this.folder) return;
+    }
     const shared = await platform.sharedImages().catch(() => null);
     if (shared) {
       await this.load(async () => shared);

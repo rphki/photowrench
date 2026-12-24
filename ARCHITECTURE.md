@@ -13,7 +13,7 @@ For what the app does, see [SPEC.md](SPEC.md).
   configured in `vite.config.js`; `src/lib` is imported as `#lib/...` (subpath import in `package.json`).
 - Rust crates: `image` (decode/encode), `kamadak-exif` (EXIF), `rustface` (face detection), `rayon` (parallel warp, core feature
   `parallel`, off in WASM), `tokio` (semaphore), `tauri-plugin-dialog` (folder picker and native
-  dialogs), `wasm-bindgen` + `serde-wasm-bindgen` (WASM crate).
+  dialogs), `tauri-plugin-single-instance` (Windows and Linux), `trash` (system trash), `wasm-bindgen` + `serde-wasm-bindgen` (WASM crate).
 - **Web app** (PWA): the same frontend built with `vite build --mode web` into `build-web/`, with
   the core as WebAssembly (`wasm-bindgen`, output in `src/lib/wasm/`, only the `.d.ts` is
   committed) and a service worker. See [Platform layer](#platform-layer-desktop-vs-web).
@@ -49,7 +49,8 @@ Frontend (webview, src/)                         Backend (Rust, src-tauri/src/)
 Two channels between frontend and backend:
 
 1. **Tauri commands** (`invoke`), all defined in `src-tauri/src/lib.rs`:
-   `open_folder`, `image_info`, `correction_mapping`, `solve_perspective`, `detect_faces`, `render_corrected`,
+   `open_folder` (folder, or an image with its folder), `take_open_request`, `dates_taken`, `rename_image`, `trash_image`,
+   `popup_image_menu`, `image_info`, `correction_mapping`, `solve_perspective`, `detect_faces`, `render_corrected`,
    `save_target`, `save_corrected`, `ui_language`, `enable_zoom_menu`, `popup_zoom_menu`.
    Frontend wrappers live in `src/lib/api.ts` and `src/lib/correction.ts`.
 2. **Custom URI protocol `pwimg://`** for all image pixels shown in the UI
@@ -76,6 +77,7 @@ call `platform` from `#platform`, which implements `Platform` (`src/lib/platform
 | Image URLs | `pwimg://` | Blob URLs made with `createImageBitmap` + canvas (in memory; queue of 2, on phones 1, with retries) |
 | Mapping, line solver, EXIF | Tauri commands (native core) | WASM core on the main thread |
 | Export, face detection | Tauri commands | WASM core in `platform/renderWorker.ts` (module worker) |
+| Rename, trash, sort by date, open requests | Tauri commands and events | `files` and `openRequests` are `null`, the UI hides them |
 | Save | `save_corrected` (atomic write) | `createWritable` into the folder, else share sheet / download |
 | Dialogs, close guard | native dialogs, window close event | `Dialog.svelte` (`dialogs.svelte.ts`), `beforeunload` |
 
@@ -98,7 +100,15 @@ Layout switches to phone mode by CSS below 700 px; touch behaviour (`touchScreen
 | `i18n.rs` | Detects the UI language from the system (`sys-locale`), backend messages (`Msg`, `tr`, `tr_with`) and a localized copy of Tauri's default menu, with texts from the shared `src/lib/i18n/*.json`. |
 | `library.rs` | Supported extensions, `scan_folder` (canonical folder, parent and naturally sorted child directories separate from images), `read_info` (opens the file, parsing is in the core). |
 | `imaging.rs` | `load_oriented` / `load_for_save` (file or HEIC via `sips`, then `codec`), thumbnail/preview cache, `pwimg://` handler, `is_allowed`. |
+| `files.rs` | `rename` (keeps the extension, never replaces a file) and `trash` (fails where there is no trash). |
+| `open_request.rs` | Path the system asked to open (command line, `RunEvent::Opened` on macOS, second instance on Windows and Linux). Waits until the frontend takes it; `open-request` announces one while the app runs. |
 | `save.rs` | `target` (copy name `_corr`), `save` (full-res apply, encode in source format, atomic temp-file + rename), HEIC via `sips`. |
+
+**File associations** are platform configuration next to `tauri.conf.json`: `tauri.macos.conf.json`
+(rank `Alternate`) and `tauri.linux.conf.json` (MIME types). On Windows, Tauri's associations would replace
+the default app, so `tauri.windows.conf.json` adds `OpenWithProgids` entries through
+`windows/open-with.nsh` (NSIS) and `windows/open-with.wxs` (MSI). Keep the extensions in step with
+`IMAGE_EXTENSIONS` in `library.rs`.
 
 ## Core (`crates/core/src/`) and WASM wrapper (`crates/wasm/src/lib.rs`)
 
@@ -109,7 +119,7 @@ Layout switches to phone mode by CSS below 700 px; touch behaviour (`touchScreen
 | `perspective.rs` | `PerspectiveSettings`, homographies of the virtual camera rotation, `solve` (guide lines → settings). Contains the math docs. |
 | `center_bloat.rs` | `CenterBloatSettings`, face ellipses, `FaceMapping` (paraboloid face model, inverse with Newton steps), distance estimate, `detect_faces` (`rustface` with the embedded SeetaFace model in `crates/core/models/`). Contains the math docs. |
 | `codec.rs` | `decode` (pixels + EXIF orientation + EXIF block + ICC + format), `decode_oriented`, `encode` in the source format with metadata (JPEG q95, PNG), `encode_jpeg`. |
-| `metadata.rs` | `ImageInfo` and `read_info` (EXIF values for the UI), `fix_exif` (orientation, pixel size, drop thumbnail). |
+| `metadata.rs` | `ImageInfo` and `read_info` (EXIF values for the UI), `read_date_taken` (for sorting), `fix_exif` (orientation, pixel size, drop thumbnail). |
 | `crates/wasm` | `correctionMapping`, `solvePerspective`, `detectFaces`, `imageInfo`, `render` (full-res correction, encoded in the source format), `renderRgba` (pixels decoded by the browser, e.g. HEIC in Safari, to JPEG) for JavaScript. |
 
 Unit tests sit in `#[cfg(test)]` blocks inside each module (`cargo test` at the repo root).
@@ -125,6 +135,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `routes/+layout.ts` | SPA mode; awaits `initI18n()` so the language is set before the first render. |
 | `routes/+page.svelte` | Root: switches between Browser and Editor (Browser stays mounted to keep scroll and thumbnails), global ⌘O, close-window guard, global CSS (variables, buttons, the `.toolbar` header). |
 | `lib/state.svelte.ts` | `AppState` singleton `app`: folder, images, selection, view (`browse`/`edit`), correction settings, guide lines, dirty tracking, save flow and dialogs, paging. Persists last folder in `localStorage`. |
+| `lib/imageSort.ts` | Order of the images: remembered choice, dates taken (cached), sorting. `AppState` applies it to every new list, so paging and the viewer follow it. |
 | `lib/api.ts` | Re-exports the platform types and `platform`, size constants, `imageUrl()`, `imageInfo()`. |
 | `lib/platform/` | Platform layer, see [above](#platform-layer-desktop-vs-web). |
 | `lib/dialogs.svelte.ts`, `lib/Dialog.svelte` | In-app dialog (web app). |

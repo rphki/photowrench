@@ -20,32 +20,53 @@ pub struct ImageInfo {
     pub iso: Option<u32>,
 }
 
+/// Reads the EXIF block. Some programs write slightly malformed ones: keep the readable fields.
+fn read_exif<R: BufRead + Seek>(reader: &mut R) -> Option<exif::Exif> {
+    exif::Reader::new()
+        .continue_on_error(true)
+        .read_from_container(reader)
+        .or_else(|e| e.distill_partial_result(|_| {}))
+        .ok()
+}
+
+/// Text of an EXIF field, without the quotes `display_value` adds.
+fn text(exif: &exif::Exif, tag: exif::Tag) -> Option<String> {
+    exif.get_field(tag, exif::In::PRIMARY)
+        .map(|f| {
+            f.display_value()
+                .to_string()
+                .trim_matches('"')
+                .trim()
+                .to_string()
+        })
+        .filter(|s| !s.is_empty())
+}
+
+fn date_taken(exif: &exif::Exif) -> Option<String> {
+    text(exif, exif::Tag::DateTimeOriginal).or_else(|| text(exif, exif::Tag::DateTime))
+}
+
+/// Only the date taken, for sorting many images.
+pub fn read_date_taken<R: BufRead + Seek>(mut reader: R) -> Option<String> {
+    date_taken(&read_exif(&mut reader)?)
+}
+
 /// Reads the image size and the most important EXIF data. Missing values stay empty.
 pub fn read_info<R: BufRead + Seek>(mut reader: R) -> ImageInfo {
     let mut info = ImageInfo::default();
 
-    let exif = exif::Reader::new().read_from_container(&mut reader).ok();
+    let exif = read_exif(&mut reader);
 
     let mut rotated = false;
     if let Some(exif) = &exif {
         use exif::{In, Tag, Value};
-        let text = |tag: Tag| {
-            exif.get_field(tag, In::PRIMARY)
-                .map(|f| {
-                    f.display_value()
-                        .to_string()
-                        .trim_matches('"')
-                        .trim()
-                        .to_string()
-                })
-                .filter(|s| !s.is_empty())
-        };
+        let text = |tag: Tag| text(exif, tag);
         let uint = |tag: Tag| {
             exif.get_field(tag, In::PRIMARY)
                 .and_then(|f| f.value.get_uint(0))
         };
 
-        info.date_taken = text(Tag::DateTimeOriginal).or_else(|| text(Tag::DateTime));
+        info.date_taken = date_taken(exif);
         info.camera = match (text(Tag::Make), text(Tag::Model)) {
             (Some(make), Some(model)) if model.starts_with(&make) => Some(model),
             (Some(make), Some(model)) => Some(format!("{make} {model}")),
@@ -261,6 +282,21 @@ mod tests {
         fix_exif(&mut e, 1, 1);
         let mut e = b"II*\0\xff\xff\xff\xff".to_vec();
         fix_exif(&mut e, 1, 1);
+    }
+
+    #[test]
+    fn reads_date_taken_from_malformed_exif() {
+        let mut b = b"II*\0\x08\0\0\0".to_vec();
+        // IFD0 @8: pointer to the Exif IFD @26
+        b.extend_from_slice(&[1, 0, 0x69, 0x87, 4, 0, 1, 0, 0, 0, 26, 0, 0, 0, 0, 0, 0, 0]);
+        // Exif IFD: DateTimeOriginal (20 characters @44), then an IFD pointer that must be zero
+        b.extend_from_slice(&[1, 0, 0x03, 0x90, 2, 0, 20, 0, 0, 0, 44, 0, 0, 0, 9, 9, 0, 0]);
+        b.extend_from_slice(b"2020:05:03 10:00:00\0");
+        assert_eq!(
+            read_date_taken(std::io::Cursor::new(b)).as_deref(),
+            Some("2020-05-03 10:00:00")
+        );
+        assert_eq!(read_date_taken(std::io::Cursor::new(b"no image")), None);
     }
 
     #[test]

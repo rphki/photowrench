@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { THUMB, imageUrl, platform } from "./api";
   import type { Directory, ImageEntry, OpenMode } from "./platform/types";
-  import { app, storedNumber, touchScreen } from "./state.svelte";
+  import { sortKeys, type SortKey } from "./imageSort";
+  import { app, isTrashKey, storedNumber, touchScreen } from "./state.svelte";
   import Brand from "./Brand.svelte";
   import Icon from "./Icon.svelte";
   import Preview from "./Preview.svelte";
@@ -113,9 +114,53 @@
     return Math.max(1, n);
   }
 
+  // --- Rename, trash and context menu (desktop) ---
+
+  onMount(() =>
+    platform.files?.onAction((action) => {
+      if (app.view !== "browse" || app.viewer || !app.current) return;
+      if (action === "open") app.openEditor();
+      else if (action === "rename") startRename();
+      else void app.trash();
+    }),
+  );
+
+  function startRename() {
+    if (platform.files && app.current) app.renaming = app.current.path;
+  }
+
+  function splitName(name: string): [stem: string, extension: string] {
+    const dot = name.lastIndexOf(".");
+    return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  }
+
+  function editName(input: HTMLInputElement) {
+    input.focus();
+    input.select();
+  }
+
+  /** Ends editing the name; Enter and leaving the field apply it, Esc does not. */
+  function endRename(input: HTMLInputElement, name: string, apply: boolean) {
+    // Removing the field fires blur, too.
+    if (app.renaming === null) return;
+    app.renaming = null;
+    const stem = input.value.trim();
+    if (apply && stem && stem !== splitName(name)[0]) void app.rename(stem);
+  }
+
   function onKeydown(e: KeyboardEvent) {
     if (app.viewer || app.view !== "browse" || app.loading || !entries.length) return;
-    if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+    if (["INPUT", "SELECT"].includes((e.target as HTMLElement)?.tagName)) return;
+    if (isTrashKey(e)) {
+      e.preventDefault();
+      if (!e.repeat) void app.trash();
+      return;
+    }
+    if (e.key === "F2" && platform.files) {
+      e.preventDefault();
+      startRename();
+      return;
+    }
     const mac = navigator.platform.startsWith("Mac");
     if (parent && (mac ? e.metaKey && e.key === "ArrowUp" : e.key === "Backspace")) {
       e.preventDefault();
@@ -183,6 +228,28 @@
           </span>
         {/if}
       </div>
+      {#if platform.files}
+        <div class="sort">
+          <select
+            aria-label={t("sort.by")}
+            title={t("sort.by")}
+            value={app.sort.key}
+            onchange={(e) => {
+              const select = e.currentTarget;
+              app.setSort({ ...app.sort, key: select.value as SortKey });
+              // Give the arrow keys back to the overview, once the closing menu has returned the focus.
+              setTimeout(() => select.blur(), 100);
+            }}
+          >
+            {#each sortKeys as key (key)}<option value={key}>{t(`sort.${key}`)}</option>{/each}
+          </select>
+          <button
+            onclick={() => app.setSort({ ...app.sort, descending: !app.sort.descending })}
+            title={t(app.sort.descending ? "sort.descending" : "sort.ascending")}
+            aria-label={t(app.sort.descending ? "sort.descending" : "sort.ascending")}
+          ><Icon name={app.sort.descending ? "descending" : "ascending"} /></button>
+        </div>
+      {/if}
       <label class="slider" title={t("browser.thumbSize")}>
         <span>{t("browser.thumbSize")}</span>
         <input type="range" min="80" max="400" step="10" bind:value={thumbSize} aria-label={t("browser.thumbSize")} />
@@ -227,6 +294,12 @@
                 }
               }}
               ondblclick={() => open(i)}
+              oncontextmenu={(e) => {
+                if (!platform.files || !("modified" in image) || app.renaming === image.path) return;
+                e.preventDefault();
+                select(i);
+                void platform.files.popupMenu();
+              }}
               onkeydown={() => {}}
               title={image.name}
             >
@@ -243,12 +316,34 @@
                   </svg>
                 {/if}
               </div>
-              <div class="name">{image.name}</div>
+              {#if app.renaming === image.path}
+                <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+                <div class="name rename" onclick={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()}>
+                  <input
+                    value={splitName(image.name)[0]}
+                    aria-label={t("rename.label")}
+                    spellcheck="false"
+                    {@attach editName}
+                    onblur={(e) => endRename(e.currentTarget, image.name, true)}
+                    onkeydown={(e) => {
+                      if (e.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+                      e.preventDefault();
+                      // Else Enter would also open the image.
+                      e.stopPropagation();
+                      endRename(e.currentTarget, image.name, e.key === "Enter");
+                    }}
+                  /><span>{splitName(image.name)[1]}</span>
+                </div>
+              {:else}
+                <div class="name">{image.name}</div>
+              {/if}
             </div>
           {/each}
         </div>
       {/if}
     </div>
+
+    {#if app.notice && platform.files}<p class="notice" role="status">{app.notice}</p>{/if}
 
     {#if app.folder}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -298,6 +393,24 @@
   .count {
     color: var(--muted);
   }
+  .sort {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .sort select {
+    height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: #38383b;
+  }
+  .sort button {
+    padding: 0 12px;
+  }
   .slider {
     display: flex;
     align-items: center;
@@ -325,6 +438,7 @@
     display: none;
   }
   .main {
+    position: relative;
     flex: 1;
     display: flex;
     min-height: 0;
@@ -369,6 +483,33 @@
   }
   .cell.selected .name {
     color: var(--text);
+  }
+  .rename {
+    display: flex;
+    align-items: center;
+  }
+  .rename input {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: -3px 0;
+    padding: 2px 4px;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    outline: none;
+  }
+  .notice {
+    position: absolute;
+    left: 20px;
+    bottom: 20px;
+    margin: 0;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.75);
+    pointer-events: none;
   }
   .splitter {
     width: 6px;

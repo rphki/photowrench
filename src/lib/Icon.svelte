@@ -5,6 +5,8 @@
     images: "M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM8.5 8a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM4 18l5-5 3 3 4-5 5 6",
     left: "M16.5 5v14l-10-7z",
     right: "M7.5 5v14l10-7z",
+    ascending: "M12 19V5M6 11l6-6 6 6",
+    descending: "M12 5v14M6 13l6 6 6-6",
     up: "M5 16.5h14l-7-10z",
   };
   const filled = ["left", "right", "up"];

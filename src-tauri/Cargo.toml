@@ -29,7 +29,12 @@ tauri-plugin-dialog = "2"
 tokio = { version = "1", features = ["sync"] }
 percent-encoding = "2.3.2"
 sys-locale = "0.3.2"
+# From 5.4 on, Windows never deletes files for good where there is no Recycle Bin.
+trash = "5.4"
 
 
 [dev-dependencies]
 photowrench-core = { path = "../crates/core", features = ["test-util"] }
+
+[target.'cfg(any(target_os = "linux", windows))'.dependencies]
+tauri-plugin-single-instance = "2"

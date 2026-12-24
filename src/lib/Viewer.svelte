@@ -3,7 +3,7 @@
   import { FULL, PREVIEW, imageUrl, platform } from "#lib/api.ts";
   import { layout, nextScale, pinch, scrollPixels } from "#lib/viewerZoom.js";
   import type { ZoomAction } from "#lib/platform/types.ts";
-  import { app } from "#lib/state.svelte.ts";
+  import { app, isTrashKey } from "#lib/state.svelte.ts";
   import { t } from "#lib/i18n/index.ts";
 
   let dialog: HTMLDialogElement;
@@ -131,6 +131,11 @@
 
   function keydown(e: KeyboardEvent) {
     if (e.altKey) return;
+    if (isTrashKey(e)) {
+      e.preventDefault();
+      if (!e.repeat && !paging && !closing) void app.trash();
+      return;
+    }
     const modified = e.metaKey || e.ctrlKey;
     const actions: Record<string, ZoomAction> = { "+": "in", "-": "out", "1": "actual", "0": "fit" };
     const action = actions[e.key] ?? (modified && e.key === "=" ? "in" : null);
@@ -151,6 +156,7 @@
 
   onMount(() => {
     dialog.showModal();
+    app.closeViewer = close;
     wake();
     restore = platform.enterViewer!(adjust).catch((error) => {
       console.error(error);
@@ -163,6 +169,7 @@
       dialog.addEventListener(type, gesture, options);
     }
     return () => {
+      app.closeViewer = null;
       listeners.abort();
       clearTimeout(timer);
     };

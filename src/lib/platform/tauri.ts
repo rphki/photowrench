@@ -5,10 +5,16 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { message, open } from "@tauri-apps/plugin-dialog";
 import type { CorrectionMapping, CorrectionSettings, Face, GuideLine, PerspectiveSettings } from "../correction";
-import type { ImageInfo, MessageAnswer, MessageOptions, Opened, Platform, SaveMode, SaveResult, SaveTarget, ZoomAction } from "./types";
+import type { ImageAction, ImageInfo, MessageAnswer, MessageOptions, Opened, Platform, SaveMode, SaveResult, SaveTarget, ZoomAction } from "./types";
 
 async function openFolder(path: string): Promise<Opened> {
   return invoke<Opened>("open_folder", { path });
+}
+
+/** Tauri event listener as a function that returns its own cleanup. */
+function subscribe<T>(event: string, listener: (payload: T) => void): () => void {
+  const unlisten = listen<T>(event, (e) => listener(e.payload));
+  return () => void unlisten.then((f) => f());
 }
 
 export const platform: Platform = {
@@ -51,6 +57,19 @@ export const platform: Platform = {
 
   async sharedImages() {
     return null;
+  },
+
+  openRequests: {
+    take: () => invoke<string | null>("take_open_request"),
+    onRequest: (listener) => subscribe("open-request", listener),
+  },
+
+  files: {
+    popupMenu: () => invoke<void>("popup_image_menu"),
+    onAction: (listener) => subscribe<ImageAction>("image-action", listener),
+    rename: (path, stem) => invoke<SaveResult>("rename_image", { path, stem }),
+    trash: (path) => invoke<SaveResult>("trash_image", { path }),
+    datesTaken: (paths) => invoke<(string | null)[]>("dates_taken", { paths }),
   },
 
   imageInfo(path) {

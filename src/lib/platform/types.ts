@@ -60,6 +60,23 @@ export interface Opened {
   /** The list holds picked images; `folder` is a label with their number. */
   picked?: boolean;
   images: ImageEntry[];
+  /** Path of the image that was opened together with its folder. */
+  selected?: string | null;
+}
+
+/** Entries of the context menu of an image. */
+export type ImageAction = "open" | "rename" | "trash";
+
+/** File actions in the opened folder. */
+export interface FileActions {
+  /** Shows the native context menu of an image; the choice arrives at `onAction`. */
+  popupMenu(): Promise<void>;
+  onAction(listener: (action: ImageAction) => void): () => void;
+  /** `stem` is the new name without the extension. */
+  rename(path: string, stem: string): Promise<SaveResult>;
+  trash(path: string): Promise<SaveResult>;
+  /** EXIF dates taken ("2024-07-14 18:03:12"), in the order of `paths`. */
+  datesTaken(paths: string[]): Promise<(string | null)[]>;
 }
 
 /** "folder": all images of a folder; "images": single files from a picker (phones). */
@@ -93,12 +110,16 @@ export interface Platform {
   readonly openModes: OpenMode[];
   /** Lets the user pick a folder or images. `null` if cancelled. */
   choose(mode: OpenMode, currentFolder: string | null): Promise<Opened | null>;
-  /** Opens a folder by path again (startup); `null` where that is not possible. */
+  /** Opens a folder, or an image with its folder, by path; `null` where that is not possible. */
   reopen(folder: string): Promise<Opened | null>;
   /** Whether `reopen` can work, i.e. the last folder is worth remembering. */
   readonly remembersFolder: boolean;
   /** Images handed to the app when it started (web app: Android share sheet), else `null`. */
   sharedImages(): Promise<Opened | null>;
+  /** Images opened from the system's file manager (desktop). `take` returns a waiting path once. */
+  readonly openRequests: { take(): Promise<string | null>; onRequest(listener: () => void): () => void } | null;
+  /** Rename, trash and dates for sorting (desktop only). */
+  readonly files: FileActions | null;
 
   imageInfo(path: string): Promise<ImageInfo>;
   /**
