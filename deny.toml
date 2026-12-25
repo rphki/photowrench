@@ -7,6 +7,14 @@ all-features = true
 # Known vulnerabilities and yanked crates (RustSec database).
 [advisories]
 yanked = "deny"
+# zvariant, zbus_names, zvariant_derive: unmaintained because they were merged into zbus 6, without a
+# known vulnerability. tauri-plugin-opener and tauri-plugin-single-instance still use zbus 5 for
+# D-Bus on Linux. Remove these when they update.
+ignore = [
+    { id = "RUSTSEC-2026-0370", reason = "merged into zbus 6, no vulnerability; via Tauri plugins on Linux" },
+    { id = "RUSTSEC-2026-0371", reason = "merged into zbus 6, no vulnerability; via Tauri plugins on Linux" },
+    { id = "RUSTSEC-2026-0372", reason = "merged into zbus 6, no vulnerability; via Tauri plugins on Linux" },
+]
 
 # Only permissive licenses compatible with Apache-2.0.
 [licenses]

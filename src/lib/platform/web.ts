@@ -354,6 +354,9 @@ function openFiles(picked: File[]): Opened | null {
 
 // --- Platform ----------------------------------------------------------------------------------
 
+/** Set in vite.config.js. */
+declare const __APP_VERSION__: string;
+
 export const platform: Platform = {
   kind: "web",
   enterViewer: null,
@@ -362,7 +365,8 @@ export const platform: Platform = {
   files: null,
   onUpdateReady,
   remembersFolder: false,
-  about: null,
+  version: async () => __APP_VERSION__,
+  onAbout: null,
   // Folders need the File System Access API (Chromium on desktop).
   openModes: showDirectoryPicker && !matchMedia("(pointer: coarse)").matches ? ["folder", "images"] : ["images"],
 

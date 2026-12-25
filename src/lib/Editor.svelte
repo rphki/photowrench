@@ -838,7 +838,7 @@
     .toolbar {
       flex-wrap: nowrap;
     }
-    .toolbar :global(.brand h1) {
+    .toolbar :global(.brand .name) {
       display: none;
     }
   }

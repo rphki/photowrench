@@ -23,6 +23,7 @@
     fullscreen: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
     undo: "M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3",
     compare: "M4 5h16v14H4zM12 3v18",
+    info: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v5.5M12 7.5v.01",
     order: "M4 4h6v6H4zM4 14h6v6H4zM14 7h6M14 17h6",
   };
   const filled = ["left", "right", "up"];

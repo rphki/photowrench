@@ -3,6 +3,7 @@
   import { onMount, untrack } from "svelte";
   import { asset } from "$app/paths";
   import { platform } from "#lib/api.ts";
+  import About from "#lib/About.svelte";
   import Arrange from "#lib/Arrange.svelte";
   import Browser from "#lib/Browser.svelte";
   import Viewer from "#lib/Viewer.svelte";
@@ -19,6 +20,7 @@
 
   onMount(() => {
     const offRequests = platform.openRequests?.onRequest(() => app.takeRequest());
+    const offAbout = platform.onAbout?.(() => (app.about = true));
     app.startup();
 
     // Warn about unsaved changes when the window is closed.
@@ -41,6 +43,7 @@
 
     return () => {
       offRequests?.();
+      offAbout?.();
       unlisten();
       window.removeEventListener("keydown", onKeydown);
     };
@@ -71,6 +74,7 @@
   <UpdateHint />
 </div>
 {#if app.viewer}<Viewer />{/if}
+{#if app.about}<About />{/if}
 <Dialog />
 
 <style>

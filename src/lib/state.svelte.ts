@@ -68,6 +68,8 @@ class AppState {
   view = $state<"browse" | "edit" | "arrange">("browse");
   /** Keep the originating view mounted, including unsaved edits. */
   viewer = $state(false);
+  /** The About dialog is open. */
+  about = $state(false);
   /** Closes the viewer and restores the window; set by the viewer while it is open. */
   closeViewer: (() => Promise<void>) | null = null;
   /** Path of the image whose name is being edited in the overview. */

@@ -499,13 +499,8 @@ pub fn run() {
                 let _ = app.emit("image-action", action);
             }
         })
-        .on_window_event(|window, event| {
-            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
-                about::close(window.app_handle());
-            }
-        })
         .plugin(tauri_plugin_dialog::init())
-        // Opens links in the browser, limited to those of the About window (capabilities/about.json).
+        // Opens links in the browser, limited to those of the About dialog (capabilities/default.json).
         .plugin(tauri_plugin_opener::init())
         .manage(OpenFolder::default())
         .manage(LastChange::default())
