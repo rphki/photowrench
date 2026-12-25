@@ -230,16 +230,11 @@ pub fn image_menu<R: Runtime>(app: &AppHandle<R>, marked: bool) -> tauri::Result
     Ok(menu)
 }
 
-/// "About PhotoWrench" in the UI language, for the menu item and the window.
-pub fn about_title<R: Runtime>(app: &AppHandle<R>) -> String {
-    t("menu.about").replace("{app}", &app.package_info().name)
-}
-
 /// Localized desktop menu with viewer-only zoom controls.
 pub fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let name = app.package_info().name.clone();
     let named = |key: &'static str| t(key).replace("{app}", &name);
-    // Opens the window in `about.rs`: the native panels have no links or buttons.
+    // Opens the dialog, see `about.rs`: the native panels have no links or buttons.
     let about = MenuItem::with_id(
         app,
         crate::about::ID,

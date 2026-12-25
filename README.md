@@ -175,8 +175,8 @@ Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 PhotoWrench is made by Raphael Kirchner.
 
-- Built with AI agents. I teach how in workshops: [rphki.com](https://rphki.com)
-- Consulting for your own software and AI projects: [customwebcode.com](https://customwebcode.com)
+- Built with AI agents. I show how in my workshops: [rphki.com](https://rphki.com)
+- Consulting for software and AI projects: [customwebcode.com](https://customwebcode.com)
 
 ## License
 
@@ -184,7 +184,9 @@ The source code is licensed under [Apache-2.0](LICENSE).
 
 The application icon in [`src-tauri/icons/`](src-tauri/icons/) (and its copies `static/favicon.png` and `static/pwa/`) is excluded: Copyright 2026 Raphael Kirchner, all rights reserved (see [its license](src-tauri/icons/LICENSE) and [NOTICE](NOTICE)). Forks and redistributed builds must use their own icon, for example via `npx tauri icon path/to/your-icon.svg -o src-tauri/icons`.
 
-The licenses of the libraries in the app are listed under *About PhotoWrench → Third-Party Licenses*, in the web app in the footer.
+The photo in [`src/lib/photo/`](src/lib/photo/) is excluded as well: Copyright 2026 Johanna Soll, all rights reserved (see [its license](src/lib/photo/LICENSE)). Forks and redistributed builds must remove it.
+
+The licenses of the libraries in the app are listed under *About PhotoWrench → open source software*.
 
 ## Trademarks
 

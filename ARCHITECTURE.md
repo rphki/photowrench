@@ -99,7 +99,7 @@ Layout switches to phone mode by CSS below 700 px; touch behaviour (`touchScreen
 | `main.rs` | Entry point, calls `photowrench_lib::run()`. |
 | `lib.rs` | Registers plugin, state, `pwimg` protocol, the localized desktop menu and all `#[tauri::command]`s. Heavy work runs in `spawn_blocking`. |
 | `i18n.rs` | Detects the UI language from the system (`sys-locale`), backend messages (`Msg`, `tr`, `tr_with`) and a localized copy of Tauri's default menu, with texts from the shared `src/lib/i18n/*.json`. |
-| `about.rs` | Opens the About window (frontend route `/about`, own capability `capabilities/about.json` with the allowed links, opened by `tauri-plugin-opener`). |
+| `about.rs` | Menu item *About*: brings the main window to the front and sends the event `about`. The links of the dialog are opened by `tauri-plugin-opener` and allowed in `capabilities/default.json`. |
 | `library.rs` | Supported extensions, `scan_folder` (canonical folder, parent and naturally sorted child directories separate from images), `subfolders` and `drives` for the folder tree, `read_info` (opens the file, parsing is in the core). |
 | `imaging.rs` | `load_oriented` / `load_for_save` (file or HEIC via `sips`, then `codec`), thumbnail/preview cache, `pwimg://` handler, `is_allowed`. |
 | `files.rs` | `rename`, `rename_all` (keep the extension, never replace a file) and `trash` (fails where there is no trash). |
@@ -145,14 +145,14 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/api.ts` | Re-exports the platform types and `platform`, size constants, `imageUrl()`, `imageInfo()`. |
 | `lib/platform/` | Platform layer, see [above](#platform-layer-desktop-vs-web). |
 | `lib/dialogs.svelte.ts`, `lib/Dialog.svelte` | In-app dialog (web app). |
-| `routes/about/+page.svelte`, `lib/About.svelte` | Content of the About window (desktop). |
-| `lib/Licenses.svelte` | List of third-party licenses, in the About window and the web app's footer. |
+| `lib/About.svelte` | About dialog, shown while `app.about` is set; photo in `lib/photo/` (own license). |
+| `lib/Licenses.svelte` | List of third-party licenses, in the About dialog. |
 | `lib/base.css` | Colors, font and buttons shared by the pages. |
-| `lib/Footer.svelte` | Copyright line with a link to the author, third-party licenses (web app). |
+| `lib/Footer.svelte` | Copyright line that opens the About dialog (web app). |
 | `lib/UpdateHint.svelte` | Bar offering to reload into a new version (web app). |
 | `service-worker/` | Service worker of the web app (own `tsconfig.json`, checked by `npm run check`). |
 | `lib/correction.ts` | `CorrectionSettings` and `CorrectionMapping` types (mirror Rust), defaults and ranges, `correctionMapping`, `solvePerspective`, `renderCorrected`, `saveCorrected`, `correctionKey` for dirty checks. |
-| `lib/Brand.svelte`, `lib/Icon.svelte` | App icon and name in the header (`static/pwa/header-icon.png`); icons for buttons. |
+| `lib/Brand.svelte`, `lib/Icon.svelte` | App icon and name in the web header (`static/pwa/header-icon.png`), opens the About dialog; icons for buttons. |
 | `lib/Browser.svelte` | Combined desktop grid with directory selection and scroll restoration, image-only paging indexes, size slider, resizable preview column, keyboard navigation, start page (pictures in `lib/assets/`). |
 | `lib/OverviewBar.svelte`, `lib/FolderTree.svelte`, `lib/StartPage.svelte` | Header, folder tree (reads folders when unfolded) and start page of the desktop app. |
 | `lib/MarkBar.svelte`, `lib/TransferDialog.svelte`, `lib/Toast.svelte` | Actions for marked images, question for the subfolder, short feedback with undo (desktop). |

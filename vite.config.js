@@ -7,7 +7,7 @@ import process from "node:process";
 // @ts-expect-error type error without @types/node package
 import { fileURLToPath } from "node:url";
 // @ts-expect-error type error without @types/node package
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const host = process.env.TAURI_DEV_HOST;
 
 /** Folders of the npm packages that end up in the app, read by scripts/licenses.mjs. */
@@ -40,6 +40,8 @@ const recordPackages = () => ({
 export default defineConfig(({ mode }) => {
   const web = mode === "web";
   return {
+    // Shown in the About dialog of the web app. The desktop app asks Tauri.
+    define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync("package.json", "utf8")).version) },
     plugins: [
       recordPackages(),
       // Must run before Vite's own resolution, which would follow package.json `imports`.

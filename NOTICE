@@ -8,6 +8,10 @@ and static/pwa/) is excluded from that license: Copyright 2026 Raphael
 Kirchner. All rights reserved. See src-tauri/icons/LICENSE. Forks and redistributed builds must
 use their own icon.
 
+The photo in src/lib/photo/ is excluded from that license as well: Copyright
+2026 Johanna Soll. All rights reserved. See src/lib/photo/LICENSE. Forks and
+redistributed builds must remove it.
+
 Third-party components
 
 The face detection model crates/core/models/seeta_fd_frontal_v1.0.bin and the

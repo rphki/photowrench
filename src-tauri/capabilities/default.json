@@ -10,6 +10,14 @@
     "core:window:allow-set-simple-fullscreen",
     "dialog:allow-open",
     "dialog:allow-ask",
-    "dialog:allow-message"
+    "dialog:allow-message",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://github.com/rphki/photowrench" },
+        { "url": "https://rphki.com/" },
+        { "url": "https://customwebcode.com/" }
+      ]
+    }
   ]
 }

@@ -26,8 +26,7 @@
 
 <section>
   <header>
-    <!-- svelte-ignore a11y_autofocus -->
-    <button autofocus onclick={onback}>{t("licenses.back")}</button>
+    <button onclick={onback}>{t("licenses.back")}</button>
     <h2>{t("licenses.title")}</h2>
   </header>
   <div class="list">
@@ -68,6 +67,13 @@
   h2 {
     margin: 0;
     font-size: 15px;
+  }
+  /* The About dialog has no focus rings. */
+  button:focus-visible {
+    background: #48484c;
+  }
+  summary:focus-visible {
+    text-decoration: underline;
   }
   .list {
     flex: 1;

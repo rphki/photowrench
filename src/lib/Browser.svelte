@@ -467,7 +467,7 @@
   }
   /* Narrow windows: only the icon. */
   @media (min-width: 701px) and (max-width: 920px) {
-    .toolbar :global(.brand h1) {
+    .toolbar :global(.brand .name) {
       display: none;
     }
   }
