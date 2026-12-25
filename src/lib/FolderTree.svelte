@@ -119,6 +119,13 @@
   <ul class="roots" bind:this={list}>
     {#each roots as root (root.path)}{@render row(root.path, root, rootName(root), 0)}{/each}
   </ul>
+  <button
+    class="about"
+    onclick={(e) => {
+      clicked(e);
+      app.about = true;
+    }}>{t("menu.about", { app: "PhotoWrench" })}</button
+  >
   <button class="open" onclick={() => app.chooseFolder()}><Icon name="folder" size={18} />{t("browser.openFolder")}</button>
 </nav>
 
@@ -195,6 +202,19 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .about,
+  .about:hover:not(:disabled) {
+    flex: none;
+    height: 30px;
+    /* No gap to the button below. */
+    margin-bottom: -10px;
+    padding: 0 8px;
+    background: none;
+    text-align: left;
+  }
+  .about:hover:not(:disabled) {
+    background: #2a2a2e;
   }
   .open {
     display: flex;
