@@ -22,7 +22,7 @@ All corrections are combined and computed in one pass.
 The UI, native dialogs, error messages and the desktop menu bar are in English, German, Spanish, Italian
 or French, chosen from the system's preferred languages; any other system language gives English.
 
-*About PhotoWrench* (app menu on macOS, Help menu elsewhere; in the web app the logo and the footer) opens a dialog with
+*About PhotoWrench* (app menu on macOS, Help menu elsewhere, and below the folder tree; in the web app the logo and the footer) opens a dialog with
 the version, the app icon, the copyright and license lines (the same in every language), a link to GitHub, the author's
 photo and two lines about workshops and consulting. *open source software* lists name, version, copyright and full license
 text of every library in the app, readable offline. Links open in the browser. **Esc** or a click beside the dialog closes it.

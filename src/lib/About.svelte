@@ -64,7 +64,7 @@
     <!-- The same in every language. -->
     <p lang="en">
       Copyright 2026 Raphael Kirchner<br />
-      Licence: Apache-2.0 • Icon &amp; photo: all rights reserved<br />
+      Licence: Apache-2.0<span class="wide">{" • "}</span><br class="narrow" />Icon &amp; photo: all rights reserved<br />
       Powered by <button onclick={() => show(true)}>open source software</button>
     </p>
     <p>{@render link("https://github.com/rphki/photowrench", "github.com/rphki/photowrench")}</p>
@@ -147,6 +147,9 @@
     text-underline-offset: 3px;
     white-space: nowrap;
   }
+  .narrow {
+    display: none;
+  }
   section {
     position: relative;
     margin-top: 20px;
@@ -178,8 +181,12 @@
       display: flow-root;
       padding-right: 0;
     }
-    section br {
+    section br,
+    .wide {
       display: none;
+    }
+    .narrow {
+      display: inline;
     }
     .photo {
       position: static;
