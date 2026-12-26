@@ -13,6 +13,10 @@ your phone usually offer no tool for:
 **[Open the web app](https://rphki.github.io/photowrench/)**: nothing to install, free, and your photos
 never leave your device.
 
+| Before | After *Edge Stretch Correction* |
+| --- | --- |
+| [![The web app with a drawn group photo: the people at the left and right edges are far too wide](docs/screenshots/edge-stretch-before.webp)](docs/screenshots/edge-stretch-before.webp) | [![The same picture with Correct edges switched on: the people at the edges have natural proportions](docs/screenshots/edge-stretch-after.webp)](docs/screenshots/edge-stretch-after.webp) |
+
 ## Web app or desktop app?
 
 **The web app is the right choice for most people.** It runs in the browser on your phone or computer:
@@ -35,6 +39,8 @@ See [Download and installation](#download-and-installation).
 The desktop app is a full photo browser too, even if you never correct a picture. It is built for the
 Mac first, for everyone who misses a small, quick image browser there: point it at a folder and look at
 your photos, with no library and no import.
+
+[![Folder view of the desktop app: folder tree on the left, sample photos as thumbnails, preview on the right](docs/screenshots/folder-view.webp)](docs/screenshots/folder-view.webp)
 
 - Browse folders as thumbnails in any size, next to a large preview with camera and exposure details.
 - View photos in fullscreen, zoom from the whole picture down to single pixels, and page with the
