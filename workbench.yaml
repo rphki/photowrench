@@ -20,3 +20,35 @@ projects:
     version:
       file: package.json
       key: version
+
+# What a computer needs to work on this repository. The dashboard runs each `check`
+# and shows the `install` command for what is missing.
+needs:
+  - name: Rust
+    check: command -v rustup
+    install:
+      mac: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+      windows: winget install Rustlang.Rustup
+      linux: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+  - name: wasm32-unknown-unknown
+    why: PhotoWrench Web
+    check: rustup target list --installed | grep -qx wasm32-unknown-unknown
+    install: rustup target add wasm32-unknown-unknown
+  - name: wasm-bindgen 0.2.130
+    why: PhotoWrench Web
+    check: wasm-bindgen --version | grep -qF 0.2.130
+    install: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+  - name: PhotoWrench packages
+    path: .
+    check: test -d node_modules
+    install: npm install
+  - name: cargo-deny
+    why: checks
+    check: command -v cargo-deny
+    install: cargo install cargo-deny --locked
+    optional: true
+  - name: cargo-about
+    why: third-party licenses
+    check: command -v cargo-about
+    install: cargo install cargo-about --locked --features cli
+    optional: true
