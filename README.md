@@ -10,7 +10,7 @@ your phone usually offer no tool for:
   face bulges towards it and the nose looks too big. *Center Bloat Correction* finds the faces and
   flattens them, as if the photo had been taken from further away.
 
-**[Open the web app](https://rphki.github.io/photowrench/)**: nothing to install, free, and your photos
+**[Open the web app](https://photowrench.rphki.com/)**: nothing to install, free, and your photos
 never leave your device.
 
 | Before | After *Edge Stretch Correction* |
@@ -21,7 +21,7 @@ never leave your device.
 
 **The web app is the right choice for most people.** It runs in the browser on your phone or computer:
 
-1. Open <https://rphki.github.io/photowrench/> and pick one or more photos.
+1. Open <https://photowrench.rphki.com/> and pick one or more photos.
 2. Turn on the correction you need and adjust it with the sliders. You can compare with the original
    at any time.
 3. Save, share or download the corrected photo.
@@ -121,7 +121,7 @@ Web app (needs `rustup target add wasm32-unknown-unknown` and
 ```bash
 npm run build:wasm     # WebAssembly core into src/lib/wasm/ (again after changing crates/core)
 npm run dev:web        # web app in development mode on http://localhost:1430
-npm run build:web      # production build into build-web/ (set BASE_PATH=/photowrench for a sub path)
+npm run build:web      # production build into build-web/, runs at any address
 ```
 
 GitHub Pages updates when you publish a verified release or explicitly request a web deployment.
