@@ -10,3 +10,13 @@ projects:
     version:
       file: src-tauri/tauri.conf.json
       key: version
+  # Builds the WebAssembly core first, tools see README.md. After the first run that takes seconds.
+  - name: PhotoWrench Web
+    page: desktop-apps
+    web: true
+    command: npm run build:wasm && npm run dev:web
+    port: 1430
+    online: https://photowrench.rphki.com
+    version:
+      file: package.json
+      key: version
