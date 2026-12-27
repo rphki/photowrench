@@ -1,11 +1,14 @@
 # Dependabot opens pull requests for outdated dependencies. They are the only pull
 # requests that start checks on GitHub, see workflows/dependencies.yml.
+# New versions wait seven days, security updates do not.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       cargo:
         patterns: ["*"]
@@ -19,6 +22,8 @@ updates:
       - /.github/actions/build-web
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -26,6 +31,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       npm:
         patterns: ["*"]
