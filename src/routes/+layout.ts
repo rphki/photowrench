@@ -4,6 +4,10 @@
 // See: https://v2.tauri.app/start/frontend/sveltekit/ for more info
 export const ssr = false;
 
+// Writes the web app as a finished page with relative paths. The desktop app replaces it with the
+// fallback page, see vite.config.js.
+export const prerender = true;
+
 import { initI18n } from "#lib/i18n/index.ts";
 
 // Pick the UI language before anything renders.

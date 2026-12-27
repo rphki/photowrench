@@ -32,5 +32,3 @@ runs:
     - if: inputs.build == 'true'
       shell: bash
       run: npm run build:site
-      env:
-        BASE_PATH: /${{ github.event.repository.name }}

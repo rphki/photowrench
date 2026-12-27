@@ -11,7 +11,7 @@ are no updates for older versions.
 
 | Version | Supported |
 | --- | --- |
-| [Web app](https://rphki.github.io/photowrench/) | yes, always the current version |
+| [Web app](https://photowrench.rphki.com/) | yes, always the current version |
 | Latest `0.x` release of the desktop app | yes |
 | Older releases | no |
 

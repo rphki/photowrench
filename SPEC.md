@@ -222,7 +222,7 @@ settings. Before paging to another image, leaving the editor or closing the wind
 
 ## Web app
 
-Runs at https://rphki.github.io/photowrench/ in current browsers on desktop and phones, with the
+Runs at https://photowrench.rphki.com/ in current browsers on desktop and phones, with the
 same corrections and settings. Images are processed on the device and never uploaded.
 
 - **Open:** *Open Folder…* (Chrome and Edge on desktop: folder view, overwrite and copies as on

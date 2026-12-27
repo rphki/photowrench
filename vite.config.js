@@ -34,7 +34,8 @@ const recordPackages = () => ({
 // Two targets from one frontend:
 // - default: the Tauri desktop app (`#platform` → src/lib/platform/tauri.ts via package.json imports)
 // - `--mode web`: the web app / PWA (`#platform` → web.ts, WebAssembly core, service worker),
-//   built into build-web/. BASE_PATH sets the URL prefix, e.g. "/photowrench" for GitHub Pages.
+//   built into build-web/. Its page finds all files relative to its own address, so one build runs
+//   at the root of a domain and in any folder.
 //
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -53,7 +54,8 @@ export default defineConfig(({ mode }) => {
         },
       },
       // Tauri has no Node.js server for SSR, so adapter-static with an index.html fallback
-      // runs the app in SPA mode.
+      // runs the app in SPA mode. The web app has no fallback page, because its paths would be
+      // absolute: src/routes/+layout.ts prerenders the page instead.
       // See: https://svelte.dev/docs/kit/single-page-apps
       // See: https://v2.tauri.app/start/frontend/sveltekit/
       sveltekit({
@@ -61,9 +63,9 @@ export default defineConfig(({ mode }) => {
         adapter: adapter({
           pages: web ? "build-web" : "build",
           assets: web ? "build-web" : "build",
-          fallback: "index.html",
+          fallback: web ? undefined : "index.html",
         }),
-        paths: { base: web ? (process.env.BASE_PATH ?? "") : "" },
+        paths: { relative: true },
         // The web platform registers the service worker itself; the desktop app never does.
         serviceWorker: { register: false },
       }),
