@@ -16,7 +16,9 @@ import { self } from "$app/service-worker";
 import { assets, immutable } from "$app/manifest";
 import { version } from "$app/env";
 
-const CACHE = `photowrench-${version}`;
+/** Caches belong to the origin, which other apps may share. Only those with this prefix are ours. */
+const PREFIX = "photowrench-";
+const CACHE = PREFIX + version;
 /** Written into the finished build by `scripts/licenses.mjs`. */
 const LICENSES = "third-party-licenses.json";
 /** Must match `SHARE_CACHE` in `src/lib/platform/web.ts`. */
@@ -45,7 +47,8 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE && k !== SHARE_CACHE))
+      .then((old) => Promise.all(old.map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
