@@ -1,7 +1,12 @@
 # PW-0053: Language switch in the web app
 
-- **Status:** Implemented
+- **Status:** Rejected
 - **Type:** Feature
+
+## Outcome
+
+Built and reverted before it was published. The app already follows the language of the browser, and
+the desktop app that of the system, so a switch is not needed.
 
 ## Summary
 
