@@ -276,7 +276,6 @@
   "web.start": "Ouvrez des photos pour commencer.",
   "web.private": "Vos photos sont traitées uniquement sur cet appareil et jamais envoyées.",
   "web.privacyPolicy": "Politique de confidentialité",
-  "language.switch": "Afficher en français",
   "web.picked.one": "{count} image sélectionnée",
   "web.picked.other": "{count} images sélectionnées",
   "web.readyTitle": "Image prête",

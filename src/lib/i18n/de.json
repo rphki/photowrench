@@ -276,7 +276,6 @@
   "web.start": "Öffne Fotos, um zu beginnen.",
   "web.private": "Deine Fotos werden nur auf diesem Gerät bearbeitet und nie hochgeladen.",
   "web.privacyPolicy": "Datenschutzerklärung",
-  "language.switch": "Auf Deutsch anzeigen",
   "web.picked.one": "{count} ausgewähltes Bild",
   "web.picked.other": "{count} ausgewählte Bilder",
   "web.readyTitle": "Bild fertig",

@@ -357,8 +357,6 @@ function openFiles(picked: File[]): Opened | null {
 /** Set in vite.config.js. */
 declare const __APP_VERSION__: string;
 
-const LANGUAGE = "photowrench.language";
-
 export const platform: Platform = {
   kind: "web",
   enterViewer: null,
@@ -373,9 +371,8 @@ export const platform: Platform = {
   openModes: showDirectoryPicker && !matchMedia("(pointer: coarse)").matches ? ["folder", "images"] : ["images"],
 
   async uiLanguage() {
-    return localStorage.getItem(LANGUAGE) ?? undefined;
+    return undefined;
   },
-  rememberLanguage: (lang) => localStorage.setItem(LANGUAGE, lang),
 
   async choose(mode): Promise<Opened | null> {
     if (mode === "folder" && showDirectoryPicker) {

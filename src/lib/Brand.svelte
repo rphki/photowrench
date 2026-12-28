@@ -4,7 +4,7 @@
   import { t } from "./i18n";
   import { app } from "./state.svelte";
 
-  const about = $derived(t("menu.about", { app: "PhotoWrench" }));
+  const about = t("menu.about", { app: "PhotoWrench" });
 </script>
 
 <h1 class="brand">
