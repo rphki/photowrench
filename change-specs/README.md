@@ -13,24 +13,32 @@ how it got there.
 
 ## Status
 
-`Proposed` → `Accepted` → `Implemented` (or `Rejected` / `Superseded by PW-nnnn`).
-Update the status in the spec's header when it changes. Follow the [shared workflow](../WORKFLOW.md)
-when starting or resuming implementation. GitHub tracks PR submission and merge separately.
+`proposed` → `accepted` → `implemented` (or `rejected` / `superseded`).
+The status is the `status` field in the front matter at the top of the spec, before the heading. The
+maintainer's project dashboard lists every spec with `proposed` or `accepted` there, so change the field
+when the status changes. Optional fields: `priority` (`high` or `medium`, shown first; leave it out for
+normal) and `updated` (last status change, `YYYY-MM-DD`). Specs from before 2026-12-28 have a
+`- **Status:**` line in the text instead. They stay as they are; add front matter when you reopen one.
+Follow the [shared workflow](../WORKFLOW.md) when starting or resuming implementation. GitHub tracks PR submission and merge separately.
 
 | Status | Meaning |
 | --- | --- |
-| `Proposed` | Ready for review and discussion. |
-| `Accepted` | Approved for implementation. An explicit implementation request counts as approval. |
-| `Implemented` | Implemented and locally verified. |
-| `Rejected` | Declined. |
-| `Superseded by PW-nnnn` | Replaced by the referenced spec. |
+| `proposed` | Ready for review and discussion. |
+| `accepted` | Approved for implementation. An explicit implementation request counts as approval. |
+| `implemented` | Implemented and locally verified. |
+| `rejected` | Declined. |
+| `superseded` | Replaced by another spec; name it in the text. |
 
 ## Template
 
 ```markdown
+---
+status: proposed
+updated: YYYY-MM-DD
+---
+
 # PW-nnnn: Title
 
-- **Status:** Proposed
 - **Type:** Feature | Change | Fix
 
 ## Summary

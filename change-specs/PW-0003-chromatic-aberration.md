@@ -1,6 +1,10 @@
+---
+status: proposed
+updated: 2026-12-28
+---
+
 # PW-0003: Chromatic aberration removal
 
-- **Status:** Proposed
 - **Type:** Feature
 
 ## Summary
