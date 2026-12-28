@@ -132,7 +132,7 @@ async function start() {
     }
   } else {
     requireThat(!specs.includes(stem + '.md') ||
-      !git('show', 'origin/main:' + specFor(stem)).includes('**Status:** Implemented'),
+      !isImplemented(git('show', 'origin/main:' + specFor(stem))),
       'Spec already implemented on main. Use a new ID.');
     const pattern = branchFor(id) + '-*';
     requireThat(!git('branch', '--list', pattern) &&
@@ -152,6 +152,13 @@ async function start() {
   save();
   if (!local) reminder(name);
   console.log(name, local ? '(local only)' : '', '\n' + status());
+}
+
+// The status is in the front matter. Specs from before 2026-12-28 have it in the text.
+function isImplemented(text) {
+  const frontMatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/)?.[1];
+  const status = frontMatter?.match(/^status:\s*(\S+)/m)?.[1];
+  return status ? status === 'implemented' : /^- \*\*Status:\*\* Implemented\s*$/m.test(text);
 }
 
 function selection(paths) {
@@ -177,10 +184,10 @@ async function submit(name, task) {
     'Include the reviewed change spec in the submission.');
   requireThat(paths.includes(spec) || git('ls-tree', 'HEAD', '--', spec), 'Missing committed spec.');
   const text = readFileSync(spec, 'utf8');
-  const title = text.split('\n')[0].replace(/^# /, '').trim();
+  const title = text.match(/^# (.+)$/m)?.[1].trim() ?? '';
   const summary = text.match(/^## Summary\r?\n([\s\S]*?)(?=^## )/m)?.[1].trim();
   requireThat(title.startsWith(task.stem.split('-').slice(0, 2).join('-') + ': ') && summary &&
-    /^- \*\*Status:\*\* Implemented\s*$/m.test(text), 'Check spec ID, summary and Implemented status.');
+    isImplemented(text), 'Check spec ID, summary and implemented status.');
   let pr = pull(name);
   requireThat(!pr || (pr.state === 'OPEN' && !pr.isDraft), 'Review closed, merged or draft PR before proceeding.');
   const tip = remote(name);

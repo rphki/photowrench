@@ -10,7 +10,7 @@ import { join } from 'node:path';
 const stem = 'PW-0001-example';
 const branch = 'feature/' + stem;
 const spec = 'change-specs/' + stem + '.md';
-const proposal = '# PW-0001: Example\n\n- **Status:** Implemented\n\n## Summary\nA test.\n\n## Motivation\nTest.\n';
+const proposal = '---\nstatus: implemented\n---\n\n# PW-0001: Example\n\n## Summary\nA test.\n\n## Motivation\nTest.\n';
 const jobs = ['frontend', 'rust (ubuntu-latest)', 'rust (macos-latest)', 'rust (windows-latest)', 'build'];
 
 // Use a file-only Git transport and a fake GitHub CLI. Never inherit a hook's
@@ -128,6 +128,13 @@ test('reviewed selection, failed checks, interrupted creation, retry and stale P
   write(spec, proposal + 'other edits');
   assert.match(submit([spec], true), /overlap/);
   write(spec, proposal);
+  for (const text of [proposal.replace('implemented', 'accepted'), proposal.replace(/^---[^]*?---\n/, '- **Status:** Accepted\n')]) {
+    write(spec, text);
+    git('add', spec);
+    assert.match(submit([spec], true), /implemented status/);
+  }
+  write(spec, proposal);
+  git('add', spec);
   submit([spec], true, { NO_AUTH: '1' });
   // An unrelated input must not become part of a verified code snapshot.
   write('code', 'new');

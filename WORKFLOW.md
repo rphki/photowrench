@@ -29,7 +29,7 @@ use temporary repositories and a simulated GitHub CLI. They never submit a real 
 
 - **Discuss or review** — inspect and report. Leave the checkout and remote alone.
 - **Draft a proposal** — write only the requested [change spec](change-specs/README.md)
-  as `Proposed`. Wait for an implementation request.
+  as `proposed`. Wait for an implementation request.
 - **Implement** — follow the steps below, including submission unless explicitly excluded.
 - **Local only** — add `--local` to start. Work from the cached `origin/main` without fetching,
   contacting GitHub, cleaning up branches or arming a submission reminder. Keep edits local
@@ -122,7 +122,7 @@ task and reminder records intact.
 ### Review and submit
 
 Inspect the whole change, including commits already pushed. Test the acceptance criteria,
-run local checks and mark the spec `Implemented`. Stage only reviewed files. Inspect new
+run local checks and mark the spec `implemented`. Stage only reviewed files. Inspect new
 files as well as tracked edits. Include both paths of a rename.
 
 ```bash
