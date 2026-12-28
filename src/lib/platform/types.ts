@@ -134,8 +134,10 @@ export interface Platform {
   version(): Promise<string>;
   /** Desktop: calls `listener` for the menu item *About PhotoWrench*. Returns a function to unsubscribe. */
   onAbout: ((listener: () => void) => () => void) | null;
-  /** Language detected by the platform, if it knows better than `navigator.languages`. */
+  /** Language detected by the platform or chosen in the app, if there is one. */
   uiLanguage(): Promise<string | undefined>;
+  /** Web app: keeps the language chosen in the app. The desktop app always follows the system. */
+  rememberLanguage: ((lang: string) => void) | null;
 
   /** Ways to open images on this platform, in the order the UI offers them. */
   readonly openModes: OpenMode[];

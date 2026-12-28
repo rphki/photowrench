@@ -21,6 +21,8 @@ All corrections are combined and computed in one pass.
 
 The UI, native dialogs, error messages and the desktop menu bar are in English, German, Spanish, Italian
 or French, chosen from the system's preferred languages; any other system language gives English.
+In the web app, a button at the top right of the start page and the overview (*DE* or *EN*) switches between English
+and the language of the browser, or German if the browser is set to English. The choice is remembered.
 
 *About PhotoWrench* (app menu on macOS, Help menu elsewhere, and below the folder tree; in the web app the logo and the footer) opens a dialog with
 the version, the app icon, the copyright and license lines (the same in every language), a link to GitHub, the author's

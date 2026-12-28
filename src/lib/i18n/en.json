@@ -276,6 +276,7 @@
   "web.start": "Open photos to get started.",
   "web.private": "Your photos are processed on this device only and never uploaded.",
   "web.privacyPolicy": "Privacy policy",
+  "language.switch": "Show in English",
   "web.picked.one": "{count} selected image",
   "web.picked.other": "{count} selected images",
   "web.readyTitle": "Image Ready",

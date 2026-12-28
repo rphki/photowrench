@@ -9,6 +9,7 @@
   import Brand from "./Brand.svelte";
   import FolderTree from "./FolderTree.svelte";
   import Icon from "./Icon.svelte";
+  import LanguageSwitch from "./LanguageSwitch.svelte";
   import MarkBar from "./MarkBar.svelte";
   import OverviewBar from "./OverviewBar.svelte";
   import Preview from "./Preview.svelte";
@@ -43,6 +44,8 @@
   const entries = $derived<(Directory | ImageEntry)[]>([...app.directories, ...app.images]);
   const selected = $derived(app.directoryIndex ?? app.directories.length + app.selected);
   const parent = $derived(app.directories[0]?.name === ".." ? app.directories[0] : null);
+  /** Single images have no folder: how many they are takes the place of its name. */
+  const title = $derived(app.picked ? tn("web.picked", app.images.length) : app.folder ?? "");
   const folderCount = $derived(app.directories.length - (parent ? 1 : 0));
 
   function select(index: number) {
@@ -267,8 +270,8 @@
       {@render openButtons()}
     {/if}
     {#if app.folder}
-      <div class="folder" title={app.folder}>
-        <span class="folder-name">{folderName(app.folder)}</span>
+      <div class="folder" title={title}>
+        <span class="folder-name">{folderName(title)}</span>
         {#if !app.picked}
           <span class="count">
             {[folderCount && tn("browser.folderCount", folderCount), tn("browser.imageCount", app.images.length)].filter(Boolean).join(" · ")}
@@ -280,6 +283,7 @@
         <input type="range" min="80" max="400" step="10" bind:value={thumbSize} aria-label={t("browser.thumbSize")} />
       </label>
     {/if}
+    <LanguageSwitch />
   </header>
   {/if}
 
@@ -757,7 +761,7 @@
     }
     .folder {
       display: flex;
-      flex: 1 0 100%;
+      flex: 1 1 60%; /* a row of its own, with the language switch */
       align-items: baseline;
       gap: 10px;
     }
