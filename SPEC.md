@@ -24,7 +24,9 @@ or French, chosen from the system's preferred languages; any other system langua
 
 *About PhotoWrench* (app menu on macOS, Help menu elsewhere, and below the folder tree; in the web app the logo and the footer) opens a dialog with
 the version, the app icon, the copyright and license lines (the same in every language), a link to GitHub, the author's
-photo and two lines about workshops and consulting. *open source software* lists name, version, copyright and full license
+photo and two lines about workshops and consulting. Two links lead to the imprint and the privacy policy
+on rphki.com, in German or English. *Recommend PhotoWrench* copies a short text with the address of the web app,
+or opens the share menu on phones. *Report a problem* opens the GitHub issues. *open source software* lists name, version, copyright and full license
 text of every library in the app, readable offline. Links open in the browser. **Esc** or a click beside the dialog closes it.
 
 ## Supported formats
@@ -224,6 +226,7 @@ settings. Before paging to another image, leaving the editor or closing the wind
 
 Runs at https://photowrench.rphki.com/ in current browsers on desktop and phones, with the
 same corrections and settings. Images are processed on the device and never uploaded.
+The start page says so and links to the privacy policy.
 
 - **Open:** *Open Folder…* (Chrome and Edge on desktop: folder view, overwrite and copies as on
   desktop) or *Open Images…* (file or photo picker; the picked images form the list).

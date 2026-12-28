@@ -18,6 +18,7 @@
   import centerBloatImage from "./assets/center-bloat.svg";
   import edgeStretchImage from "./assets/edge-stretch.svg";
   import { t, tn } from "./i18n";
+  import { legalUrl } from "./legal";
 
   const THUMB_KEY = "photowrench.thumbSize";
   const PREVIEW_KEY = "photowrench.previewWidth";
@@ -297,7 +298,12 @@
           <h2>{platform.kind === "web" ? t("web.start") : t("browser.start")}</h2>
           <div class="open">
             <div class="open-buttons">{@render openButtons()}</div>
-            {#if platform.kind === "web"}<p>{t("web.private")}</p>{/if}
+            {#if platform.kind === "web"}
+              <p>
+                {t("web.private")}<br />
+                <a href={legalUrl("privacy-photowrench")} target="_blank" rel="noopener">{t("web.privacyPolicy")}</a>
+              </p>
+            {/if}
           </div>
           <div class="tools">
             {@render tool(edgeStretchImage, t("edgeStretch.title"), t("start.edgeStretch"))}
@@ -687,6 +693,13 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
+  }
+  .open a {
+    color: inherit;
+    text-underline-offset: 3px;
+  }
+  .open a:hover {
+    color: var(--accent);
   }
   .open-buttons {
     display: flex;
