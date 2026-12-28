@@ -275,6 +275,7 @@
   "menu.zoom": "Ridimensiona",
   "web.start": "Apri delle foto per iniziare.",
   "web.private": "Le tue foto vengono elaborate solo su questo dispositivo e mai caricate.",
+  "web.privacyPolicy": "Informativa sulla privacy",
   "web.picked.one": "{count} immagine selezionata",
   "web.picked.other": "{count} immagini selezionate",
   "web.readyTitle": "Immagine pronta",

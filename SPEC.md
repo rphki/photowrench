@@ -226,6 +226,7 @@ settings. Before paging to another image, leaving the editor or closing the wind
 
 Runs at https://photowrench.rphki.com/ in current browsers on desktop and phones, with the
 same corrections and settings. Images are processed on the device and never uploaded.
+The start page says so and links to the privacy policy.
 
 - **Open:** *Open Folder…* (Chrome and Edge on desktop: folder view, overwrite and copies as on
   desktop) or *Open Images…* (file or photo picker; the picked images form the list).

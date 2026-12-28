@@ -275,6 +275,7 @@
   "menu.zoom": "Zoom",
   "web.start": "Abre fotos para empezar.",
   "web.private": "Tus fotos se procesan solo en este dispositivo y nunca se suben.",
+  "web.privacyPolicy": "Política de privacidad",
   "web.picked.one": "{count} imagen seleccionada",
   "web.picked.other": "{count} imágenes seleccionadas",
   "web.readyTitle": "Imagen lista",

@@ -3,7 +3,8 @@
   import { onMount } from "svelte";
   import { asset } from "$app/paths";
   import { platform } from "./api";
-  import { currentLang, t } from "./i18n";
+  import { t } from "./i18n";
+  import { legalUrl } from "./legal";
   import Licenses from "./Licenses.svelte";
   import photo from "./photo/raphael-kirchner.webp";
   import { sendText } from "./sendText";
@@ -13,9 +14,6 @@
   let dialog: HTMLDialogElement;
   let licenses = $state(false);
   let pressedBeside = false;
-
-  // The legal pages exist in German and English.
-  const legal = `https://rphki.com/${currentLang() === "de" ? "de" : "en"}`;
 
   // The desktop app has no address of its own and recommends the web app as well.
   const recommendation = `${t("recommend.text")}\nhttps://photowrench.rphki.com/`;
@@ -83,8 +81,8 @@
     </p>
     <p>{@render link("https://github.com/rphki/photowrench", "github.com/rphki/photowrench")}</p>
     <p>
-      {@render link(`${legal}/impressum.html`, t("legal.imprint"))} •
-      {@render link(`${legal}/privacy-photowrench.html`, t("legal.privacy"))}
+      {@render link(legalUrl("impressum"), t("legal.imprint"))} •
+      {@render link(legalUrl("privacy-photowrench"), t("legal.privacy"))}
     </p>
     <p>
       <button onclick={recommend}>{t("recommend.open")}</button> •

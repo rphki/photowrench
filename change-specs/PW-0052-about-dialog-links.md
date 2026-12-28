@@ -20,6 +20,7 @@ the place for it. All web apps of the maintainer show the same links.
 - *Imprint* and *Privacy* open pages on rphki.com, in German for the German UI and in English
   otherwise. The privacy policy covers the web app and the desktop app.
 - *Report a problem* opens <https://github.com/rphki/photowrench/issues>.
+- The start page of the web app links to the privacy policy below the sentence about the photos.
 - Messengers show a preview with a title, a description and a before and after picture.
 
 ## Technical approach
