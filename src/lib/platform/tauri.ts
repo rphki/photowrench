@@ -51,6 +51,7 @@ export const platform: Platform = {
   async uiLanguage() {
     return invoke<string>("ui_language");
   },
+  rememberLanguage: null,
 
   async choose(_mode, currentFolder) {
     const picked = await open({ directory: true, multiple: false, defaultPath: currentFolder ?? undefined });

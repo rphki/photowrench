@@ -152,7 +152,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/UpdateHint.svelte` | Bar offering to reload into a new version (web app). |
 | `service-worker/` | Service worker of the web app (own `tsconfig.json`, checked by `npm run check`). |
 | `lib/correction.ts` | `CorrectionSettings` and `CorrectionMapping` types (mirror Rust), defaults and ranges, `correctionMapping`, `solvePerspective`, `renderCorrected`, `saveCorrected`, `correctionKey` for dirty checks. |
-| `lib/Brand.svelte`, `lib/Icon.svelte` | App icon and name in the web header (`static/pwa/header-icon.png`), opens the About dialog; icons for buttons. |
+| `lib/Brand.svelte`, `lib/LanguageSwitch.svelte`, `lib/Icon.svelte` | App icon and name in the web header (`static/pwa/header-icon.png`), opens the About dialog; language switch at its right end; icons for buttons. |
 | `lib/Browser.svelte` | Combined desktop grid with directory selection and scroll restoration, image-only paging indexes, size slider, resizable preview column, keyboard navigation, start page (pictures in `lib/assets/`). |
 | `lib/OverviewBar.svelte`, `lib/FolderTree.svelte`, `lib/StartPage.svelte` | Header, folder tree (reads folders when unfolded) and start page of the desktop app. |
 | `lib/MarkBar.svelte`, `lib/TransferDialog.svelte`, `lib/Toast.svelte` | Actions for marked images, question for the subfolder, short feedback with undo (desktop). |
@@ -168,7 +168,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/FaceEditor.svelte` | SVG overlay to move, resize, rotate, add and remove the Center Bloat face ellipses. |
 | `lib/correctionShader.ts` | GLSL shaders for the GPU preview. |
 | `lib/features.ts`, `lib/features.json` | Build-time feature flags for desktop and web (defaults in the JSON, override with `VITE_FEATURE_<NAME>=1` or `0`). A disabled feature is only hidden in the UI. |
-| `lib/i18n/` | `en.json` (base dictionary, defines the keys), `de/es/it/fr.json`, `index.ts` with `initI18n`, `t`, `tn` (plurals) and `Intl` formatters. |
+| `lib/i18n/` | `en.json` (base dictionary, defines the keys), `de/es/it/fr.json`, `index.ts` with `initI18n`, `switchLang`, `t`, `tn` (plurals) and `Intl` formatters. |
 
 The desktop viewer handles wheel input and WebKit gestures on its modal dialog.
 It converts scrolling to CSS pixels and pinch input (including Chromium Ctrl-wheel)
@@ -199,7 +199,9 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
 - **One source for the language:** `i18n.rs` picks it once per process from the system's preferred
   languages (first whose primary subtag is en/de/es/it/fr, else en). The frontend gets it through
   `ui_language`, because WKWebView's `navigator.language` is not reliable; `navigator.languages`
-  is only the fallback. No in-app switch.
+  is only the fallback. Only the web app has a switch (`LanguageSwitch.svelte`); it keeps the choice in
+  `localStorage`. `t()` reads the reactive `i18n/language.svelte.ts`, so texts in templates and
+  `$derived` change at once. Do not keep a translated text in a plain variable of the overview.
 - **One set of texts:** `src/lib/i18n/<lang>.json`, read by the frontend and compiled into the
   backend (`include_str!` in `i18n.rs`), so desktop and web share them.
 - **Frontend strings:** every UI text goes through `t("key")`. Add a new key to `en.json` first; the
