@@ -15,7 +15,12 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         { "url": "https://github.com/rphki/photowrench" },
+        { "url": "https://github.com/rphki/photowrench/issues" },
         { "url": "https://rphki.com/" },
+        { "url": "https://rphki.com/de/impressum.html" },
+        { "url": "https://rphki.com/de/privacy-photowrench.html" },
+        { "url": "https://rphki.com/en/impressum.html" },
+        { "url": "https://rphki.com/en/privacy-photowrench.html" },
         { "url": "https://customwebcode.com/" }
       ]
     }

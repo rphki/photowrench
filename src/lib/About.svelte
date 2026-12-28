@@ -3,15 +3,29 @@
   import { onMount } from "svelte";
   import { asset } from "$app/paths";
   import { platform } from "./api";
-  import { t } from "./i18n";
+  import { currentLang, t } from "./i18n";
   import Licenses from "./Licenses.svelte";
   import photo from "./photo/raphael-kirchner.webp";
+  import { sendText } from "./sendText";
   import { app } from "./state.svelte";
 
   const version = platform.version();
   let dialog: HTMLDialogElement;
   let licenses = $state(false);
   let pressedBeside = false;
+
+  // The legal pages exist in German and English.
+  const legal = `https://rphki.com/${currentLang() === "de" ? "de" : "en"}`;
+
+  // The desktop app has no address of its own and recommends the web app as well.
+  const recommendation = `${t("recommend.text")}\nhttps://photowrench.rphki.com/`;
+  let message = $state("");
+
+  async function recommend() {
+    const result = await sendText("PhotoWrench", recommendation);
+    // The text itself, to copy it by hand.
+    message = { sent: "", copied: t("recommend.copied"), failed: recommendation }[result];
+  }
 
   /** The backdrop belongs to the dialog, so only the position tells the two apart. */
   function beside(e: MouseEvent) {
@@ -68,6 +82,15 @@
       Powered by <button onclick={() => show(true)}>open source software</button>
     </p>
     <p>{@render link("https://github.com/rphki/photowrench", "github.com/rphki/photowrench")}</p>
+    <p>
+      {@render link(`${legal}/impressum.html`, t("legal.imprint"))} •
+      {@render link(`${legal}/privacy-photowrench.html`, t("legal.privacy"))}
+    </p>
+    <p>
+      <button onclick={recommend}>{t("recommend.open")}</button> •
+      {@render link("https://github.com/rphki/photowrench/issues", t("about.report"))}
+    </p>
+    <p class="message" role="status">{message}</p>
     <section>
       <img class="photo" src={photo} alt="Raphael Kirchner" draggable="false" />
       <p>{t("about.built")} <br />{t("about.workshops")} {@render link("https://rphki.com", "rphki.com")}</p>
@@ -122,6 +145,14 @@
   }
   p {
     margin: 12px 0 0;
+  }
+  .message {
+    margin-top: 2px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    -webkit-user-select: text;
+    user-select: text;
   }
   .version {
     margin-top: 2px;

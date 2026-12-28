@@ -27,8 +27,10 @@ const SHARE_CACHE = "photowrench-share";
 /** Resolves a path relative to the base path (the scope of this worker). */
 const url = (path: string) => new URL(path.replace(/^\//, ""), self.registration.scope).href;
 const APP = url("");
+// Only messengers load the preview picture.
+const files = assets.filter((f) => !f.path.endsWith("preview.png"));
 // The page itself bypasses the HTTP cache, which may still hold the previous version.
-const PRECACHE = [new Request(APP, { cache: "reload" }), ...immutable.map((f) => url(f.path)), ...assets.map((f) => url(f.path)), url(LICENSES)];
+const PRECACHE = [new Request(APP, { cache: "reload" }), ...immutable.map((f) => url(f.path)), ...files.map((f) => url(f.path)), url(LICENSES)];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
