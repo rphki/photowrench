@@ -7,6 +7,7 @@
  *
  * A disabled feature is only hidden in the UI: its code, shader path and tests stay in place, and
  * its settings keep their neutral defaults, so the result is the same as with the feature unused.
+ * `recentFolders` also stops storing data and deletes what is stored.
  */
 import defaults from "./features.json";
 
@@ -22,4 +23,6 @@ export const features: Record<Feature, boolean> = {
   perspective: flag("perspective"),
   /** The Diagonal mode of Edge Stretch Correction; without it the tool is a simple on/off setting. */
   diagonal: flag("diagonal"),
+  /** Recently opened folders on the start page. Without it none are stored and an older list is deleted. */
+  recentFolders: flag("recentFolders"),
 };
