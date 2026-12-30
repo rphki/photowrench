@@ -133,7 +133,7 @@ function npmPackages(accepted, overrides) {
     const files = licenseFiles(dir).map(f => f.text.split('\n# Licenses of bundled dependencies')[0]);
     const texts = Object.fromEntries(chosen.map(id => {
       const text = files.find(t => isText[id]?.(t)) ?? (files.length === 1 && chosen.length === 1 ? files[0] : null);
-      return [id, { text: text ?? (id === 'Apache-2.0' ? read('LICENSE') : null) }];
+      return [id, { text: text ?? (id === 'Apache-2.0' ? read('third-party/texts/Apache-2.0.txt') : null) }];
     }));
     const copyright = [...new Set(files.flatMap(copyrightLines))].join('\n');
     return entry({

@@ -27,6 +27,15 @@ test('copyright lines leave out templates and prose', () => {
   assert.deepEqual(copyrightLines(text), ['Copyright (c) 2020 A', 'Copyright 2021 B']);
 });
 
+test('LICENSE names the owner, the standard text for other packages does not', () => {
+  const own = readFileSync('LICENSE', 'utf8');
+  const standard = readFileSync('third-party/texts/Apache-2.0.txt', 'utf8');
+  assert.deepEqual(copyrightLines(own), ['Copyright 2026 Raphael Kirchner']);
+  assert.ok(!own.includes('[yyyy]'));
+  assert.deepEqual(copyrightLines(standard), []);
+  assert.match(standard, /Apache License\s+Version 2\.0/);
+});
+
 test('texts are stored once', () => {
   const list = compact([{ name: 'b', version: '1', text: 'T' }, { name: 'a', version: '1', text: 'T' }]);
   assert.deepEqual(list, { packages: [{ name: 'a', version: '1', text: 0 }, { name: 'b', version: '1', text: 0 }], texts: ['T'] });
