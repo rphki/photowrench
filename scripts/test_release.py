@@ -241,6 +241,9 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("needs.verify.result == 'success'", text)
         self.assertIn("needs.dependencies.result == 'success'", text)
         self.assertIn("needs.codeql.result == 'success'", text)
+        # Publishing a draft creates its tag, which must not start another release.
+        self.assertNotIn("tags:", text)
+        self.assertEqual(text.count("if: needs.version.outputs.release == 'true'"), 3)
         self.assertEqual(text.count("contents: write"), 1)
         for option in ("linux", "macos", "windows", "web", "build", "package"):
             self.assertIn(f"      {option}: true", text)

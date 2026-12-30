@@ -247,8 +247,9 @@ No test publishes assets, creates tags or deploys a site.
 
 **Release** is an explicit publishing preparation step. See the [version and trigger
 instructions](README.md#publishing-a-new-version). Review the selected commit first.
-A version tag must resolve to that commit. Manual dispatch derives the tag and pins
-the draft target to the selected SHA. An existing tag pointing elsewhere or an existing
+A merge that changes the version in `Cargo.toml` starts it, other merges do not. The tag is derived
+from the version and created when the draft is published. The draft target is pinned to
+the SHA of the run. An existing tag pointing elsewhere or an existing
 release for that version blocks creation. Never move a tag silently.
 
 Both routes require frontend checks and production build, Rust formatting, Clippy and
@@ -270,7 +271,7 @@ notes, including the version, commit, successful run ID and web digest.
 - Inspect the failed job and SHA. Retry infrastructure failures at the same revision.
   After a source fix, merge through a PR and rerun the entire release on the new
   commit. Use a fresh version if the old tag already exists at another commit.
-- On the manual route, merge no change to `.github/workflows/` until the draft exists.
+- Merge no change to `.github/workflows/` until the draft exists.
   GitHub otherwise refuses to create it (403, "Resource not accessible by integration"),
   because the workflows of the release commit differ from `main`. Start a new run on `main`.
 - Interrupted uploads normally remove their own incomplete draft. A hard cancellation

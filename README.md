@@ -146,16 +146,16 @@ are optional for ordinary PRs.
 ### Publishing a new version
 
 1. Set the same version in `src-tauri/tauri.conf.json`, the workspace `Cargo.toml` and
-   `package.json`. Refresh lockfiles as needed and merge the version change through a PR.
-2. On the intended commit, push a matching tag, for example
-   `git tag v0.2.0 && git push origin v0.2.0`. Alternatively select the reviewed branch
-   under **Actions → Release → Run workflow**. The manual path derives the tag from the version.
+   `package.json`. Refresh lockfiles as needed and open a PR.
+2. Merge the PR. A changed version in `Cargo.toml` starts **Release** on `main`. To start it again, for example
+   after a failure, use **Actions → Release → Run workflow**.
 3. Wait for **Release** to verify the frontend, all three desktop platforms, Web and the dependencies.
-   Both entry points always run the full suite. Check the SHA and all three installers
+   Both ways always run the full suite. Check the SHA and all three installers
    in the completed draft, each also under its fixed name without the version. Never publish a draft marked INCOMPLETE.
 4. Check **Security → Code scanning** for open CodeQL findings. The release does not stop on them.
 5. Under **Releases**, edit the notes and **keep the hidden photowrench comment**.
    It identifies the verified site. Click **Publish release** when ready.
+   This creates the tag.
 6. Check the separate **Deploy web** run on `main` for the deployed SHA and URL.
    Publication selects the release revision even if main has advanced. Preparing a
    draft leaves the live site unchanged.

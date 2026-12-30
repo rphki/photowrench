@@ -56,7 +56,7 @@ A repository can have a `STATUS.md` in its root. The maintainer's project dashbo
 - **Dependabot pull requests** are the exception, because nobody has tested them locally: audits, format, Clippy, tests and frontend run automatically, on Ubuntu only.
 - **Weekly:** `cargo deny`, the npm audit and the CodeQL security scan run on `main`; Dependabot proposes updates. Fix failed audits and CodeQL findings soon, they do not go away by themselves.
 - **Windows, macOS and Linux on request.** Suggest a manual run when a change contains platform-specific code, but start it only when the maintainer agrees.
-- **Releases** always require the full checks on all three systems. Never skip, weaken or work around them. Before tagging, run CodeQL on `main` and check that there are no open findings. Never start a release as a test without being asked.
+- **Releases** always require the full checks on all three systems. Never skip, weaken or work around them. Before publishing, run CodeQL on `main` and check that there are no open findings. Never start a release as a test without being asked.
 - **GitHub settings:** `main` accepts changes only through pull requests, and Dependabot alerts and security updates are on. Actions are pinned to commit SHAs.
 
 ## Local checks by change
@@ -81,13 +81,12 @@ workflows implement the standard is in [WORKFLOW.md](WORKFLOW.md#dependency-chec
 
 ## Releases
 
-When the maintainer asks for a release, follow [Publishing a new version](README.md#publishing-a-new-version):
+When the maintainer asks for a release, follow [Publishing a new version](README.md#publishing-a-new-version).
+The maintainer only has to click twice, so always give the links:
 
-1. Prepare the version change as a pull request.
-2. After the merge, start **Release** on `main` with `workflow_dispatch`. This needs no tag, which cloud
-   sessions cannot push.
-3. When the draft is complete, give the maintainer its link. They check it and click *Publish release*,
-   which creates the tag.
+1. Prepare the version change as a pull request and send its link. Merging it starts **Release** by itself.
+2. When the run is finished, send the link to the draft. The maintainer checks it and clicks *Publish release*,
+   which creates the tag. Never push a tag yourself.
 
 Never offer a prefilled `releases/new` link: it publishes an empty release at once, and the download links of
 the websites (`releases/latest/download/…`) then lead nowhere.
