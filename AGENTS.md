@@ -52,11 +52,11 @@ A repository can have a `STATUS.md` in its root. The maintainer's project dashbo
 ## Checks and security
 
 - **Local checks are the default.** Before a commit, run the checks that match the change (see *Local checks by change*) and report what ran and what did not.
-- **Pull requests, pushes and merges start no CI checks and no CodeQL scan.** This includes dependency changes made by hand: run the audits locally.
+- **Pull requests, pushes and merges start no CI checks and no CodeQL scan,** except the merge of a new version, which starts the release. This includes dependency changes made by hand: run the audits locally.
 - **Dependabot pull requests** are the exception, because nobody has tested them locally: audits, format, Clippy, tests and frontend run automatically, on Ubuntu only.
 - **Weekly:** `cargo deny`, the npm audit and the CodeQL security scan run on `main`; Dependabot proposes updates. Fix failed audits and CodeQL findings soon, they do not go away by themselves.
 - **Windows, macOS and Linux on request.** Suggest a manual run when a change contains platform-specific code, but start it only when the maintainer agrees.
-- **Releases** always require the full checks on all three systems. Never skip, weaken or work around them. Before tagging, run CodeQL on `main` and check that there are no open findings. Never start a release as a test without being asked.
+- **Releases** always require the full checks on all three systems. Never skip, weaken or work around them. Before publishing, run CodeQL on `main` and check that there are no open findings. Never start a release as a test without being asked.
 - **GitHub settings:** `main` accepts changes only through pull requests, and Dependabot alerts and security updates are on. Actions are pinned to commit SHAs.
 
 ## Local checks by change
@@ -78,6 +78,18 @@ workflows implement the standard is in [WORKFLOW.md](WORKFLOW.md#dependency-chec
   (needs `rustup target add wasm32-unknown-unknown`)
 - Run the app: `npm run tauri dev` (feature flags in `src/lib/features.json`; enable one for a run with e.g. `VITE_FEATURE_PERSPECTIVE=1 npm run tauri dev`); web app: `npm run build:wasm` once, then `npm run dev:web`
 - On Linux, `cargo test` needs `libwebkit2gtk-4.1-dev` and `libgtk-3-dev`.
+
+## Releases
+
+When the maintainer asks for a release, follow [Publishing a new version](README.md#publishing-a-new-version).
+The maintainer only has to click twice, so always give the links:
+
+1. Prepare the version change as a pull request and send its link. Merging it starts **Release** by itself.
+2. When the run is finished, send the link to the draft. The maintainer checks it and clicks *Publish release*,
+   which creates the tag. Never push a tag yourself.
+
+Never offer a prefilled `releases/new` link: it publishes an empty release at once, and the download links of
+the websites (`releases/latest/download/…`) then lead nowhere.
 
 ## Rules
 

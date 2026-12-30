@@ -323,7 +323,8 @@ test('ordinary events allocate no runners and the platform planner validates its
   for (const text of [ci, codeql, deps, action, read('release'), read('web')]) {
     for (const [, ref] of text.matchAll(/uses: (?!\.\/)(\S+)/g)) assert.match(ref, /@[a-f0-9]{40}$/);
   }
-  assert.match(read('release'), /tags:\s*\n\s*- 'v\*'/);
+  // A merge may only start a release, and only with a change to the file that holds the version.
+  assert.match(read('release'), /^on:\n  push:\n    branches: \[main\]\n    paths: \[Cargo\.toml\]\n  workflow_dispatch:$/m);
   assert.doesNotMatch(ci, /: write|deploy-pages|upload-pages|tauri-action/);
   const code = ci.split("node <<'JS'")[1].split('\n          JS')[0].split('\n').slice(1).join('\n');
   const plan = opts => spawnSync(process.execPath, ['-e', code], {

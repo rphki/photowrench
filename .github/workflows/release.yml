@@ -1,9 +1,11 @@
 name: Release
 
+# Starts when a new version is merged into main, or by hand. Ends in a draft release. Publishing it is up
+# to the maintainer and creates the tag.
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
+    paths: [Cargo.toml]
   workflow_dispatch:
 
 permissions:
@@ -16,19 +18,36 @@ concurrency:
 
 jobs:
   version:
-    if: github.event_name == 'workflow_dispatch' || !github.event.deleted
     runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.version.outputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # for the previous version
+      # A merge only prepares a release if it changed the version.
+      - id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          current() { sed -n 's/^version = "\(.*\)"/\1/p' | head -1; }
+          release=true
+          if [ "$EVENT" = push ] && [ "$(git show "$BEFORE:Cargo.toml" | current)" = "$(current < Cargo.toml)" ]; then
+            release=false
+          fi
+          echo "release=$release" | tee -a "$GITHUB_OUTPUT"
       - run: python3 -m unittest discover -s scripts -p 'test_release.py'
+        if: steps.version.outputs.release == 'true'
       - run: python3 scripts/release.py preflight
+        if: steps.version.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
 
   verify:
     needs: version
+    if: needs.version.outputs.release == 'true'
     uses: ./.github/workflows/ci.yml
     with:
       linux: true
@@ -52,12 +71,14 @@ jobs:
 
   dependencies:
     needs: version
+    if: needs.version.outputs.release == 'true'
     uses: ./.github/workflows/dependencies.yml
 
   # Has to finish before the draft is created, but does not fail on findings:
   # check them before publishing (README.md).
   codeql:
     needs: version
+    if: needs.version.outputs.release == 'true'
     uses: ./.github/workflows/codeql.yml
     permissions:
       contents: read
@@ -66,7 +87,7 @@ jobs:
   draft:
     needs: [version, verify, dependencies, codeql]
     if: >-
-      success() && needs.version.result == 'success' && needs.verify.result == 'success' &&
+      success() && needs.version.outputs.release == 'true' && needs.verify.result == 'success' &&
       needs.dependencies.result == 'success' && needs.codeql.result == 'success'
     runs-on: ubuntu-latest
     permissions:

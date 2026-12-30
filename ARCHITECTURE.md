@@ -245,8 +245,8 @@ settings and mapping types must match `src/lib/correction.ts`. Change them toget
 - `.github/workflows/dependencies.yml` runs `cargo deny` (`deny.toml`) and `npm audit`, and
   the Linux and Web platform checks for Dependabot PRs. `.github/workflows/codeql.yml` runs the
   security scan. `release.yml` calls both. `.github/dependabot.yml` configures the updates.
-- `.github/workflows/release.yml` requires the full reusable suite on a version tag
-  or manual request. `scripts/release.py` validates versions, tag identity and artifacts,
+- `.github/workflows/release.yml` requires the full reusable suite when a merge changes the
+  version, or on a manual request. `scripts/release.py` validates versions, tag identity and artifacts,
   verifies installer digests after upload and binds the site digest, commit and run ID
   to the draft via an HTML comment. Only the final draft job writes release contents.
   Pages restores the matching site or verifies and rebuilds the exact commit on expiry.
