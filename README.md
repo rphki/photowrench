@@ -72,26 +72,14 @@ latest version: [Mac](https://github.com/rphki/photowrench/releases/latest/downl
 [Windows](https://github.com/rphki/photowrench/releases/latest/download/PhotoWrench-windows-setup.exe),
 [Linux](https://github.com/rphki/photowrench/releases/latest/download/PhotoWrench-linux.deb).
 
-The app is not signed with Apple or Microsoft, so the system shows a warning the first time you start it.
-This is common for open-source software without a developer certificate and only needs to be confirmed once.
-
 **macOS**
 
-1. Open the `.dmg` and drag PhotoWrench into the *Applications* folder.
-2. Start PhotoWrench. macOS reports that the app cannot be opened because the developer cannot be verified.
-   Close the dialog with *Done* or *OK*.
-3. Open *System Settings → Privacy & Security*, scroll down, click *Open Anyway* next to PhotoWrench and
-   confirm with your password.
-
-Alternatively, remove the quarantine flag in Terminal (this also helps if macOS says the app is "damaged"):
-
-```bash
-xattr -dr com.apple.quarantine /Applications/PhotoWrench.app
-```
+Open the `.dmg` and drag PhotoWrench into the *Applications* folder. The app is signed and notarized by Apple.
+On the first start, macOS only asks whether you want to open an app from the internet.
 
 **Windows**
 
-When you run the installer, "Windows protected your PC" (SmartScreen) appears.
+The installer is not signed yet. When you run it, "Windows protected your PC" (SmartScreen) appears.
 Click *More info* and then *Run anyway*.
 
 **Linux**
