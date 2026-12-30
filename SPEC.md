@@ -56,8 +56,9 @@ text of every library in the app, readable offline. Links open in the browser. *
   (feature flag `recentFolders` in `src/lib/features.json`): none are shown or stored.
 - The header shows the open folder, the number of images and a slider for the thumbnail size. On the desktop the
   parent folders are clickable. The web app also shows the open buttons there.
-- **Folder tree** (desktop, on the left): Pictures, Desktop, Downloads, the home folder and the drives. A click opens a
-  folder, the arrow or a double-click unfolds it. The opened folder is highlighted.
+- **Folder tree** (desktop, on the left): Pictures, Desktop, Downloads, the home folder and the drives. Drives
+  appear and disappear by themselves when they are plugged in or removed. A click opens a folder, the arrow or a
+  double-click unfolds it. The opened folder is highlighted.
 - Buttons in the desktop header or **⌘B** and **⌘I** (**Ctrl** on Windows and Linux) hide the folder tree and the preview
   column; this is remembered.
 - Preview column on the right with an adjustable width (drag the splitter). It shows a larger

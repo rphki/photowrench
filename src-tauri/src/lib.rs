@@ -279,6 +279,19 @@ async fn tree_roots(app: tauri::AppHandle) -> Vec<TreeRoot> {
     roots
 }
 
+/// Paths of the connected drives. Cheaper than `tree_roots`, to notice changes.
+#[tauri::command]
+async fn drives() -> Result<Vec<PathBuf>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        library::drives()
+            .into_iter()
+            .map(|(path, _)| path)
+            .collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// Subfolders of a folder in the tree.
 #[tauri::command]
 async fn subfolders(path: PathBuf) -> Result<Vec<library::Directory>, String> {
@@ -520,6 +533,7 @@ pub fn run() {
             transfer_images,
             undo_change,
             tree_roots,
+            drives,
             subfolders,
             popup_image_menu,
             image_info,

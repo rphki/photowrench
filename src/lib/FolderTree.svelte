@@ -1,6 +1,6 @@
 <script lang="ts">
   /** Folder tree beside the overview (desktop). Folders are read when they are unfolded. */
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { platform } from "./api";
   import type { Directory, TreeRoot } from "./platform/types";
@@ -17,13 +17,45 @@
   const open = new SvelteSet<string>();
   let list: HTMLElement;
 
+  /** How often to look for drives that were plugged in or removed. */
+  const DRIVES_INTERVAL_MS = 2000;
+
   onMount(() => {
-    platform.files!.treeRoots().then((found) => (roots = found), console.error);
+    let known: string | undefined;
+    let busy = false;
+    async function refresh() {
+      // A slow drive must not pile up requests.
+      if (busy) return;
+      busy = true;
+      try {
+        const drives = (await platform.files!.drives()).join("\n");
+        if (drives !== known) {
+          show(await platform.files!.treeRoots());
+          known = drives;
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        busy = false;
+      }
+    }
+    void refresh();
+    const timer = setInterval(refresh, DRIVES_INTERVAL_MS);
+    return () => clearInterval(timer);
   });
+
+  function show(found: TreeRoot[]) {
+    // Another drive can get the same path later, so forget what was on a removed one.
+    for (const { path } of roots.filter((root) => !found.some((r) => r.path === root.path))) {
+      for (const id of [...open]) if (id.startsWith(rowId(path, ""))) open.delete(id);
+      for (const folder of [...children.keys()]) if (isWithin(folder, path)) children.delete(folder);
+    }
+    roots = found;
+  }
 
   const rowId = (root: string, path: string) => `${root}|${path}`;
   const isOpen = (root: string, path: string) => open.has(rowId(root, path));
-  const isCurrent = (root: string, path: string) => path === app.folder && root === home?.path;
+  const isCurrent = (root: string, path: string) => path === app.folder && root === home;
 
   async function read(path: string) {
     try {
@@ -41,15 +73,23 @@
     void read(path);
   }
 
-  /** The opened folder shows up below the closest root. */
+  /** Path of the closest root, the opened folder shows up below it. */
   const home = $derived.by(() => {
     const folder = app.folder;
     if (!folder) return null;
-    return roots.filter((r) => isWithin(folder, r.path)).sort((a, b) => b.path.length - a.path.length)[0] ?? null;
+    return roots.filter((r) => isWithin(folder, r.path)).sort((a, b) => b.path.length - a.path.length)[0]?.path ?? null;
   });
 
+  let revealed = { folder: "", root: "" };
   $effect(() => {
-    if (app.folder && home) void reveal(app.folder, home.path);
+    const folder = app.folder;
+    if (!folder || !home) return;
+    // The drive of the opened folder was removed: do not unfold the way to it below "/".
+    if (folder === revealed.folder && home.length < revealed.root.length) return;
+    const root = home;
+    revealed = { folder, root };
+    // It reads folders, and would start again each time if it does not find the opened one.
+    void untrack(() => reveal(folder, root));
   });
 
   async function reveal(folder: string, root: string) {

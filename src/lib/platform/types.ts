@@ -102,6 +102,8 @@ export interface FileActions {
   /** Undoes the last `transfer` with "move" or `renameAll`. */
   undo(): Promise<ChangeResult>;
   treeRoots(): Promise<TreeRoot[]>;
+  /** Paths of the connected drives, cheap enough to ask regularly. */
+  drives(): Promise<string[]>;
   subfolders(path: string): Promise<Directory[]>;
   /** EXIF dates taken ("2024-07-14 18:03:12"), in the order of `paths`. */
   datesTaken(paths: string[]): Promise<(string | null)[]>;
