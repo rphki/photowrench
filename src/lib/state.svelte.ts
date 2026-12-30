@@ -6,7 +6,7 @@ import { t, tn } from "./i18n";
 import { loadMarks, storeMarks } from "./marks";
 import { folderName } from "./paths";
 import { splitName } from "./numbering";
-import { forgetFolder, rememberFolder } from "./recent";
+import { clearDisabledRecent, forgetFolder, rememberFolder } from "./recent";
 import {
   correctionKey,
   defaultSettings,
@@ -498,6 +498,7 @@ class AppState {
 
   /** Startup: opens an image from the file manager or images shared to the app (web), else the last folder (desktop). */
   async startup() {
+    clearDisabledRecent();
     await this.takeRequest();
     if (this.request) {
       await this.handleRequest();

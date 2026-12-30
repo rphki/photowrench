@@ -140,7 +140,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `routes/+page.svelte` | Root: switches between Browser, Editor and Arrange (Browser stays mounted to keep scroll and thumbnails), global ⌘O, close-window guard, global CSS (variables, buttons, the `.toolbar` header and the slim `.bar` of the desktop app). |
 | `lib/state.svelte.ts` | `AppState` singleton `app`: folder, images, selection, view (`browse`/`edit`/`arrange`), marks and changes to several files with undo, correction settings, guide lines, dirty tracking, save flow and dialogs, paging. Persists last folder in `localStorage`. |
 | `lib/imageSort.ts` | Order of the images: remembered choice, dates taken (cached), sorting. `AppState` applies it to every new list, so paging and the viewer follow it. |
-| `lib/marks.ts`, `lib/recent.ts`, `lib/layout.svelte.ts` | Remembered in `localStorage` (desktop): marked names per folder, recent folders with pictures, shown or hidden parts of the window. |
+| `lib/marks.ts`, `lib/recent.ts`, `lib/layout.svelte.ts` | Remembered in `localStorage` (desktop): marked names per folder, recent folders with pictures (feature flag `recentFolders`, off: nothing is stored), shown or hidden parts of the window. |
 | `lib/numbering.ts`, `lib/paths.ts` | New names for *Sort and rename*; folder names and ancestors. |
 | `lib/api.ts` | Re-exports the platform types and `platform`, size constants, `imageUrl()`, `imageInfo()`. |
 | `lib/platform/` | Platform layer, see [above](#platform-layer-desktop-vs-web). |
@@ -167,7 +167,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/GuideLines.svelte` | SVG overlay to draw and move perspective guide lines (preview pixel coordinates). |
 | `lib/FaceEditor.svelte` | SVG overlay to move, resize, rotate, add and remove the Center Bloat face ellipses. |
 | `lib/correctionShader.ts` | GLSL shaders for the GPU preview. |
-| `lib/features.ts`, `lib/features.json` | Build-time feature flags for desktop and web (defaults in the JSON, override with `VITE_FEATURE_<NAME>=1` or `0`). A disabled feature is only hidden in the UI. |
+| `lib/features.ts`, `lib/features.json` | Build-time feature flags for desktop and web (defaults in the JSON, override with `VITE_FEATURE_<NAME>=1` or `0`). A disabled feature is only hidden in the UI; `recentFolders` also stops storing data. |
 | `lib/i18n/` | `en.json` (base dictionary, defines the keys), `de/es/it/fr.json`, `index.ts` with `initI18n`, `t`, `tn` (plurals) and `Intl` formatters. |
 
 The desktop viewer handles wheel input and WebKit gestures on its modal dialog.

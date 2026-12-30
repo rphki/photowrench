@@ -1,5 +1,6 @@
 /** Recently opened folders for the start page, each with a small picture of its first images. */
 import { THUMB, imageUrl, type ImageEntry } from "./api";
+import { features } from "./features";
 
 const RECENT = "photowrench.recent";
 const MAX = 8;
@@ -15,6 +16,7 @@ export interface RecentFolder {
 }
 
 export function recentFolders(): RecentFolder[] {
+  if (!features.recentFolders) return [];
   try {
     const list = JSON.parse(localStorage.getItem(RECENT) ?? "[]");
     return Array.isArray(list) ? list : [];
@@ -27,11 +29,18 @@ function store(list: RecentFolder[]) {
   localStorage.setItem(RECENT, JSON.stringify(list.slice(0, MAX)));
 }
 
+/** Deletes the list an earlier version has stored, if the feature is off. */
+export function clearDisabledRecent() {
+  if (!features.recentFolders) localStorage.removeItem(RECENT);
+}
+
 export function forgetFolder(path: string) {
+  if (!features.recentFolders) return;
   store(recentFolders().filter((folder) => folder.path !== path));
 }
 
 export async function rememberFolder(path: string, images: ImageEntry[]) {
+  if (!features.recentFolders) return;
   const known = recentFolders().find((folder) => folder.path === path);
   const put = (picture: string) =>
     store([{ path, count: images.length, picture }, ...recentFolders().filter((folder) => folder.path !== path)]);

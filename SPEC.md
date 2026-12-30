@@ -51,8 +51,9 @@ text of every library in the app, readable offline. Links open in the browser. *
   and selects the next one. Where there is no trash, the image stays and an error is shown.
 - Right-clicking an image (desktop) offers *Open*, *Mark*, *Rename…* and *Move to Trash*.
 - Without an open folder, a start page offers the open buttons and says what Edge Stretch Correction
-  and Center Bloat Correction are for, each with a drawing of the problem. On the desktop it also shows the
-  last four folders with pictures of their first images; the app icon in the header leads there, **Esc** back.
+  and Center Bloat Correction are for, each with a drawing of the problem. On the desktop the app
+  icon in the header leads there, **Esc** back. Its list of recently opened folders is currently switched off
+  (feature flag `recentFolders` in `src/lib/features.json`): none are shown or stored.
 - The header shows the open folder, the number of images and a slider for the thumbnail size. On the desktop the
   parent folders are clickable. The web app also shows the open buttons there.
 - **Folder tree** (desktop, on the left): Pictures, Desktop, Downloads, the home folder and the drives. A click opens a
