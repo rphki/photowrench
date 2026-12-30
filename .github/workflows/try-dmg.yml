@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - run: |
-          set -uo pipefail
+          set +e -uo pipefail
           mkdir -p src/Test.app && echo hi > src/Test.app/file
           hdiutil create -quiet -srcfolder src -volname Test -format UDZO plain.dmg
           cp plain.dmg sla.dmg
