@@ -1,0 +1,32 @@
+name: Try DMG
+on:
+  push:
+    branches: [claude/project-thread-mhidg0]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          set -uo pipefail
+          mkdir -p src/Test.app && echo hi > src/Test.app/file
+          hdiutil create -quiet -srcfolder src -volname Test -format UDZO plain.dmg
+          cp plain.dmg sla.dmg
+          python3 - <<'P'
+          import base64, plistlib, struct
+          text = b"License text\n" * 300
+          lpic = struct.pack(">hhhhh", 0, 1, 0, 0, 0)
+          strs = [b"English", b"Agree", b"Disagree", b"Print", b"Save", b"Press Agree to go on."]
+          strn = struct.pack(">h", len(strs)) + b"".join(bytes([len(s)]) + s for s in strs)
+          def r(d): return [{"Attributes": "0x0000", "Data": d, "ID": "5000", "Name": "English"}]
+          plistlib.dump({"LPic": r(lpic), "STR#": r(strn), "TEXT": r(text)}, open("sla.plist", "wb"))
+          P
+          hdiutil udifrez -xml sla.plist '' -quiet sla.dmg || hdiutil udifrez -xml sla.plist sla.dmg
+          hdiutil imageinfo sla.dmg | grep -i "license"
+          mkdir m1 m2 m3 m4
+          echo "== plain, as now"; hdiutil attach plain.dmg -nobrowse -readonly -quiet -mountpoint m1; echo "exit $?"; ls m1; hdiutil detach m1 -quiet
+          echo "== license, as now"; hdiutil attach sla.dmg -nobrowse -readonly -quiet -mountpoint m2; echo "exit $?"; ls m2
+          echo "== license, with the fix"; PAGER=cat hdiutil attach sla.dmg -nobrowse -readonly -mountpoint m3 < <(yes) > attach.log; echo "exit $?"; tail -2 attach.log; ls m3; hdiutil detach m3 -quiet
+          echo "== plain, with the fix"; PAGER=cat hdiutil attach plain.dmg -nobrowse -readonly -mountpoint m4 < <(yes) > attach.log; echo "exit $?"; ls m4; hdiutil detach m4 -quiet
