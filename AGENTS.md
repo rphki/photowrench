@@ -79,6 +79,19 @@ workflows implement the standard is in [WORKFLOW.md](WORKFLOW.md#dependency-chec
 - Run the app: `npm run tauri dev` (feature flags in `src/lib/features.json`; enable one for a run with e.g. `VITE_FEATURE_PERSPECTIVE=1 npm run tauri dev`); web app: `npm run build:wasm` once, then `npm run dev:web`
 - On Linux, `cargo test` needs `libwebkit2gtk-4.1-dev` and `libgtk-3-dev`.
 
+## Releases
+
+When the maintainer asks for a release, follow [Publishing a new version](README.md#publishing-a-new-version):
+
+1. Prepare the version change as a pull request.
+2. After the merge, start **Release** on `main` with `workflow_dispatch`. This needs no tag, which cloud
+   sessions cannot push.
+3. When the draft is complete, give the maintainer its link. They check it and click *Publish release*,
+   which creates the tag.
+
+Never offer a prefilled `releases/new` link: it publishes an empty release at once, and the download links of
+the websites (`releases/latest/download/…`) then lead nowhere.
+
 ## Rules
 
 - Every change gets a change spec in `change-specs/` before it is implemented:
