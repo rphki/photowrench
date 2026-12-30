@@ -67,7 +67,7 @@ class ReleaseTest(unittest.TestCase):
         self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"')
         for os_name, types in r.PACKAGES.items():
             for ext in types:
-                self.write(self.prefix + os_name + "/PhotoWrench_1.2.3_x64" + ext)
+                self.write(self.prefix + os_name + "/PhotoWrench_1.2.3_x64" + ext, "data" + ext)
         self.site = self.prefix + "web"
         self.write(self.site + "/index.html")
         self.write(self.site + "/assets/core.wasm")
@@ -173,7 +173,10 @@ class ReleaseTest(unittest.TestCase):
 
     def test_complete_draft_and_duplicate(self):
         r.draft()
-        self.assertEqual(len(self.record["assets"]), 3)
+        digests = {a["name"]: a["digest"] for a in self.record["assets"]}
+        self.assertEqual(len(digests), 6)
+        for suffix, name in r.FIXED_NAMES.items():
+            self.assertEqual(digests[name], digests["PhotoWrench_1.2.3_x64" + suffix])
         self.assertEqual(self.record["name"], "PhotoWrench 1.2.3")
         with self.assertRaises(ValueError):
             r.draft()

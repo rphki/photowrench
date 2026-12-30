@@ -67,6 +67,11 @@ Download the desktop app from the
 | Windows | `PhotoWrench_<version>_x64-setup.exe` |
 | Linux (Debian, Ubuntu and relatives) | `PhotoWrench_<version>_amd64.deb` |
 
+Each release also contains the installers under fixed names, so these links always download the
+latest version: [Mac](https://github.com/rphki/photowrench/releases/latest/download/PhotoWrench-mac.dmg),
+[Windows](https://github.com/rphki/photowrench/releases/latest/download/PhotoWrench-windows-setup.exe),
+[Linux](https://github.com/rphki/photowrench/releases/latest/download/PhotoWrench-linux.deb).
+
 The app is not signed with Apple or Microsoft, so the system shows a warning the first time you start it.
 This is common for open-source software without a developer certificate and only needs to be confirmed once.
 
@@ -159,7 +164,7 @@ are optional for ordinary PRs.
    under **Actions → Release → Run workflow**. The manual path derives the tag from the version.
 3. Wait for **Release** to verify the frontend, all three desktop platforms, Web and the dependencies.
    Both entry points always run the full suite. Check the SHA and all three installers
-   in the completed draft. Never publish a draft marked INCOMPLETE.
+   in the completed draft, each also under its fixed name without the version. Never publish a draft marked INCOMPLETE.
 4. Check **Security → Code scanning** for open CodeQL findings. The release does not stop on them.
 5. Under **Releases**, edit the notes and **keep the hidden photowrench comment**.
    It identifies the verified site. Click **Publish release** when ready.

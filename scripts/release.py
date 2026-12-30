@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -12,6 +13,9 @@ from urllib.parse import quote
 ENV = os.environ
 VERSION = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"
 PACKAGES = {"Linux": [".deb"], "macOS": [".dmg"], "Windows": [".exe"]}
+# Same installers under names without the version, for links to releases/latest/download/<name>.
+FIXED_NAMES = {".deb": "PhotoWrench-linux.deb", ".dmg": "PhotoWrench-mac.dmg",
+               ".exe": "PhotoWrench-windows-setup.exe"}
 
 
 def require(ok, message):
@@ -100,6 +104,12 @@ def collect(root, tag, sha):
     return assets, site_digest(root / (prefix + "web"))
 
 
+def with_fixed_names(packages):
+    fixed = Path("fixed")
+    fixed.mkdir(exist_ok=True)
+    return packages + [Path(shutil.copyfile(p, fixed / FIXED_NAMES[p.suffix])) for p in packages]
+
+
 def upload(release_id, path):
     url = (f"https://uploads.github.com/repos/{ENV['GITHUB_REPOSITORY']}/releases/"
            f"{release_id}/assets?name={quote(path.name)}")
@@ -122,6 +132,7 @@ def draft():
     tag = preflight()
     sha = ENV["GITHUB_SHA"]
     packages, web_hash = collect(Path("dist"), tag, sha)
+    packages = with_fixed_names(packages)
     expected = {p.name: (p.stat().st_size, "sha256:" + digest(p)) for p in packages}
     run = ENV["GITHUB_RUN_ID"]
     release = api("releases", "POST", {
