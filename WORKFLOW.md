@@ -257,6 +257,10 @@ of the generated TypeScript declarations, a production Pages build, both depende
 audits and a finished CodeQL scan. Local results
 and optional checks cannot waive any of these. Only the last job creates a draft.
 Verify its commit and downloads (universal DMG, deb and NSIS installer).
+The macOS build is signed and notarized if the repository has the Apple credentials as
+secrets, listed in [sign-macos.sh](scripts/sign-macos.sh). Without them the run shows a
+warning and the app is only signed ad hoc. With some missing, or if the finished app
+does not pass Apple's checks, the release stops.
 Publishing remains a separate human decision. Preserve the final HTML comment in the
 notes, including the version, commit, successful run ID and web digest.
 
