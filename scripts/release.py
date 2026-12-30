@@ -158,7 +158,7 @@ def draft():
             "tag_name": tag, "target_commitish": sha,
             "name": "PhotoWrench " + tag[1:],
             "body": "macOS universal DMG, Windows installer (NSIS), Linux deb.\n"
-                    "Unsigned builds (macOS ad hoc only). See README for installation.\n\n" + proof,
+                    "See README for installation.\n\n" + proof,
         })
         require(api(endpoint)["tag_name"] == tag, "Draft lost its version tag")
     except Exception:

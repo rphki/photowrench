@@ -50,6 +50,17 @@ on:
         type: boolean
       package:
         type: boolean
+    secrets:
+      APPLE_CERTIFICATE:
+        required: false
+      APPLE_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_API_ISSUER:
+        required: false
+      APPLE_API_KEY:
+        required: false
+      APPLE_API_KEY_CONTENT:
+        required: false
 
 permissions:
   contents: read
@@ -146,18 +157,27 @@ jobs:
       - if: inputs.build && !inputs.package
         run: npm run tauri build -- --no-bundle
       - name: Bundle checked desktop target
-        if: inputs.package
+        if: inputs.package && runner.os != 'macOS'
         shell: bash
         run: |
           case "$RUNNER_OS" in
             Linux) npm run tauri build -- --bundles deb ;;
-            macOS)
-              npm run tauri build -- --target universal-apple-darwin --bundles dmg
-              lipo target/universal-apple-darwin/release/photowrench -verify_arch arm64 x86_64
-              ;;
             Windows) npm run tauri build -- --bundles nsis ;;
             *) exit 1 ;;
           esac
+      # Only this step sees the Apple credentials.
+      - name: Bundle, sign and notarize for macOS
+        if: inputs.package && runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+        run: |
+          scripts/sign-macos.sh target/universal-apple-darwin/release/bundle/dmg \
+            npm run tauri build -- --target universal-apple-darwin --bundles dmg
+          lipo target/universal-apple-darwin/release/photowrench -verify_arch arm64 x86_64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: artifact
         if: inputs.package
