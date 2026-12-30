@@ -202,7 +202,8 @@ maintainer's Tauri and Rust projects.
 
 ### Optional platform checks
 
-Ordinary PRs, pushes and merges allocate no Actions runners, except for Dependabot PRs. Local checks remain the
+Ordinary PRs, pushes and merges allocate no Actions runners, except for Dependabot PRs and
+merges that change `Cargo.toml`: they check whether the version is new and only then start a release. Local checks remain the
 default verification. Only request remote verification when asked. For a release, follow
 the mandatory release procedure below. Dispatch from **Actions → Platform Checks → Run
 workflow** on a branch containing this workflow, or use the shared CLI.
