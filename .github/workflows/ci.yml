@@ -61,6 +61,18 @@ on:
         required: false
       APPLE_API_KEY_CONTENT:
         required: false
+      AZURE_TENANT_ID:
+        required: false
+      AZURE_CLIENT_ID:
+        required: false
+      AZURE_CLIENT_SECRET:
+        required: false
+      ARTIFACT_SIGNING_ENDPOINT:
+        required: false
+      ARTIFACT_SIGNING_ACCOUNT:
+        required: false
+      ARTIFACT_SIGNING_PROFILE:
+        required: false
 
 permissions:
   contents: read
@@ -156,15 +168,21 @@ jobs:
           tool: cargo-about@0.9.3
       - if: inputs.build && !inputs.package
         run: npm run tauri build -- --no-bundle
-      - name: Bundle checked desktop target
-        if: inputs.package && runner.os != 'macOS'
+      - name: Bundle for Linux
+        if: inputs.package && runner.os == 'Linux'
+        run: npm run tauri build -- --bundles deb
+      # Only this step sees the credentials for Windows.
+      - name: Bundle and sign for Windows
+        if: inputs.package && runner.os == 'Windows'
         shell: bash
-        run: |
-          case "$RUNNER_OS" in
-            Linux) npm run tauri build -- --bundles deb ;;
-            Windows) npm run tauri build -- --bundles nsis ;;
-            *) exit 1 ;;
-          esac
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          ARTIFACT_SIGNING_ENDPOINT: ${{ secrets.ARTIFACT_SIGNING_ENDPOINT }}
+          ARTIFACT_SIGNING_ACCOUNT: ${{ secrets.ARTIFACT_SIGNING_ACCOUNT }}
+          ARTIFACT_SIGNING_PROFILE: ${{ secrets.ARTIFACT_SIGNING_PROFILE }}
+        run: scripts/sign-windows.sh target/release/bundle/nsis npm run tauri build -- --bundles nsis
       # Only this step sees the Apple credentials.
       - name: Bundle, sign and notarize for macOS
         if: inputs.package && runner.os == 'macOS'
