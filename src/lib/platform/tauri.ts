@@ -78,6 +78,7 @@ export const platform: Platform = {
       invoke<ChangeResult>("transfer_images", { paths, folder, mode, onConflict }),
     undo: () => invoke<ChangeResult>("undo_change"),
     treeRoots: () => invoke<TreeRoot[]>("tree_roots"),
+    drives: () => invoke<string[]>("drives"),
     subfolders: (path) => invoke<Directory[]>("subfolders", { path }),
     datesTaken: (paths) => invoke<(string | null)[]>("dates_taken", { paths }),
   },

@@ -8,6 +8,8 @@ use std::time::UNIX_EPOCH;
 
 use photowrench_core::metadata::{self, ImageInfo};
 use serde::Serialize;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
 
 /// File extensions the app recognises as images (lower case).
 pub const IMAGE_EXTENSIONS: &[&str] = &[
@@ -61,12 +63,20 @@ pub struct Listing {
     pub images: Vec<ImageEntry>,
 }
 
-/// Drives with their names, for the folder tree.
+/// Connected drives with their names, for the folder tree. The tree asks every few seconds.
 pub fn drives() -> Vec<(PathBuf, String)> {
     #[cfg(windows)]
-    return ('C'..='Z')
-        .map(|letter| (PathBuf::from(format!("{letter}:\\")), format!("{letter}:")))
-        .collect();
+    {
+        // SAFETY: takes no arguments.
+        let letters = unsafe { GetLogicalDrives() };
+        ('A'..='Z')
+            .enumerate()
+            .skip(2) // Floppy disks
+            .filter(|(bit, _)| letters & (1 << bit) != 0)
+            .map(|(_, letter)| (PathBuf::from(format!("{letter}:\\")), format!("{letter}:")))
+            .filter(|(path, _)| is_ready(path))
+            .collect()
+    }
     #[cfg(not(windows))]
     {
         let user = std::env::var("USER").unwrap_or_default();
@@ -87,6 +97,18 @@ pub fn drives() -> Vec<(PathBuf, String)> {
         }
         drives
     }
+}
+
+/// Card readers keep their letter without a card, and a locked drive has one before it can be read.
+/// Network drives count as ready, as an unreachable server would block for a long time.
+#[cfg(windows)]
+fn is_ready(drive: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    const DRIVE_REMOTE: u32 = 4;
+    let root: Vec<u16> = drive.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: `root` ends with a zero and outlives the call.
+    let kind = unsafe { GetDriveTypeW(root.as_ptr()) };
+    kind == DRIVE_REMOTE || drive.is_dir()
 }
 
 /// Subfolders for the folder tree, sorted like in the overview.

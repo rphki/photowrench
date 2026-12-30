@@ -50,7 +50,7 @@ Two channels between frontend and backend:
 
 1. **Tauri commands** (`invoke`), all defined in `src-tauri/src/lib.rs`:
    `open_folder` (folder, or an image with its folder), `take_open_request`, `dates_taken`, `rename_image`,
-   `rename_images`, `trash_images`, `transfer_images`, `undo_change`, `tree_roots`, `subfolders`, `popup_image_menu`, `image_info`, `correction_mapping`, `solve_perspective`, `detect_faces`, `render_corrected`,
+   `rename_images`, `trash_images`, `transfer_images`, `undo_change`, `tree_roots`, `drives`, `subfolders`, `popup_image_menu`, `image_info`, `correction_mapping`, `solve_perspective`, `detect_faces`, `render_corrected`,
    `save_target`, `save_corrected`, `ui_language`, `enable_zoom_menu`, `popup_zoom_menu`.
    Frontend wrappers live in `src/lib/api.ts` and `src/lib/correction.ts`.
 2. **Custom URI protocol `pwimg://`** for all image pixels shown in the UI
@@ -154,7 +154,7 @@ delete the generated `android/`, `ios/` and `64x64.png` (not used), and copy `32
 | `lib/correction.ts` | `CorrectionSettings` and `CorrectionMapping` types (mirror Rust), defaults and ranges, `correctionMapping`, `solvePerspective`, `renderCorrected`, `saveCorrected`, `correctionKey` for dirty checks. |
 | `lib/Brand.svelte`, `lib/Icon.svelte` | App icon and name in the web header (`static/pwa/header-icon.png`), opens the About dialog; icons for buttons. |
 | `lib/Browser.svelte` | Combined desktop grid with directory selection and scroll restoration, image-only paging indexes, size slider, resizable preview column, keyboard navigation, start page (pictures in `lib/assets/`). |
-| `lib/OverviewBar.svelte`, `lib/FolderTree.svelte`, `lib/StartPage.svelte` | Header, folder tree (reads folders when unfolded) and start page of the desktop app. |
+| `lib/OverviewBar.svelte`, `lib/FolderTree.svelte`, `lib/StartPage.svelte` | Header, folder tree (reads folders when unfolded, asks for the connected drives every two seconds) and start page of the desktop app. |
 | `lib/MarkBar.svelte`, `lib/TransferDialog.svelte`, `lib/Toast.svelte` | Actions for marked images, question for the subfolder, short feedback with undo (desktop). |
 | `lib/Arrange.svelte` | Ordering by dragging (pointer events) and numbered names (desktop). |
 | `lib/Preview.svelte` | Preview image and file/EXIF info of the selected image. |
