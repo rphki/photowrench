@@ -44,3 +44,6 @@ vite.config.ts.timestamp-*
 /src/lib/wasm/*
 !/src/lib/wasm/photowrench_wasm.d.ts
 /build-web
+
+# Written by Python when the release tests run
+__pycache__/
