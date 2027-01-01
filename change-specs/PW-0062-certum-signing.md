@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 updated: 2027-01-01
 ---
 
@@ -32,9 +32,5 @@ The command takes the program out of the installer that GitHub built and packs i
 ## Acceptance criteria
 
 - [x] With a test certificate and an imitation of Certum's server, all parts are signed (on Linux).
-- [ ] The command works on the Mac with the real certificate.
-- [ ] Windows names the publisher, and installing, starting and uninstalling work.
-
-## Open
-
-- With the first signed release: update the notes about unsigned Windows builds in README, SECURITY and SPEC.
+- [x] The command works on the Mac with the real certificate.
+- [x] Windows names the publisher, and installing, starting and uninstalling work.

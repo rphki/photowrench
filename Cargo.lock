@@ -2558,7 +2558,7 @@ dependencies = [
 
 [[package]]
 name = "photowrench"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "image",
  "percent-encoding",
@@ -2578,7 +2578,7 @@ dependencies = [
 
 [[package]]
 name = "photowrench-core"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "image",
  "kamadak-exif",
@@ -2590,7 +2590,7 @@ dependencies = [
 
 [[package]]
 name = "photowrench-wasm"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "image",
  "photowrench-core",

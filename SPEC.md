@@ -256,6 +256,6 @@ Installation steps are in the [README](README.md#download-and-installation).
 - HEIC/HEIF can only be opened and saved on macOS (uses the system tool `sips`).
   HEIC saving has not been tested on a Mac yet.
 - The thumbnail cache on disk grows without a limit.
-- The Windows installer is not signed, so SmartScreen warns when it is started.
+- The Windows installer is signed, but SmartScreen may still warn until enough people have downloaded it.
 - Web app: the export holds the whole image in memory; very large photos (e.g. 48 MP) may fail on
   phones.

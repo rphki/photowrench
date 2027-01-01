@@ -15,7 +15,7 @@ are no updates for older versions.
 | Latest `0.x` release of the desktop app | yes |
 | Older releases | no |
 
-The macOS build is signed and notarized by Apple. The Windows and Linux builds are **not signed** yet.
+The macOS build is signed and notarized by Apple, the Windows installer is signed. The Linux build is **not signed**.
 Download all of them only from this repository's [releases page](https://github.com/rphki/photowrench/releases).
 
 ## Reporting a vulnerability
@@ -49,7 +49,7 @@ Relevant are, for example:
 
 Not in scope:
 
-- warnings from Windows because the installer is not signed,
+- warnings from Windows that the installer is not known yet (SmartScreen),
 - saved photos keeping their metadata, such as camera, date and location. This is intended,
 - [known limitations](SPEC.md#known-limitations) without an effect on security.
 

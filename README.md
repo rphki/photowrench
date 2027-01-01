@@ -79,8 +79,9 @@ On the first start, macOS only asks whether you want to open an app from the int
 
 **Windows**
 
-The installer is not signed yet. When you run it, "Windows protected your PC" (SmartScreen) appears.
-Click *More info* and then *Run anyway*.
+Run the installer. It is signed by "Open Source Developer Raphael Kirchner". At first, "Windows protected
+your PC" (SmartScreen) may still appear, until enough people have downloaded the app. Click *More info* and then
+*Run anyway*.
 
 **Linux**
 
