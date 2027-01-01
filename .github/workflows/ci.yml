@@ -162,6 +162,7 @@ jobs:
       # Not signed. The maintainer signs the draft release with scripts/sign-windows.sh.
       - name: Bundle for Windows
         if: inputs.package && runner.os == 'Windows'
+        shell: bash # cargo-about refuses to write its list to PowerShell, the default here
         run: npm run tauri build -- --bundles nsis
       # Only this step sees the Apple credentials.
       - name: Bundle, sign and notarize for macOS
