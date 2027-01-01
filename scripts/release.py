@@ -156,7 +156,8 @@ def draft():
         # Always send the tag: without it GitHub replaces the tag of a draft with "untagged-...".
         api(endpoint, "PATCH", {
             "tag_name": tag, "target_commitish": sha,
-            "name": "PhotoWrench " + tag[1:],
+            # scripts/sign-windows.sh removes the first word.
+            "name": "UNSIGNED PhotoWrench " + tag[1:],
             "body": "macOS universal DMG, Windows installer (NSIS), Linux deb.\n"
                     "See README for installation.\n\n" + proof,
         })
