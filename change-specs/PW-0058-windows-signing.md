@@ -1,11 +1,12 @@
 ---
-status: accepted
-updated: 2026-12-30
+status: superseded
+updated: 2027-01-01
 ---
 
 # PW-0058: Signed Windows builds
 
 - **Type:** Change
+- **Superseded by:** [PW-0062](PW-0062-certum-signing.md)
 
 ## Summary
 

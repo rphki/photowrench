@@ -261,9 +261,13 @@ and optional checks cannot waive any of these. Only the last job creates a draft
 Verify its commit and downloads (universal DMG, deb and NSIS installer).
 The macOS build is signed and notarized if the repository has the Apple credentials as
 secrets, listed in [sign-macos.sh](scripts/sign-macos.sh). Without them the run shows a
-warning and the app is only signed ad hoc. The Windows build is signed in the same way
-with Microsoft Artifact Signing, see [sign-windows.sh](scripts/sign-windows.sh). With some
-credentials missing, or if the finished files do not pass the check, the release stops.
+warning and the app is only signed ad hoc. With some credentials missing, or if the
+finished files do not pass the check, the release stops.
+The Windows build is not signed on GitHub, so the draft is called UNSIGNED. The maintainer
+runs [sign-windows.sh](scripts/sign-windows.sh) on the Mac. It signs the program from the
+draft, packs the installer again at the same commit, replaces it under both names and
+removes the word from the title. Only the maintainer can run it, because it asks for a
+code from the phone.
 Publishing remains a separate human decision. Preserve the final HTML comment in the
 notes, including the version, commit, successful run ID and web digest.
 

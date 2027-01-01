@@ -152,11 +152,14 @@ are optional for ordinary PRs.
 3. Wait for **Release** to verify the frontend, all three desktop platforms, Web and the dependencies.
    Both ways always run the full suite. Check the SHA and all three installers
    in the completed draft, each also under its fixed name without the version. Never publish a draft marked INCOMPLETE.
-4. Check **Security → Code scanning** for open CodeQL findings. The release does not stop on them.
-5. Under **Releases**, edit the notes and **keep the hidden photowrench comment**.
+4. On the Mac, run `scripts/sign-windows.sh` and enter the code from the app SimplySign. This signs the
+   Windows installer in the draft. Never publish a draft marked UNSIGNED. To try the command without changing
+   anything, give it a published version, for example `scripts/sign-windows.sh v0.3.2`.
+5. Check **Security → Code scanning** for open CodeQL findings. The release does not stop on them.
+6. Under **Releases**, edit the notes and **keep the hidden photowrench comment**.
    It identifies the verified site. Click **Publish release** when ready.
    This creates the tag.
-6. Check the separate **Deploy web** run on `main` for the deployed SHA and URL.
+7. Check the separate **Deploy web** run on `main` for the deployed SHA and URL.
    Publication selects the release revision even if main has advanced. Preparing a
    draft leaves the live site unchanged.
 

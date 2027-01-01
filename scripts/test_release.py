@@ -177,7 +177,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(len(digests), 6)
         for suffix, name in r.FIXED_NAMES.items():
             self.assertEqual(digests[name], digests["PhotoWrench_1.2.3_x64" + suffix])
-        self.assertEqual(self.record["name"], "PhotoWrench 1.2.3")
+        self.assertEqual(self.record["name"], "UNSIGNED PhotoWrench 1.2.3")
         with self.assertRaises(ValueError):
             r.draft()
         self.assertEqual(self.new, 1)
